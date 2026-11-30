@@ -12,7 +12,8 @@ name: commit-lint
 on:
   pull_request:
     # `edited` is not in the default types, and without it a retitle never
-    # re-fires the squash-title lint — the title IS the landed subject.
+    # re-fires the squash-title lint — the title is the landed subject of
+    # every pull request holding two or more commits besides merge commits.
     types: [opened, synchronize, reopened, edited]
   # The push arm: the same merge-candidate rules over a direct push to the
   # default branch, annotate-only by design (main's history is immutable, so a
@@ -32,7 +33,7 @@ permissions:
 
 jobs:
   lint:
-    uses: akira-toriyama/glyph/.github/workflows/lint.yml@v6.1.0
+    uses: akira-toriyama/glyph/.github/workflows/lint.yml@v7.0.0
     # Where the lint job runs is each repository's own choice, made with the
     # Actions variable CI_RUNNER and no edit to this file: a repository that
     # owns a self-hosted runner sets it (`self-hosted`), every other repository
