@@ -12,7 +12,7 @@ exclude_authors = ['dependabot[bot]', 'renovate[bot]']
 #
 # The template is for humans and the commit hook; glyph never parses it.
 template = '''
-<:code:>[(scope)]<semver_sigil> <subject>
+<:code:>[(scope: a-z 0-9 -)]<semver_sigil> <subject>
 
 [<body>]
 '''
