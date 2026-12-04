@@ -17,8 +17,10 @@ on:
     types: [opened, synchronize, reopened, edited]
   # The push arm: the same merge-candidate rules over a direct push to the
   # default branch, annotate-only by design (main's history is immutable, so a
-  # red nobody can fix is noise). The reusable self-guards the edges (non-default
-  # branches, all-zeroes before, force-push refuse loudly).
+  # red nobody can fix is noise). The reusable self-guards the edges: it lints
+  # a push that creates the default branch (all-zeroes before) over every
+  # commit the new tip reaches, and it refuses, with an error, a push to
+  # another branch and a force push.
   push:
     branches: [main]
 
@@ -33,7 +35,7 @@ permissions:
 
 jobs:
   lint:
-    uses: akira-toriyama/glyph/.github/workflows/lint.yml@v7.0.0
+    uses: akira-toriyama/glyph/.github/workflows/lint.yml@v8.0.0
     # Where the lint job runs is each repository's own choice, made with the
     # Actions variable CI_RUNNER and no edit to this file: a repository that
     # owns a self-hosted runner sets it (`self-hosted`), every other repository
