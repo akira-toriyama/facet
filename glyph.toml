@@ -27,27 +27,80 @@ template = '''
 # way out: it lands exactly on 1.0.0, and behaves as `!` from 1.x on.
 # A pattern-level `semver_sigil` key supplies a fixed value when the message
 # carries none. `skip = true` drops a matching commit from lint, bump and
-# notes entirely (a skipped commit is not a violation).
+# notes entirely (a skipped commit is not a violation). `warn = '<message>'`
+# keeps a match legal and says so at every gate — for a pattern you accept
+# but would rather not see. `unlandable = '<reason>'` marks a message that may
+# be written but must not land: the commit-msg hook lets it through with the
+# reason as a warning, and every gate that judges an existing commit refuses
+# it (needs glyph v4.2.0 wherever this file is read — an older glyph refuses
+# the unknown key).
 [[patterns]]
 # The subject group is the WHOLE line, gitmoji + scope + sigil included, so a
 # release-body line reads exactly as its commit does (`:sparkles:(cli)^ add
 # the thing`, which GitHub renders with the emoji) instead of the bare text
 # after the sigil. Nothing else reads the group: bump reads semver_sigil, lint
 # reads the match, and note.line's `$subject` is the only consumer. Keeping the
-# name `subject` (rather than adding a `$raw` group to the template) is what
-# keeps the revert pattern and the unmatched-commit fallback — both bind
-# `subject` alone — rendering unchanged.
+# name `subject` (rather than adding a `$raw` group to the template) lets one
+# `$subject` in note.line render this pattern, the revert patterns and the
+# unmatched-commit fallback alike.
 pattern = '^(?P<subject>:[a-z0-9_]+:(\((?P<scope>[a-z0-9-]+)\))?(?P<semver_sigil>[=~^!%]) .+)'
 
 [[patterns]]
-# raw `git revert`. The subject group takes the WHOLE line, quotes and all,
-# so a release body says a revert happened: capturing only the text inside the
-# quotes renders the reverted commit's own subject under Fixes, which reads as
-# that change being made rather than undone (measured — glyph-test v0.4.1
-# shipped `- :sparkles:(soak)^ add the page ... (#53) (#54)` in its Fixes
-# section, describing the feature it had just removed).
-pattern = '^(?P<subject>Revert ".+")'
+# A revert counts as the commit it reverts. git revert and GitHub's Revert
+# button quote the subject of what they revert as Revert "…", nested once
+# more for each further revert. git 2.43 and later write the revert of a
+# Revert "…" as Reapply "…" instead, unless the subject that Revert "…"
+# quotes is itself a Revert "…". The six patterns from here read the sigil
+# and the scope of the grammar's subject inside the quotes. Their subject
+# group takes the WHOLE line, quotes and all, so a release body says a
+# revert happened: capturing only the text inside the quotes renders the
+# reverted commit's own subject, which reads as that change being made
+# rather than undone (measured — glyph-test v0.4.1 shipped
+# `- :sparkles:(soak)^ add the page ... (#53) (#54)` in its Fixes section,
+# describing the feature it had just removed). Nothing cancels: the
+# reverted commit still counts toward its release, and the notes list both
+# (glyph's DESIGN §3). The order of the six is part of the rule, since the
+# first match wins.
+#
+# An even number of reverts, a Reapply counting as two, brings the change
+# back at its own sigil.
+pattern = '^(?P<subject>(?:Reapply "|Revert "(?:Reapply ")*Revert ")+:[a-z0-9_]+:(\((?P<scope>[a-z0-9-]+)\))?(?P<semver_sigil>[~^!%]) .+)'
+
+[[patterns]]
+# Past the pattern above the number of reverts is odd, so the revert takes
+# the change away. Taking away a feature (^) is the one level the message
+# cannot give: it is ! when a published release offers the feature and
+# someone could use or reference it, and ^ otherwise. Only the revert's
+# author knows which, so such a revert is unlandable until that author
+# rewords the subject.
+pattern = '^(?:Revert "|Reapply ")+:[a-z0-9_]+:(\([a-z0-9-]+\))?\^ '
+unlandable = '''it reverts a feature (^), and the message cannot say whether a published release offers that feature. To find out, run git fetch --tags, then git tag --contains <sha> with the sha the body names in This reverts commit <sha>; under [[packages]], count only the tags of a line the revert moves: haiku/v1.2.0 for path = "haiku", pubsub/v2.1.0 for path = "pubsub/v2", a bare v1.2.0 for the root package. Then reword the subject as :rewind:(<scope>)<sigil> followed by the text git wrote, with the scope of the reverted commit (no parentheses if it had none) and <sigil> chosen this way: ! if a tag that counts is listed and someone could use or reference the feature, ^ if not. If the revert is the last commit (HEAD): git commit --amend -m ':rewind:(<scope>)<sigil> '"$(git log -1 --format=%B)"'''
+
+[[patterns]]
+# Any other revert of a ~, ! or % commit counts at that sigil.
+pattern = '^(?P<subject>(?:Revert "|Reapply ")+:[a-z0-9_]+:(\((?P<scope>[a-z0-9-]+)\))?(?P<semver_sigil>[~!%]) .+)'
+
+[[patterns]]
+# A revert of a = commit counts as ~, whatever the number of reverts: a
+# squash lands its pull request's title, whose sigil can be lower than its
+# commits' (a = title has landed over a ^ commit), so a = inside the quotes
+# cannot promise that the revert moves nothing.
+pattern = '^(?P<subject>(?:Revert "|Reapply ")+:[a-z0-9_]+:(\((?P<scope>[a-z0-9-]+)\))?= .+)'
 semver_sigil = '~'
+
+[[patterns]]
+# A revert whose quotes do not open with a subject the grammar reads: the
+# revert of a merge, of a fixup!, squash! or amend! commit, of a bot commit,
+# or of a commit from before glyph.
+pattern = '^(Revert|Reapply) "'
+unlandable = '''glyph counts a revert at the sigil of the subject its quotes open with, and the quotes of this one do not open with a subject the grammar reads (the revert of a merge, of a fixup!, squash! or amend! commit, of a bot commit, or of a commit from before glyph). Reword the subject as :rewind:(<scope>)<sigil> followed by the text git wrote, with <sigil> the level of what it takes back: the highest sigil among the commits it reverts, or ! if it takes away something a published release offers that someone could use or reference. If the revert is the last commit (HEAD): git commit --amend -m ':rewind:(<scope>)<sigil> '"$(git log -1 --format=%B)"'''
+
+[[patterns]]
+# The placeholder git revert --reference (or revert.reference = true) leaves
+# as the subject under --no-edit. With core.commentChar set it opens with that
+# character instead, and the refusal of a message no pattern claims stops it.
+pattern = '^# \*\*\* SAY WHY WE ARE REVERTING ON THE TITLE LINE \*\*\*'
+unlandable = 'this is the placeholder git revert --reference writes, not a subject. Replace it with a subject of your own, :rewind:(<scope>)<sigil> and what the revert undoes, with <sigil> the sigil of the commit the body names (~ when that sigil is =), or ! if the revert takes away something a published release offers that someone could use or reference (git commit --amend, if the revert is the last commit, HEAD)'
 
 [[patterns]]
 # merge commits stay out of every check
