@@ -37,15 +37,14 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$PLIST" "$APP/Contents/Info.plist"
 cp .build/release/facet "$APP/Contents/MacOS/facet"   # = CFBundleExecutable
 
-# SwiftPM resource bundles, when a dependency ships one. The build has
-# produced none since sill 9.0.0, which embeds its icon files in source.
-# Contents/Resources is the sealed location; the app root is no option —
-# codesign rejects unsealed contents there. Must precede codesign so the
-# seal covers the bundle. `(N)`: without it zsh aborts the script when
-# the glob matches nothing.
-for b in .build/release/*.bundle(N); do
-  ditto "$b" "$APP/Contents/Resources/${b:t}"
-done
+# No SwiftPM resource bundle goes into the app: since sill 9.0.0 no
+# dependency builds one. Don't copy .build/release/*.bundle here. SwiftPM
+# leaves a bundle that an earlier build produced in the build dir, and CI
+# restores that dir from its cache: the glob put sill 8.9.2's
+# sill_ThemeKit.bundle into a v8.0.0 draft's Facet.zip (2026-12-09). If a
+# dependency ships a bundle again, copy that one by name into
+# Contents/Resources before codesign (the app root is no option: codesign
+# rejects unsealed contents there).
 
 # Stamp the bundle's marketing version so `facet --version` is accurate.
 # The tag this build is FOR arrives as RELEASE_TAG (glyph's release.yml
