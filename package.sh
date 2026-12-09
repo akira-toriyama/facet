@@ -37,14 +37,14 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$PLIST" "$APP/Contents/Info.plist"
 cp .build/release/facet "$APP/Contents/MacOS/facet"   # = CFBundleExecutable
 
-# SwiftPM resource bundles (sill's vendored SVG icons, …): without them
-# the first phosphor glyph lookup is a FATAL crash on any machine that
-# lacks this checkout's .build dir (the generated accessor's only other
-# fallback — measured in the capsule VM, 2026-08-11). Contents/Resources
-# is the sealed location codesign accepts; sill resolves it there since
-# sill#188. `ditto` preserves structure; the glob guard tolerates none.
-for b in .build/release/*.bundle; do
-  [[ -e "$b" ]] && ditto "$b" "$APP/Contents/Resources/$(basename "$b")"
+# SwiftPM resource bundles, when a dependency ships one. The build has
+# produced none since sill 9.0.0, which embeds its icon files in source.
+# Contents/Resources is the sealed location; the app root is no option —
+# codesign rejects unsealed contents there. Must precede codesign so the
+# seal covers the bundle. `(N)`: without it zsh aborts the script when
+# the glob matches nothing.
+for b in .build/release/*.bundle(N); do
+  ditto "$b" "$APP/Contents/Resources/${b:t}"
 done
 
 # Stamp the bundle's marketing version so `facet --version` is accurate.

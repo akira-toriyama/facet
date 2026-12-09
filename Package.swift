@@ -81,6 +81,7 @@ let package = Package(
         //   6.0.0  Palette, PaletteKit, Effects, ThemeKitUI
         //   7.0.0  all of the above plus ConfigSchema and GridCore
         //   8.0.0  ThemeKitUI
+        //   9.0.0  ThemeKit
         // So there is no module facet can assume is insulated, and
         // ThemeKitUI is the highest-traffic one: the last two pin bumps
         // (#458 → 8.8.1, #462 → 8.8.2) both shipped to fix a ThemeKitUI
@@ -91,7 +92,7 @@ let package = Package(
         // For local, atomic sill↔facet editing, temporarily swap this for
         // `.package(path: "../sill")`.
         .package(url: "https://github.com/akira-toriyama/sill.git",
-                 .upToNextMinor(from: "8.9.0")),
+                 .upToNextMinor(from: "9.0.0")),
         // swift-toml-edit — the family's ONE TOML implementation. It was
         // sill's in-tree `Toml` until sill 0.11.0 moved it into its own repo;
         // FacetCore takes `Toml` (pure, Foundation-only) from here now. The
