@@ -1,0 +1,28 @@
+# Canonical standard file managed by fleet-sync (.github/workflows/fleet-sync.yml).
+# Do NOT edit per-repo copies — edit THIS file; fleet-sync propagates it to every
+# owned, non-fork, non-archived repo whose root has a Package.swift. Synced to:
+# .github/workflows/swift-latest.yml
+# Builds and tests the package on the newest Xcode that a standard runner label
+# offers; the repo's own build.yml covers the oldest toolchain the family
+# supports. The reusable reads from the tree everything that differs between
+# repos, so this caller is identical everywhere. The triggers match build.yml's
+# because both are required checks: a paths filter would leave the check
+# pending on a pull request it skips.
+name: swift-latest
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  # Only the latest commit of a pull request or branch matters for the check.
+  group: swift-latest-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  swift-latest:
+    uses: akira-toriyama/.github/.github/workflows/swift-latest.yml@v2
