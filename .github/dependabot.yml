@@ -36,7 +36,7 @@ updates:
     # SPACE is load-bearing: dependabot appends ": " only when the prefix
     # ends in [A-Za-z0-9)\]] (pr_name_prefixer.rb), so ")" would yield
     # ":arrow_up:(deps): bump ..." — the legacy separator again. Measured
-    # live on glyph-test (#39 recreate): the space suppresses the colon and
+    # live on glyph-livefire (#39 recreate): the space suppresses the colon and
     # the full message lints rc=0. Bots stay lint-exempt; what this buys is
     # a one-grammar HISTORY.
     commit-message:
