@@ -661,12 +661,7 @@ Moved out of this file to keep it lean: see
 
 ## Roadmap board / task tracker
 
-The **canonical store for facet's work tasks** (backlog, design notes,
-handovers) is the private repo
-[`akira-toriyama/projects`](https://github.com/akira-toriyama/projects)
-(the furrow-built central board). The operating rules' canon is
-[projects/CLAUDE.md](https://github.com/akira-toriyama/projects/blob/main/CLAUDE.md);
-the command canon is the
-[furrow README](https://github.com/akira-toriyama/furrow#readme). The
-entry point inside a checkout is `furrow next` alone (the repo scope is
-automatic).
+facet's tasks live on the furrow board in the private repo
+[`akira-toriyama/projects`](https://github.com/akira-toriyama/projects);
+the operating rules are its
+[CLAUDE.md](https://github.com/akira-toriyama/projects/blob/main/CLAUDE.md).
