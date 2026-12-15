@@ -47,9 +47,7 @@ extension Controller {
             case .workspace(let ws):
                 self?.activateSection(.workspace(ws + 1), autoFocus: true)
             case .window(let home, let pid, let id):
-                if home >= 0 {
-                    self?.activateSection(.workspace(home + 1), autoFocus: false)
-                }
+                self?.activateSection(.workspace(home + 1), autoFocus: false)
                 cliQueue.async {
                     // Re-assert until the WM's post-switch default focus
                     // settles on our pick (title empty → serverID match).
@@ -71,7 +69,7 @@ extension Controller {
         vm.onReorder = { [weak self] sectionID, boundary in
             self?.reorderSection(move: sectionID, toBoundary: boundary)
         }
-        vm.apply(workspaces: lastWorkspaces, sections: lastSections)
+        vm.apply(workspaces: lastDisplayWorkspaces)
 
         // -- Shell (sill floor-2: the window is AppKit, the content SwiftUI) --
         let host = NSHostingView(rootView: GridContentView(model: vm))
@@ -188,14 +186,13 @@ extension Controller {
     // the host catches what SwiftUI cannot)
 
     /// Right-click: WS header → layout-engine picker; window thumb →
-    /// window-ops menu. Lens headers stay click-only (no layout of their own).
+    /// window-ops menu.
     func gridRightClick(_ e: NSEvent) {
         guard let vm = gridVM, let host = gridHosting,
               let win = gridOverlay else { return }
         let p = host.convert(e.locationInWindow, from: nil)
         let scr = win.convertPoint(toScreen: e.locationInWindow)
         if let cell = vm.headerCellAt(point: p) {
-            guard cell.sectionType == .workspace else { return }
             ViewContextMenu.showLayout(at: scr, backend: backend,
                                        workspaceIndex: cell.wsIndex,
                                        workspaces: lastWorkspaces,
@@ -204,11 +201,9 @@ extension Controller {
             return
         }
         if let (cell, thumb, _) = vm.thumbAt(point: p) {
-            // Window ops target the window's HOME WS (resolved), never the
-            // cell's `wsIndex` — a lens cell reports −1.
             ViewContextMenu.showWindow(
                 at: scr, backend: backend,
-                workspaceIndex: vm.windowHomeWS[thumb.id] ?? cell.wsIndex,
+                workspaceIndex: cell.wsIndex,
                 workspaces: lastWorkspaces, pid: thumb.pid, windowID: thumb.id,
                 title: "", palette: gridPaletteBox.pal
             ) { [weak self] ops, w, ws in
@@ -228,8 +223,7 @@ extension Controller {
                 host.convert(NSPoint(x: r.minX + 12, y: r.minY), to: nil))
         }
         if vm.kbWindowIdx == -1 {
-            guard cell.sectionType == .workspace,
-                  let hr = vm.headerFrames[cell.id] else { return }
+            guard let hr = vm.headerFrames[cell.id] else { return }
             ViewContextMenu.showLayout(at: screenPt(hr), backend: backend,
                                        workspaceIndex: cell.wsIndex,
                                        workspaces: lastWorkspaces,
@@ -240,7 +234,7 @@ extension Controller {
                                            thumbIndex: s.thumbIndex) {
             ViewContextMenu.showWindow(
                 at: screenPt(tr), backend: backend,
-                workspaceIndex: vm.windowHomeWS[s.thumb.id] ?? s.cell.wsIndex,
+                workspaceIndex: s.cell.wsIndex,
                 workspaces: lastWorkspaces, pid: s.thumb.pid,
                 windowID: s.thumb.id, title: "", palette: gridPaletteBox.pal
             ) { [weak self] ops, w, ws in

@@ -45,18 +45,13 @@ struct RailHeaderView: View {
         let twoLine = !cell.mode.isEmpty && bandH >= railHeaderTwoLineMinH
 
         HStack(spacing: 5) {
-            // Grip (left) — only WORKSPACE cells advertise the grab; a
-            // non-workspace header keeps the caption without dots.
-            if cell.sectionType == .workspace {
-                GripDots(
-                    tallForm: bandH >= 28,
-                    color: Color(nsColor: browseTarget ? pal.secondary
-                                 : (hot ? pal.primary : pal.foreground)),
-                    alpha: hot ? 0.85 : 0.5)
-                    .frame(width: railHeaderGripW, height: bandH)
-            } else {
-                Color.clear.frame(width: railHeaderGripW, height: bandH)
-            }
+            // Grip (left) — every header is a reorder / swap source.
+            GripDots(
+                tallForm: bandH >= 28,
+                color: Color(nsColor: browseTarget ? pal.secondary
+                             : (hot ? pal.primary : pal.foreground)),
+                alpha: hot ? 0.85 : 0.5)
+                .frame(width: railHeaderGripW, height: bandH)
             VStack(alignment: .leading, spacing: 2) {
                 Text(cell.caption)
                     .font(Font(uiFont(nameFont, .semibold)))

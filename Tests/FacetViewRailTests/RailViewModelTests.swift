@@ -1,5 +1,5 @@
 // RailViewModel contract tests — the logic layer behind the SwiftUI rail:
-// snapshot → cells derivation (degrade + section paths), the carousel
+// snapshot → cells derivation (one cell per workspace), the carousel
 // browse cursor (seed / wrap / re-centre), the host-driven keyboard model
 // (Tab slots / lifts / aim / commit), the three drag kinds with their
 // landing gates + refresh suppression, scroll accumulation, the commit
@@ -34,19 +34,18 @@ struct RailViewModelTests {
                   isActive: active, layoutMode: mode, windows: windows)
     }
 
-    private func makeVM(workspaces: [Workspace],
-                        sections: [ProjectedSection] = []) -> RailViewModel {
+    private func makeVM(workspaces: [Workspace]) -> RailViewModel {
         let vm = RailViewModel(palette: resolve(Theme.terminal.spec))
         vm.screenFrame = CGRect(x: 0, y: 0, width: 1600, height: 1000)
         vm.viewSize = CGSize(width: 1600, height: 1000)
         vm.reduceMotionCheck = { true }   // deterministic: no slide timers
-        vm.apply(workspaces: workspaces, sections: sections)
+        vm.apply(workspaces: workspaces)
         return vm
     }
 
     // MARK: - Cells derivation
 
-    @Test func degradePathMirrorsWorkspaces() {
+    @Test func cellsMirrorWorkspaces() {
         let vm = makeVM(workspaces: [
             ws(0, windows: [win(1), win(2)]),
             ws(1, active: true, mode: "stack"),
@@ -56,27 +55,20 @@ struct RailViewModelTests {
         #expect(vm.cells[0].thumbs.count == 2)
         #expect(vm.cells[1].isActive)
         #expect(vm.cells[1].mode == "stack")
-        #expect(vm.windowHomeWS[WindowID(serverID: 1)] == 0)
+        #expect(vm.cells.map(\.wsIndex) == [0, 1])
     }
 
-    @Test func sectionPathTakesProjectionOrderAndLensFloor() {
-        let wss = [ws(0, windows: [win(1)]), ws(1, active: true)]
-        let secs = [
-            ProjectedSection(id: "ws:1", label: "beta", windows: [],
-                             sourceWorkspaceIndex: 1),
-            ProjectedSection(id: "lens", label: "Web", windows: [win(1)],
-                             sourceWorkspaceIndex: nil, sectionType: .matched),
-            ProjectedSection(id: "ws:0", label: "alpha", windows: [win(1)],
-                             sourceWorkspaceIndex: 0),
-        ]
-        let vm = makeVM(workspaces: wss, sections: secs)
-        #expect(vm.cells.map(\.caption) == ["1 (beta)", "2 (Web)", "3 (alpha)"])
-        // Lens floor: wsIndex −1, no layout engine, never the highlight.
-        #expect(vm.cells[1].wsIndex == -1)
-        #expect(vm.cells[1].mode == "")
-        #expect(!vm.cells[1].isActive)
-        // Home resolves through the UNFILTERED snapshot, not the lens cell.
-        #expect(vm.windowHomeWS[WindowID(serverID: 1)] == 0)
+    /// The Controller feeds the workspaces in DISPLAY order (a session
+    /// reorder applied): the cells keep that order and their wire indices.
+    @Test func displayOrderSetsCellOrderAndCaptionIndex() {
+        let vm = makeVM(workspaces: [ws(1, name: "beta", active: true),
+                                     ws(0, name: "alpha", windows: [win(1)])])
+        #expect(vm.cells.map(\.id) == ["ws:1", "ws:0"])
+        #expect(vm.cells.map(\.wsIndex) == [1, 0])
+        // §D: caption index = the cell's DISPLAY position, not its WS index.
+        #expect(vm.cells.map(\.caption) == ["1 (beta)", "2 (alpha)"])
+        #expect(vm.cells[0].isActive)
+        #expect(vm.cells[1].thumbs.count == 1)
     }
 
     // MARK: - Browse cursor (seed / wrap / re-centre)
@@ -103,12 +95,12 @@ struct RailViewModelTests {
     @Test func externalActivateRecentresOnlyWhenCursorOnActive() {
         let vm = makeVM(workspaces: [ws(0, active: true), ws(1), ws(2)])
         // Cursor at rest on the active section → a CLI switch re-centres.
-        vm.apply(workspaces: [ws(0), ws(1), ws(2, active: true)], sections: [])
+        vm.apply(workspaces: [ws(0), ws(1), ws(2, active: true)])
         #expect(vm.selectedSectionID == "ws:2")
         // Mid-browse (cursor parked elsewhere) → never yanked.
         vm.kbMoveSelection(dx: -1)
         #expect(vm.selectedSectionID == "ws:1")
-        vm.apply(workspaces: [ws(0, active: true), ws(1), ws(2)], sections: [])
+        vm.apply(workspaces: [ws(0, active: true), ws(1), ws(2)])
         #expect(vm.selectedSectionID == "ws:1")
     }
 
@@ -116,7 +108,7 @@ struct RailViewModelTests {
         let vm = makeVM(workspaces: [ws(0, active: true), ws(1)])
         vm.kbMoveSelection(dx: 1)
         #expect(vm.selectedSectionID == "ws:1")
-        vm.apply(workspaces: [ws(0, active: true)], sections: [])   // ws:1 vanished
+        vm.apply(workspaces: [ws(0, active: true)])   // ws:1 vanished
         #expect(vm.selectedSectionID == "ws:0")
     }
 
@@ -151,40 +143,11 @@ struct RailViewModelTests {
         #expect(vm.hiddenThumbID == WindowID(serverID: 1))
     }
 
-    @Test func lensCellRefusesLifts() {
-        let secs = [
-            ProjectedSection(id: "lens", label: "Web", windows: [win(1)],
-                             sourceWorkspaceIndex: nil, sectionType: .matched),
-            ProjectedSection(id: "ws:0", label: "alpha", windows: [],
-                             sourceWorkspaceIndex: 0),
-        ]
-        let vm = makeVM(workspaces: [ws(0, active: true, windows: [win(1)])],
-                        sections: secs)
-        // Park the cursor on the lens cell.
-        while vm.selectedSectionID != "lens" { vm.kbMoveSelection(dx: 1) }
-        vm.kbSpaceLift()                          // whole-WS swap → refused
-        #expect(vm.workspaceGhost == nil)
-        vm.kbCycleWindow(forward: true)
-        vm.kbSpaceLift()                          // window lift → refused
-        #expect(vm.windowGhost == nil)
-    }
-
     @Test func liftedArrowsAimOnlyAtOtherWorkspaces() {
-        let secs = [
-            ProjectedSection(id: "ws:0", label: "a", windows: [],
-                             sourceWorkspaceIndex: 0),
-            ProjectedSection(id: "lens", label: "Web", windows: [],
-                             sourceWorkspaceIndex: nil, sectionType: .matched),
-            ProjectedSection(id: "ws:1", label: "b", windows: [],
-                             sourceWorkspaceIndex: 1),
-        ]
-        let vm = makeVM(workspaces: [ws(0, active: true), ws(1)], sections: secs)
+        let vm = makeVM(workspaces: [ws(0, active: true), ws(1)])
         vm.kbSpaceLift()                          // lift ws:0's contents
-        vm.kbMoveSelection(dx: 1)                 // aim at the lens
-        #expect(vm.selectedSectionID == "lens")
-        #expect(vm.dropHighlight(vm.cells[1]) == nil)   // lens: no valid drop
         vm.kbMoveSelection(dx: 1)                 // aim at ws:1
-        #expect(vm.dropHighlight(vm.cells[2]) == .swap)
+        #expect(vm.dropHighlight(vm.cells[1]) == .swap)
         vm.kbMoveSelection(dx: 1)                 // wrap home → own cell
         #expect(vm.selectedSectionID == "ws:0")
         #expect(vm.dropHighlight(vm.cells[0]) == nil)   // no self-drop
@@ -387,12 +350,10 @@ struct RailViewModelTests {
         #expect(moved?.dst == 1)
         // Gate armed: the ghost + hidden thumb persist, refreshes defer.
         #expect(vm.hiddenThumbID == w.id)
-        vm.apply(workspaces: [ws(0, active: true, windows: [w]), ws(1)],
-                 sections: [])                     // NOT landed yet
+        vm.apply(workspaces: [ws(0, active: true, windows: [w]), ws(1)])                     // NOT landed yet
         #expect(vm.hiddenThumbID == w.id)
         // Backend ack (the window now lives in ws 1) → gate clears.
-        vm.apply(workspaces: [ws(0, active: true), ws(1, windows: [w])],
-                 sections: [])
+        vm.apply(workspaces: [ws(0, active: true), ws(1, windows: [w])])
         #expect(vm.hiddenThumbID == nil)
         #expect(vm.windowGhost == nil)
     }
@@ -454,7 +415,7 @@ struct RailViewModelTests {
     @Test func pointerBusyDefersApplyUntilRelease() {
         let vm = makeVM(workspaces: [ws(0, active: true), ws(1)])
         vm.pointerBusy = true
-        vm.apply(workspaces: [ws(0, active: true)], sections: [])
+        vm.apply(workspaces: [ws(0, active: true)])
         #expect(vm.cells.count == 2)              // frozen mid-press
         vm.pointerBusy = false
         #expect(vm.cells.count == 1)              // flushed on release
@@ -543,25 +504,6 @@ struct RailViewModelTests {
         #expect(vm.drag?.reorderBoundary == nil)  // own slot / own boundary
         vm.headerDragEnded()
         #expect(reorders == 0)
-    }
-
-    @Test func lensHeaderArmsReorderToo() {
-        // Odd section count — an even full count half-clips both viewport
-        // ends by design, putting the end cells' centres on the gate edge.
-        let secs = [
-            ProjectedSection(id: "ws:0", label: "a", windows: [],
-                             sourceWorkspaceIndex: 0),
-            ProjectedSection(id: "lens", label: "Web", windows: [],
-                             sourceWorkspaceIndex: nil, sectionType: .matched),
-            ProjectedSection(id: "ws:1", label: "b", windows: [],
-                             sourceWorkspaceIndex: 1),
-        ]
-        let vm = makeVM(workspaces: [ws(0, active: true), ws(1)], sections: secs)
-        let start = headerPoint(vm, cellID: "lens")
-        vm.headerDragChanged(cellID: "lens", location: start,
-                             startLocation: start)
-        #expect(vm.workspaceGhost?.cell.id == "lens")
-        vm.headerDragEnded()
     }
 
     // MARK: - Scroll browse

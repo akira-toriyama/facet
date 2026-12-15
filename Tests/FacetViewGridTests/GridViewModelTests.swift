@@ -1,5 +1,5 @@
 // GridViewModel contract tests — the pure/logic layer behind the SwiftUI
-// grid: snapshot → cells derivation (degrade + section paths), the
+// grid: snapshot → cells derivation (one cell per workspace), the
 // host-driven keyboard model (cursor / window slots / lifts), the landing
 // gates + refresh suppression the old `layoutCells` kept, and the `[border]`
 // config mapping. Render behaviour is prism/VM territory; everything here is
@@ -34,11 +34,10 @@ struct GridViewModelTests {
                   isActive: active, layoutMode: mode, windows: windows)
     }
 
-    private func makeVM(workspaces: [Workspace],
-                        sections: [ProjectedSection] = []) -> GridViewModel {
+    private func makeVM(workspaces: [Workspace]) -> GridViewModel {
         let vm = GridViewModel(palette: resolve(Theme.terminal.spec))
         vm.screenFrame = CGRect(x: 0, y: 0, width: 1600, height: 900)
-        vm.apply(workspaces: workspaces, sections: sections)
+        vm.apply(workspaces: workspaces)
         return vm
     }
 
@@ -63,7 +62,7 @@ struct GridViewModelTests {
 
     // MARK: - Cells derivation
 
-    @Test func degradePathMirrorsWorkspaces() {
+    @Test func cellsMirrorWorkspaces() {
         let vm = makeVM(workspaces: [
             ws(0, windows: [win(1), win(2)]),
             ws(1, active: true, mode: "stack"),
@@ -73,19 +72,17 @@ struct GridViewModelTests {
         #expect(vm.cells[0].thumbs.count == 2)
         #expect(vm.cells[1].isActive)
         #expect(vm.cells[1].mode == "stack")
-        #expect(vm.windowHomeWS[WindowID(serverID: 1)] == 0)
+        #expect(vm.cells.map(\.wsIndex) == [0, 1])
     }
 
-    @Test func sectionPathTakesProjectionOrderAndDisplayIndexCaptions() {
-        let wss = [ws(0, windows: [win(1)]), ws(1, active: true)]
-        let secs = [
-            ProjectedSection(id: "ws:1", label: "beta", windows: [],
-                             sourceWorkspaceIndex: 1),
-            ProjectedSection(id: "ws:0", label: "alpha", windows: [win(1)],
-                             sourceWorkspaceIndex: 0),
-        ]
-        let vm = makeVM(workspaces: wss, sections: secs)
-        // §D: caption index = the section's DISPLAY position, not its WS index.
+    /// The Controller feeds the workspaces in DISPLAY order (a session
+    /// reorder applied): the cells keep that order and their wire indices.
+    @Test func displayOrderSetsCellOrderAndCaptionIndex() {
+        let vm = makeVM(workspaces: [ws(1, name: "beta", active: true),
+                                     ws(0, name: "alpha", windows: [win(1)])])
+        #expect(vm.cells.map(\.id) == ["ws:1", "ws:0"])
+        #expect(vm.cells.map(\.wsIndex) == [1, 0])
+        // §D: caption index = the cell's DISPLAY position, not its WS index.
         #expect(vm.cells.map(\.caption) == ["1 (beta)", "2 (alpha)"])
         #expect(vm.cells[0].isActive)          // ws1 is active
         #expect(vm.cells[1].thumbs.count == 1)
@@ -100,10 +97,10 @@ struct GridViewModelTests {
         let vm = makeVM(workspaces: [ws(0), ws(1)])
         let e0 = vm.structuralEpoch
         // Same scaffold, new window content → NO bump (thumbs may FLIP).
-        vm.apply(workspaces: [ws(0, windows: [win(1)]), ws(1)], sections: [])
+        vm.apply(workspaces: [ws(0, windows: [win(1)]), ws(1)])
         #expect(vm.structuralEpoch == e0)
         // A third workspace changes the scaffold → bump (thumbs snap).
-        vm.apply(workspaces: [ws(0), ws(1), ws(2)], sections: [])
+        vm.apply(workspaces: [ws(0), ws(1), ws(2)])
         #expect(vm.structuralEpoch > e0)
     }
 
@@ -144,9 +141,9 @@ struct GridViewModelTests {
         vm.kbSeedToActiveCell()
         vm.kbMove(dx: 1, dy: 0)
         #expect(vm.kbCursorID == "ws:1")
-        vm.apply(workspaces: [ws(0), ws(1, windows: [win(9)])], sections: [])
+        vm.apply(workspaces: [ws(0), ws(1, windows: [win(9)])])
         #expect(vm.kbCursorID == "ws:1")   // survives
-        vm.apply(workspaces: [ws(0, active: true)], sections: [])
+        vm.apply(workspaces: [ws(0, active: true)])
         #expect(vm.kbCursorID == "ws:0")   // vanished → reseed to active
     }
 
@@ -173,9 +170,9 @@ struct GridViewModelTests {
         #expect(swapped?.dstIDs == [c.id])
         // Landing gate: the pose persists until the backend reflects BOTH
         // halves; a half-landed refresh keeps it.
-        vm.apply(workspaces: [ws(0, windows: [c]), ws(1, windows: [a])], sections: [])
+        vm.apply(workspaces: [ws(0, windows: [c]), ws(1, windows: [a])])
         #expect(vm.kitPreview != nil)
-        vm.apply(workspaces: [ws(0, windows: [c]), ws(1, windows: [a, b])], sections: [])
+        vm.apply(workspaces: [ws(0, windows: [c]), ws(1, windows: [a, b])])
         #expect(vm.kitPreview == nil)      // landed → cleared
     }
 
@@ -190,20 +187,6 @@ struct GridViewModelTests {
         vm.kbCommit()
         #expect(!swapFired)                // both empty → cancel, not a swap
         #expect(vm.kitPreview == nil)
-    }
-
-    @Test func liftFromLensHeaderRefused() {
-        let secs = [
-            ProjectedSection(id: "section:0:m", label: "m", windows: [win(1)],
-                             sourceWorkspaceIndex: nil, sectionType: .matched),
-            ProjectedSection(id: "ws:0", label: "a", windows: [],
-                             sourceWorkspaceIndex: 0),
-        ]
-        let vm = makeVM(workspaces: [ws(0, windows: [win(1)])], sections: secs)
-        seedFrames(vm)
-        vm.kbSeedToActiveCell()            // first cell = the lens
-        vm.kbSpaceLift()
-        #expect(vm.kitPreview == nil)      // a lens header cannot lift
     }
 
     // MARK: - Keyboard window move
@@ -224,9 +207,9 @@ struct GridViewModelTests {
         #expect(moved?.dst == 1)
         #expect(moved?.id == a.id)
         // Not yet landed → the thumb stays hidden through a stale refresh.
-        vm.apply(workspaces: [ws(0, windows: [a]), ws(1)], sections: [])
+        vm.apply(workspaces: [ws(0, windows: [a]), ws(1)])
         #expect(vm.hiddenThumbID == a.id)
-        vm.apply(workspaces: [ws(0), ws(1, windows: [a])], sections: [])
+        vm.apply(workspaces: [ws(0), ws(1, windows: [a])])
         #expect(vm.hiddenThumbID == nil)   // landed → revealed
     }
 
@@ -251,33 +234,24 @@ struct GridViewModelTests {
 
     // MARK: - Pointer thumb drag
 
-    @Test func pointerThumbDragResolvesWorkspaceTargetsOnly() {
+    @Test func pointerThumbDragTargetsOnlyAnotherCell() {
         let a = win(1)
-        let secs = [
-            ProjectedSection(id: "ws:0", label: "a", windows: [a],
-                             sourceWorkspaceIndex: 0),
-            ProjectedSection(id: "section:0:m", label: "m", windows: [a],
-                             sourceWorkspaceIndex: nil, sectionType: .matched),
-            ProjectedSection(id: "ws:1", label: "b", windows: [],
-                             sourceWorkspaceIndex: 1),
-        ]
-        let vm = makeVM(workspaces: [ws(0, windows: [a]), ws(1)], sections: secs)
+        let vm = makeVM(workspaces: [ws(0, windows: [a]), ws(1)])
         seedFrames(vm)
-        var moved = false
-        vm.onMoveWindow = { _, _, _, _ in moved = true }
+        var moved: (src: Int, dst: Int)?
+        vm.onMoveWindow = { src, dst, _, _ in moved = (src, dst) }
         let cell = vm.cells[0]
+        // Over its OWN cell (x 0…100): no target (a move needs another WS).
         vm.thumbDragChanged(cellID: cell.id, thumb: cell.thumbs[0], thumbIndex: 0,
                             location: CGPoint(x: 50, y: 50))
-        // Over the LENS cell (index 1, x 110…210): no target (no source WS).
+        #expect(vm.kitPreview?.dropTargetID == nil)
+        // Over the second cell (x 110…210): valid target.
         vm.thumbDragChanged(cellID: cell.id, thumb: cell.thumbs[0], thumbIndex: 0,
                             location: CGPoint(x: 160, y: 50))
-        #expect(vm.kitPreview?.dropTargetID == nil)
-        // Over the second WORKSPACE cell (x 220…320): valid target.
-        vm.thumbDragChanged(cellID: cell.id, thumb: cell.thumbs[0], thumbIndex: 0,
-                            location: CGPoint(x: 270, y: 50))
         #expect(vm.kitPreview?.dropTargetID == "ws:1")
         vm.thumbDragEnded()
-        #expect(moved)
+        #expect(moved?.src == 0)
+        #expect(moved?.dst == 1)
     }
 
     @Test func pointerDragOffCellsCancels() {
@@ -331,7 +305,7 @@ struct GridViewModelTests {
         #expect(picks.count == 1)
 
         // The backend acks (a now in ws1) → the gate clears → clicks pick.
-        vm.apply(workspaces: [ws(0, active: true), ws(1, windows: [a])], sections: [])
+        vm.apply(workspaces: [ws(0, active: true), ws(1, windows: [a])])
         #expect(vm.drag == nil)
         vm.tapCell("ws:0")
         #expect(picks == [.workspace(workspaceIndex: 1), .workspace(workspaceIndex: 0)])
@@ -356,11 +330,7 @@ struct GridViewModelTests {
     @Test func tapThumbPicksWindowWithItsHomeWorkspace() {
         let a = win(1), b = win(2)
         let wss = [ws(0), ws(1, windows: [a]), ws(2, active: true, windows: [b])]
-        let secs = [2, 0, 1].map { i in
-            ProjectedSection(id: "ws:\(i)", label: "", windows: wss[i].windows,
-                             sourceWorkspaceIndex: i)
-        }
-        let vm = makeVM(workspaces: wss, sections: secs)
+        let vm = makeVM(workspaces: [2, 0, 1].map { wss[$0] })
         #expect(vm.cells.map(\.id) == ["ws:2", "ws:0", "ws:1"])
         var picks: [GridPick] = []
         vm.onPick = { picks.append($0) }
@@ -402,7 +372,7 @@ struct GridViewModelTests {
     @Test func pointerBusyBuffersApplyAndFlushesOnRelease() {
         let vm = makeVM(workspaces: [ws(0)])
         vm.pointerBusy = true
-        vm.apply(workspaces: [ws(0), ws(1)], sections: [])
+        vm.apply(workspaces: [ws(0), ws(1)])
         #expect(vm.cells.count == 1)       // frozen mid-press
         vm.pointerBusy = false
         #expect(vm.cells.count == 2)       // flushed on release
@@ -415,7 +385,7 @@ struct GridViewModelTests {
         vm.kbSeedToActiveCell()
         vm.kbCycleWindow(forward: true)
         vm.kbSpaceLift()
-        vm.apply(workspaces: [ws(0, windows: [a]), ws(1), ws(2)], sections: [])
+        vm.apply(workspaces: [ws(0, windows: [a]), ws(1), ws(2)])
         #expect(vm.cells.count == 2)       // frozen mid-lift
         vm.kbEscape()                      // cancel flushes the buffer
         #expect(vm.cells.count == 3)
