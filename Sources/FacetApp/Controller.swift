@@ -437,6 +437,7 @@ final class Controller: NSObject {
         }
         // Hover → thumbnail previews.
         panelHost.onHoverRow = { [weak self] id in
+            Log.debug("tree hover \(id.map { String(describing: $0) } ?? "none")")
             self?.treeHoverID = id
             self?.previewTargetChanged()
         }
