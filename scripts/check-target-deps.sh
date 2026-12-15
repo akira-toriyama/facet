@@ -29,6 +29,14 @@ known=$(jq -r '
     [.targets[].name]
     + [.targets[].dependencies[] | .product? // empty | .[0]]
     | unique[]' <<<"$manifest")
+targets=$(jq '.targets | length' <<<"$manifest")
+products=$(jq '[.targets[].dependencies[] | .product? // empty | .[0]] | unique | length' <<<"$manifest")
+# A package with dependencies whose products all vanished from the parse
+# means the dump format moved, not that nothing is checked: say so.
+if [[ $(jq '.dependencies | length' <<<"$manifest") -gt 0 && $products -eq 0 ]]; then
+    echo "error: no product dependency read from the manifest dump; has its format changed?" >&2
+    exit 1
+fi
 
 status=0
 while IFS=$'\t' read -r name type path deps; do
@@ -53,6 +61,6 @@ done < <(jq -r '
     | @tsv' <<<"$manifest")
 
 if [[ $status -eq 0 ]]; then
-    echo "check-target-deps: every target declares what it imports"
+    echo "check-target-deps: $targets targets, $products package products: every target declares what it imports"
 fi
 exit $status
