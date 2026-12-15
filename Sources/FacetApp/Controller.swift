@@ -190,10 +190,6 @@ final class Controller: NSObject {
     var treeFXPhase: CGFloat = 0
     var gridFXPhase: CGFloat = 0
     var railFXPhase: CGFloat = 0
-    /// Whether `[tree] line-pets` is active (after typo validation). The
-    /// theme-FX timer keeps running while this is true so the tree can
-    /// animate its pets even on a non-cycling theme.
-    private var petsActive = false
 
     /// Last surfaced operational error (e.g. out-of-range workspace
     /// switch, no-focused-window window move). Held in-memory and
@@ -375,10 +371,10 @@ final class Controller: NSObject {
         // tree box here. Grid / rail views get their boxes at build time.
         dndOverlay.paletteBox = treePaletteBox
         previewPool.paletteBox = treePaletteBox
-        panelHost.handleBar.onResetGeometry = { [weak self] in
+        panelHost.onResetGeometry = { [weak self] in
             self?.resetPanelGeometry()
         }
-        panelHost.handleBar.onContextMenu = { [weak self] scr in
+        panelHost.onDesktopMenu = { [weak self] scr in
             self?.showDesktopMenu(at: scr)
         }
         // facet-3: the sill field's onChange IS the live filter (fires per
@@ -390,7 +386,7 @@ final class Controller: NSObject {
         // Keep kbNav in sync with the panel's key status. The panel
         // only becomes key via explicit kb-nav entry (`enterActive` →
         // makeKey); a plain tree-row click no longer grabs key (that
-        // would break same-app focus — see KeyablePanel). So this now
+        // would break same-app focus — see PanelHost.makeKey). So this now
         // fires on the kb-nav enter/exit, not on every click.
         panelHost.onKeyChanged = { [weak self] isKey in
             self?.handlePanelKeyChange(isKey: isKey)
@@ -541,12 +537,13 @@ final class Controller: NSObject {
                 panelHost.treeVM.setQuery("")
                 previewTargetChanged()
                 panelHost.layout()
-                // Fully relinquish key, not just kbNav: otherwise `wantsKey`
-                // lingers true and the passive panel re-grabs key on the next OS
-                // activation cycle (e.g. switching desktops back), thrashing key
-                // on/off. A later explicit summon (`--view tree` → enterActive →
-                // makeKey) re-arms `wantsKey`. (R12: removing the lingering
-                // wantsKey is what stopped the post-switch focus storm.)
+                // Fully relinquish key, not just kbNav: otherwise the panel's
+                // key gate (`keyMode`) stays open and the passive panel re-grabs
+                // key on the next OS activation cycle (e.g. switching desktops
+                // back), thrashing key on/off. A later explicit summon
+                // (`--view tree` → enterActive → makeKey) re-opens it. (R12:
+                // closing the lingering gate is what stopped the post-switch
+                // focus storm.)
                 panelHost.resignKey()
                 // You leave nav by losing key — clicking another app or
                 // pressing Enter on a window (ESC no longer exits; it stays
@@ -999,10 +996,10 @@ final class Controller: NSObject {
     }
 
     func updateThemeAnimator() {
-        // The one 30 Hz timer drives two independent animations: the
-        // per-surface theme color cycle AND the tree line-pets. Run it
-        // while EITHER is live so pets keep orbiting even on a static theme.
-        let on = anySurfaceCycling || petsActive
+        // The 30 Hz timer drives the per-surface theme color cycle, and runs
+        // only while a surface cycles. (The tree's line-pets animate on their
+        // own clock, sill's `LinePetsView` — t-yv9m.)
+        let on = anySurfaceCycling
         if on, themeFXTimer == nil {
             let t = Timer(timeInterval: 1.0 / 30.0, repeats: true) { [weak self] _ in
                 MainActor.assumeIsolated { self?.tickThemeFX() }
@@ -1054,23 +1051,14 @@ final class Controller: NSObject {
                             box: railPaletteBox) {
             railVM?.palette = railPaletteBox.pal
         }
-        // Line-pets ride a panel-level overlay (above the border); repaint
-        // it every tick so they keep orbiting even on a static theme.
-        if petsActive { panelHost.redrawPets() }
     }
 
-    /// Push `[tree] line-pets` onto the panel overlay + (re)gate the FX
-    /// timer. Called at startup + on hot-reload, mirroring
-    /// `applyBorderFromConfig`.
+    /// Push `[tree] line-pets` onto the panel overlay. Called at startup +
+    /// on hot-reload, mirroring `applyBorderFromConfig`.
     private func applyPetsFromConfig() {
         panelHost.setPets(names: config.effectiveTreeLinePets,
                           scale: config.effectiveTreePetScale,
                           lapSeconds: config.effectiveTreePetLapSeconds)
-        // `hasPets` reflects post-validation names (typos dropped), so a
-        // config of only-typos correctly parks the timer.
-        petsActive = panelHost.hasPets
-        updateThemeAnimator()
-        panelHost.redrawPets()
     }
 
     private func requestRefresh() {
@@ -1601,6 +1589,7 @@ extension Controller {
     /// Header double-click: reset the panel to its `[tree]` config
     /// geometry, or the built-in default when none is configured.
     func resetPanelGeometry() {
+        Log.debug("panel geometry reset (\(config.effectiveTreeGeometry == nil ? "default" : "[tree]"))")
         if let g = config.effectiveTreeGeometry {
             panelHost.setExplicitFrame(g)
         } else {

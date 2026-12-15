@@ -1,9 +1,9 @@
 // Shared view helpers: the layout-mode badge label + icon (tree / grid /
-// rail and the layout picker) and the AppKit grip dots the tree's handle bar
-// draws. The theme state itself (`pal`, `uiFont`) lives in sill's PaletteKit,
+// rail and the layout picker). The drag-handle dots are `GripDots`. The
+// theme state itself (`pal`, `uiFont`) lives in sill's PaletteKit,
 // re-exported via Palette.swift.
 
-import AppKit
+import Foundation
 
 /// Compact label for a workspace's layout mode, shown on the small
 /// per-WS header badge across tree / grid / rail. The master-edge
@@ -36,30 +36,5 @@ public func layoutModeIcon(_ mode: String) -> String {
     case "master-bottom": return "SF:rectangle.bottomhalf.filled"
     case "master-center": return "SF:rectangle.center.inset.filled"
     default:              return ""
-    }
-}
-
-/// A 2-column dot grid — the universal "drag handle" affordance. Height-
-/// aware: in a tall rect (≥ 28pt) it stretches to a vertical strip
-/// spanning ±`tallExtent` around the midline; in shorter rects it falls
-/// back to the compact 3-row form. Drawn by the tree's `HandleBar` (the
-/// panel's drag grip); grid / rail headers draw the SwiftUI twin
-/// `GripDotsView`, so the texture stays one across the views (M9-5 #4).
-@MainActor
-public func drawGripDots(in r: NSRect, tallExtent: CGFloat,
-                         color: NSColor, alpha: CGFloat) {
-    let dotR: CGFloat = 1.15
-    let xs = [r.minX + dotR + 1, r.minX + dotR + 5]
-    let ys: [CGFloat] = r.height >= 28
-        ? stride(from: -tallExtent, through: tallExtent, by: 4.0)
-            .map { r.midY + $0 }
-        : [r.midY - 4, r.midY, r.midY + 4]
-    color.withAlphaComponent(alpha).setFill()
-    for x in xs {
-        for y in ys {
-            NSBezierPath(ovalIn: NSRect(x: x - dotR, y: y - dotR,
-                                        width: dotR * 2,
-                                        height: dotR * 2)).fill()
-        }
     }
 }

@@ -348,7 +348,7 @@ public final class PopupMenu {
     /// `filterable` adds a `⌕` box and type-to-filter (the `m` keyboard path,
     /// mirroring the `t` tag panel). Only pass it from a surface that KEEPS key
     /// focus (the tree panel in keyboard nav): the menu deliberately never becomes
-    /// key — were it a real `KeyablePanel` the tree would resign key and its
+    /// key — were it a key-taking panel the tree would resign key and its
     /// kbNav would tear down — so the typed string is captured by this object's
     /// local key monitor below (which only fires while facet is key).
     public func show(at screenPt: NSPoint,

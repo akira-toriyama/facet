@@ -590,6 +590,7 @@ extension Controller {
     /// third context-menu surface (panel ▸ workspace ▸ window). Search is
     /// always offered. Each entry self-activates facet via its callback.
     func showDesktopMenu(at scr: NSPoint) {
+        Log.debug("desktopMenu at (\(Int(scr.x)),\(Int(scr.y)))")
         ViewContextMenu.showDesktop(
             at: scr,
             palette: treePaletteBox.pal,
@@ -603,7 +604,7 @@ extension Controller {
     /// tags (the implicit vocabulary; no backend call), `checkedTags` is this
     /// window's own tags, and the header reads the window's app name. Toggling
     /// maps to `backend.addTag` / `removeTag`; "+ Create" auto-vivifies via
-    /// addTag. The panel is a `KeyablePanel` so it takes key + IME: the tree is
+    /// addTag. The panel is a key-taking `EditPopover` shell (IME): the tree is
     /// already in keyboard nav when shown (so we don't flip the activation
     /// policy — `presentEditor` sees the tree in keyboard nav), and `finishEditor`
     /// re-keys the tree on close. The `handlePanelKeyChange` guard keeps the

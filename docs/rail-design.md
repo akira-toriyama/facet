@@ -38,7 +38,7 @@ temporarily and closes after the interaction. Not permanent.
 | 3 | View or dock / lifecycle | Treated as a **summoned view like Grid** (`--view=rail` anticipated). Not a dock |
 | 4 | Central-preview placement / multi-display | Minor. Reuse `PreviewOverlayPool` + only the placement logic is new (detail untouched) |
 | 5 | Does it duplicate Grid? | **Both are needed** — different roles. rail = fast switching (switcher) / Grid = deliberate management (manager: window moves, cell swaps, overview). Coexistence OK = rail is worth building |
-| 6 | Does it steal focus? | Mostly solved. `KeyablePanel`'s inactive pattern (key only during keyboard nav) |
+| 6 | Does it steal focus? | Mostly solved. The tree panel's inactive pattern (key only during keyboard nav; the panel was `KeyablePanel`, sill's `ShellPanel` since t-yv9m) |
 
 ### overflow (when WSs grow)
 
@@ -69,7 +69,7 @@ The shared `FacetView` layer's existing parts cover most of it:
 |------|----------|
 | Hover → central preview (all of a WS's windows together) | `PreviewOverlayPool` + `PreviewOverlay` |
 | Window image capture (TTL cache) | `SCKWindowCapture` (`FacetCapture`, via FacetCore's `WindowCapturing` port) |
-| A summoned panel that steals no focus | `KeyablePanel` |
+| A summoned panel that steals no focus | `KeyablePanel` (since t-yv9m: sill's `ShellPanel`) |
 | Colors / theme | `Theme` / `Palette` |
 
 **Only 2 genuinely new pieces**:

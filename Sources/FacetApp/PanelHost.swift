@@ -1,5 +1,5 @@
-// Panel scaffolding for the tree view. Owns the `NSPanel`, the
-// `NSVisualEffectView` backdrop, the `NSHostingView` rendering the
+// Panel scaffolding for the tree view. Owns the panel (sill's window shell,
+// `ShellPanel`), the `NSVisualEffectView` backdrop, the `NSHostingView` rendering the
 // SwiftUI `TreeContentView` (on sill's `ThemedListView`), and the
 // search bar above the list. Provides show / hide / move / resize /
 // persist + the single-source-of-truth `layout()` — every
@@ -28,12 +28,16 @@ import FacetCore
 import FacetView
 import FacetViewTree
 import ListCore            // DragContext/DropTarget (the tree drop seam)
-import ThemeKit            // ThemedTextField — the search field (facet-3)
+import ThemeKit            // ThemedTextField (the search field, facet-3) · the window shell
+import ThemeKitUI          // OverlayShell + LinePetsView — the line-pets overlay
 
 @MainActor
 final class PanelHost: NSObject {
 
-    let panel: KeyablePanel
+    /// sill's window shell (t-yv9m; was facet's own `KeyablePanel`). Its
+    /// `keyMode` is the key gate: `.never` while passive, `.onDemand` in
+    /// keyboard navigation — see `makeKey` / `resignKey`.
+    let panel: ShellPanel
     private let effect: NSVisualEffectView
     /// Hosts the SwiftUI `TreeContentView` (render-swap, Task 8). Replaces the
     /// old `NSScrollView` — sill's `ThemedListView` owns its own scrolling.
@@ -59,6 +63,13 @@ final class PanelHost: NSObject {
     /// Controller on every `apply()`. The band's right-click menu titles
     /// itself from the same value, so the two can never disagree.
     private(set) var handleOrdinal: Int?
+    /// Double-click on the "Desktop N" band → reset the panel to its `[tree]`
+    /// config geometry. Wired by the Controller (PanelHost has no config).
+    var onResetGeometry: (() -> Void)?
+    /// Right-click on the "Desktop N" band (point in SCREEN coords) → the
+    /// panel-level context menu, the third right-click surface alongside the
+    /// workspace-header and window-row menus. The Controller builds it.
+    var onDesktopMenu: ((NSPoint) -> Void)?
     /// Row-activation / header-collapse / hover hooks the Controller wires (like
     /// `onKeyChanged`). `TreeContentView`'s callbacks forward here. Real #66
     /// activation lands in Task 12; keyboard nav in Task 10.
@@ -94,9 +105,12 @@ final class PanelHost: NSObject {
     let paletteBox: PaletteBox
     private var pal: ResolvedPalette { paletteBox.pal }
     /// Pinned "Desktop N" grab band at the panel top — a sibling of the
-    /// scroll view (never scrolls). Controller wires its `onResetGeometry`;
-    /// PanelHost feeds its ordinal + sizes it in `applySubviewLayout`.
-    let handleBar = HandleBar()
+    /// tree (never scrolls). The SwiftUI `DesktopBandView` draws it; its
+    /// hosting view routes the gestures (`bandMouseDown`, `onDesktopMenu`)
+    /// and the hover (`setBandHot`). Sized in `applySubviewLayout`.
+    private let bandHost: DesktopBandHostingView
+    /// The pointer is over the band (the grip's accent + the open hand).
+    private var bandHot = false
 
     /// Outer panel border. Drawn as a layer (never a view) so it can't
     /// intercept clicks; sits above the chrome via `zPosition`, tracks
@@ -116,15 +130,17 @@ final class PanelHost: NSObject {
     /// to arrow between ticks), cleared at `windowDidEndLiveResize`.
     private var liveResizeCursor: NSCursor?
 
-    /// Line-pets overlay — a transparent, click-through child window `pad`
-    /// LARGER than the panel, drawing arcade sprites centred ON the panel's
-    /// outer border (halo's pattern). A separate window because the panel's
+    /// Line-pets overlay — sill's click-through `OverlayShell` riding the
+    /// panel as a child window `petPad` LARGER than it on every side
+    /// (`ChildOverlayGlue`), with sill's `LinePetsView` walking the panel's
+    /// outer border (inset `petPad`). A separate window because the panel's
     /// own `effect` view rounds + `masksToBounds`-clips at the edge, which
-    /// would cut a border-centred sprite in half. Kept glued to the panel
-    /// frame by `syncPetWindow()`.
+    /// would cut a border-centred sprite in half. Attached only while a pet
+    /// is configured (`setPets`); the glue follows every move and resize,
+    /// and the panel's own show / hide carries it.
     private let petPad: CGFloat = 24
-    private let petView: PetWindowView
-    private let petWindow: NSPanel
+    private let petShell: OverlayShell<LinePetsView>
+    private let petGlue = ChildOverlayGlue()
 
     /// Notified when the panel becomes / resigns key. Controller wires
     /// kbNav on/off here so a plain click on the tree panel still
@@ -152,7 +168,6 @@ final class PanelHost: NSObject {
 
     init(paletteBox: PaletteBox) {
         self.paletteBox = paletteBox
-        handleBar.paletteBox = paletteBox
         borderFX.paletteBox = paletteBox
 
         // Built-in default: top-left of the main screen, auto height.
@@ -224,7 +239,10 @@ final class PanelHost: NSObject {
         effect.addSubview(treeHost)
         effect.addSubview(skeletonView)   // loading ghost, over the tree (Task 11)
         effect.addSubview(searchBar)
-        effect.addSubview(handleBar)
+        bandHost = DesktopBandHostingView(rootView: DesktopBandView(
+            ordinal: nil, palette: paletteBox.pal))
+        bandHost.sizingOptions = []
+        effect.addSubview(bandHost)
 
         // Outer accent border, on top of the chrome. A layer (not a
         // view) can't intercept clicks; `zPosition` keeps it above the
@@ -239,40 +257,26 @@ final class PanelHost: NSObject {
         borderLayer.zPosition = 100
         effect.layer?.addSublayer(borderLayer)
 
-        // Line-pets: a manual sublayer one above borderLayer (zPosition
-        // 101 > 100) so the pets ride IN FRONT of the outer border. The
-        // provider hands back the active band already converted into
-        // `effect`'s (non-flipped) space; nil ⇒ nothing to draw.
-        // Line-pets overlay objects (configured + attached below, after
-        // super.init). The window is glued to the panel by syncPetWindow().
-        petView = PetWindowView(pad: petPad)
-        petWindow = NSPanel(
-            contentRect: NSRect(x: 0, y: 0, width: 10, height: 10),
-            styleMask: [.borderless, .nonactivatingPanel],
-            backing: .buffered, defer: false)
-
-        // .resizable in the styleMask gives us OS-standard edge /
-        // corner resize on a borderless + .nonactivatingPanel. The
-        // sandbox (sandbox/panel-resize-tester branch) confirmed
-        // this works without a custom grip.
-        panel = KeyablePanel(
-            contentRect: NSRect(x: 0, y: 0,
-                                width: defaultTreePanelWidth, height: 400),
-            styleMask: [.borderless, .nonactivatingPanel, .resizable],
-            backing: .buffered, defer: false)
-        panel.isFloatingPanel = true
-        // One above the preview overlay (also .statusBar) so the
-        // panel always stays operable on top of any preview.
-        panel.level = NSWindow.Level(
-            rawValue: NSWindow.Level.statusBar.rawValue + 1)
-        panel.backgroundColor = .clear
-        panel.isOpaque = false
-        panel.hasShadow = true
-        panel.hidesOnDeactivate = false
-        panel.becomesKeyOnlyIfNeeded = true
-        panel.ignoresMouseEvents = false
-        panel.collectionBehavior = [.canJoinAllSpaces, .stationary,
-                                    .fullScreenAuxiliary]
+        // The tree panel is sill's window shell: borderless, non-activating,
+        // shadowed, clear, on every Space, surviving deactivation. Built with
+        // `.onDemand` so `becomesKeyOnlyIfNeeded` is on (a click on a passive
+        // control does not take key), then gated to `.never` until keyboard
+        // navigation asks for key (`makeKey`). `resizable` gives the OS edge /
+        // corner resize on a borderless + non-activating panel; the sandbox
+        // (sandbox/panel-resize-tester branch) confirmed it needs no custom
+        // grip. One level above the overlays (`.statusBar`) so the panel stays
+        // operable on top of any preview.
+        var spec = WindowShellSpec(
+            keyMode: .onDemand,
+            level: NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 1),
+            collectionBehavior: [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary],
+            hasShadow: true)
+        spec.resizable = true
+        panel = makeWindowShell(spec)
+        panel.keyMode = .never
+        petShell = OverlayShell(level: panel.level,
+                                rootView: LinePetsView(pets: [], inset: petPad,
+                                                       lapSeconds: 8))
         panel.setContentSize(NSSize(width: userWidth,
                                     height: userHeight ?? 400))
         panel.minSize = NSSize(width: minWidth, height: minHeight)
@@ -314,7 +318,7 @@ final class PanelHost: NSObject {
             // DISPATCHED events — a click this monitor consumes never
             // resizes, it moves (the cursor still flips to resize because
             // tracking needs no click; measured on the host, t-yr1j). The
-            // top edge sits above the HandleBar band, outside treeHost, so
+            // top edge sits above the "Desktop N" band, outside treeHost, so
             // it already passes through.
             let loc = event.locationInWindow
             let b = self.effect.bounds
@@ -332,28 +336,45 @@ final class PanelHost: NSObject {
             self.borderFX.apply(to: self.borderLayer)
         }
 
-        // Line-pets overlay: transparent, click-through, riding above the
-        // panel as a child window so it follows moves / Space-switches and
-        // never steals focus. `addChildWindow(ordered: .above)` keeps it in
-        // front of the panel border; `syncPetWindow()` matches its frame.
-        petWindow.isOpaque = false
-        petWindow.backgroundColor = .clear
-        petWindow.hasShadow = false
-        petWindow.ignoresMouseEvents = true
-        petWindow.becomesKeyOnlyIfNeeded = true
-        petWindow.level = panel.level
-        petWindow.collectionBehavior = panel.collectionBehavior
-        petWindow.contentView = petView
-        syncPetWindow()
-        panel.addChildWindow(petWindow, ordered: .above)
+        // The "Desktop N" band's gestures and hover (see DesktopBandHostingView).
+        bandHost.onMouseDown = { [weak self] in self?.bandMouseDown($0) }
+        bandHost.onRightMouseDown = { [weak self] ev in
+            guard let self, let win = ev.window else { return }
+            self.onDesktopMenu?(win.convertPoint(toScreen: ev.locationInWindow))
+        }
+        bandHost.onHoverChanged = { [weak self] in self?.setBandHot($0) }
     }
 
-    /// Keep the pet overlay glued `petPad` larger than the panel on every
-    /// side, so the border-centred sprites have room to straddle the line
-    /// without clipping. Called wherever the panel frame changes.
-    private func syncPetWindow() {
-        petWindow.setFrame(panel.frame.insetBy(dx: -petPad, dy: -petPad),
-                           display: false)
+    /// Left mouse-down on the "Desktop N" band. A double-click resets the
+    /// panel geometry; otherwise a drag moves the panel via the window server
+    /// (the same native path as the tree's blank area). A bare click is a
+    /// harmless no-op (performDrag with no motion just returns). The event
+    /// was dispatched normally, so the transient surfaces' own outside-click
+    /// monitors (menu, editors) have already seen it.
+    private func bandMouseDown(_ event: NSEvent) {
+        if event.clickCount == 2 { onResetGeometry?(); return }
+        Log.debug("bandMouseDown → performDrag")
+        // Closed hand for the grab; `windowDidMove` re-asserts it every tick
+        // of the drag loop (which resets to arrow otherwise), and the open
+        // hand returns with the release — the pointer rides the panel, so it
+        // is still over the band (t-xrkr).
+        NSCursor.closedHand.set()
+        panel.performDrag(with: event)
+        NSCursor.openHand.set()
+    }
+
+    /// The pointer entered / left the "Desktop N" band: the grip's accent and
+    /// the open-hand cursor.
+    private func setBandHot(_ hot: Bool) {
+        bandHot = hot
+        (hot ? NSCursor.openHand : NSCursor.arrow).set()
+        renderBand()
+    }
+
+    /// Re-render the band from its inputs (ordinal, palette, hover).
+    private func renderBand() {
+        bandHost.rootView = DesktopBandView(ordinal: handleOrdinal, palette: pal,
+                                            hot: bandHot)
     }
 
     var isVisible: Bool { panel.isVisible }
@@ -369,15 +390,15 @@ final class PanelHost: NSObject {
 
     /// Make the panel key (used by the tree's keyboard-nav mode).
     /// Controller handles NSApp activation policy around this call.
-    /// `wantsKey` gates `canBecomeKey`, so this is the ONLY path that
-    /// lets the panel take key — a plain click never does.
+    /// `keyMode` gates `canBecomeKey` (`.never` ⇒ false), so this is the
+    /// ONLY path that lets the panel take key — a plain click never does.
     func makeKey() {
-        panel.wantsKey = true
+        panel.keyMode = .onDemand
         panel.makeKeyAndOrderFront(nil)
     }
 
     func resignKey() {
-        panel.wantsKey = false
+        panel.keyMode = .never
         panel.makeFirstResponder(nil)
     }
 
@@ -463,7 +484,7 @@ final class PanelHost: NSObject {
         // min-height).
         let body = skeletonVisible ? TreeViewModel.skeletonContentHeight
                                    : treeVM.rowContentHeight
-        return body + sh + HandleBar.height
+        return body + sh + DesktopBandView.height
     }
 
     // MARK: - Loading skeleton (t-tsxg Task 11)
@@ -518,7 +539,7 @@ final class PanelHost: NSObject {
     /// sees the event, because sill's row drag gesture reads no modifier
     /// flags — without this gate a ⌘+drag silently committed a real
     /// cross-workspace window move. `performDrag` is the native window-server
-    /// move (HandleBar's path); `windowDidMove` keeps `anchorTL` synced, and
+    /// move (the "Desktop N" band's path); `windowDidMove` keeps `anchorTL` synced, and
     /// a bare click is a harmless no-op. Returns false to fall through to
     /// SwiftUI (row tap / row drag).
     private func routeTreeMouseDown(_ event: NSEvent) -> Bool {
@@ -606,11 +627,9 @@ final class PanelHost: NSObject {
         // top when not searching); the scroll view fills the rest below
         // it. The band never scrolls, so a long list can't carry the
         // panel-move handle off-screen.
-        let hb = HandleBar.height
-        handleBar.frame = NSRect(x: 0, y: f.height - sh - hb,
-                                 width: f.width, height: hb)
-        handleBar.ordinal = handleOrdinal
-        handleBar.needsDisplay = true
+        let hb = DesktopBandView.height
+        bandHost.frame = NSRect(x: 0, y: f.height - sh - hb,
+                                width: f.width, height: hb)
         // The SwiftUI tree fills the body region below the pinned bands.
         // `ThemedListView` owns its own vertical scroll (content taller than
         // this) + horizontal title-overflow scroll — no NSScrollView / manual
@@ -624,8 +643,6 @@ final class PanelHost: NSObject {
         CATransaction.setDisableActions(true)
         borderLayer.frame = f
         CATransaction.commit()
-        // Keep the pet overlay glued to the (possibly resized) panel.
-        syncPetWindow()
     }
 
     /// Re-apply the current `pal` to the panel chrome. Call after
@@ -643,7 +660,7 @@ final class PanelHost: NSObject {
         effect.material = pal.vibrancyMaterial ?? .sidebar
         borderFX.apply(to: borderLayer)   // re-reads pal.primary when off
         searchBar.palette = pal
-        handleBar.needsDisplay = true
+        renderBand()
         skeletonView.barColor = pal.muted.withAlphaComponent(0.22)
         // Opaque even for vibrancy themes: masking the switch is the whole
         // job (`--loading` fires to HIDE the previous desktop's tree).
@@ -651,12 +668,12 @@ final class PanelHost: NSObject {
         treeVM.palette = pal      // re-colour the SwiftUI tree (no re-flatten)
     }
 
-    /// Feed the mac-desktop ordinal that labels the HandleBar. Set by the
-    /// Controller from its live `macDesktopOrdinal` on every `apply()`.
+    /// Feed the mac-desktop ordinal that labels the "Desktop N" band. Set by
+    /// the Controller from its live `macDesktopOrdinal` on every `apply()`.
     func setHandleOrdinal(_ ordinal: Int?) {
+        guard ordinal != handleOrdinal else { return }
         handleOrdinal = ordinal
-        handleBar.ordinal = ordinal
-        handleBar.needsDisplay = true
+        renderBand()
     }
 
     /// Apply the `[border]` config (shared `BorderFX`). The panel border
@@ -674,17 +691,28 @@ final class PanelHost: NSObject {
     func flashBorder() { borderFX.flash() }
 
     /// Install the `[tree] line-pets` config onto the overlay. Called by
-    /// the Controller at startup + on hot-reload.
+    /// the Controller at startup + on hot-reload. Names are validated here
+    /// — an unknown name is silently dropped (lenient, matching the config
+    /// layer's clamp-don't-reject policy). No pet left ⇒ the overlay leaves
+    /// the panel and goes off screen; the first pet attaches it again.
+    /// `lapSeconds` is one lap of the panel's border, whatever its size
+    /// (the panel's height follows its rows). The pets animate on sill's
+    /// display-synced clock and stand still under Reduce Motion.
     func setPets(names: [String], scale: CGFloat, lapSeconds: CGFloat) {
-        petView.setPets(names: names, scale: scale, lapSeconds: lapSeconds)
+        let pets = names.compactMap { LinePet(rawValue: $0) }
+        petShell.rootView = LinePetsView(pets: pets, inset: petPad, scale: scale,
+                                         lapSeconds: lapSeconds)
+        let attached = petShell.panel.parent === panel
+        if pets.isEmpty {
+            guard attached else { return }
+            petGlue.detach()
+            petShell.hide()
+            Log.debug("pets: detached")
+        } else if !attached {
+            petGlue.attach(petShell.panel, to: panel, outset: petPad)
+            Log.debug("pets: \(pets.map(\.rawValue)) attached, outset \(Int(petPad))")
+        }
     }
-
-    /// Whether any (validated) pet is configured — the Controller gates
-    /// its redraw timer on this.
-    var hasPets: Bool { petView.hasPets }
-
-    /// Repaint the pets one frame (driven by the Controller's 30 Hz tick).
-    func redrawPets() { petView.needsDisplay = true }
 
     /// Resizable rounded-rect mask (cap insets keep corners crisp
     /// at any panel size).
@@ -737,7 +765,7 @@ extension PanelHost: NSWindowDelegate {
         MainActor.assumeIsolated {
             // Keep the persisted top-left anchor synced to the panel's
             // LIVE position. Critical during a performDrag panel move
-            // (the tree mouse monitor, HandleBar): that runs its own modal
+            // (the tree mouse monitor, the "Desktop N" band): that runs its own modal
             // tracking loop in which
             // facet's refresh timers still fire, so layout() can run
             // mid-drag — and layout() reconstructs the frame from anchorTL,
@@ -751,7 +779,7 @@ extension PanelHost: NSWindowDelegate {
             // Hold the grab cursor for the WHOLE panel move (t-xrkr): the
             // window-server drag loop resets to arrow, but it also fires
             // this delegate every tick, so re-asserting here covers every
-            // move path (HandleBar / blank / ⌘) with no state. Left button
+            // move path (band / blank / ⌘) with no state. Left button
             // down + a moving window IS a live panel drag; programmatic
             // setFrame runs with no button down and stays untouched.
             if NSEvent.pressedMouseButtons & 1 == 1 {
@@ -892,7 +920,7 @@ final class TreeSkeletonView: NSView {
     }
 
     // The blank area below the last row is a panel-move handle (see
-    // `routeTreeMouseDown`), so it shows the HandleBar's open-hand cursor
+    // `routeTreeMouseDown`), so it shows the band's open-hand cursor
     // (t-yr1j follow-up). Division of authority: rows belong to sill's
     // pointer affordances (link / grab — never touched here, not even to
     // reset, or every mouseMoved would fight sill's hover cursor), the
@@ -922,5 +950,47 @@ final class TreeSkeletonView: NSView {
     override func mouseExited(with event: NSEvent) {
         super.mouseExited(with: event)
         NSCursor.arrow.set()
+    }
+}
+
+/// The "Desktop N" band's hosting view and the band's gestures (see
+/// `PanelHost.bandMouseDown`). The whole band is ONE handle with no SwiftUI
+/// control inside it, so it claims every hit in its frame and accepts first
+/// mouse: a click on a PASSIVE panel of an inactive facet must reach it, and
+/// AppKit asks the HIT view first (the `TreeHostingView` lesson, measured in
+/// the capsule VM 2026-08-11). The gestures stay AppKit events because they
+/// hand off to AppKit: `performDrag(with:)` needs the mouse-down event, and
+/// SwiftUI has no secondary click. Hover is a tracking area here, because it
+/// also sets the cursor (`.activeAlways`: the panel is usually passive).
+@MainActor private final class DesktopBandHostingView: NSHostingView<DesktopBandView> {
+    var onMouseDown: ((NSEvent) -> Void)?
+    var onRightMouseDown: ((NSEvent) -> Void)?
+    var onHoverChanged: ((Bool) -> Void)?
+    private var hoverArea: NSTrackingArea?
+
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        frame.contains(point) ? self : nil
+    }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override func mouseDown(with event: NSEvent) { onMouseDown?(event) }
+    override func rightMouseDown(with event: NSEvent) { onRightMouseDown?(event) }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let hoverArea { removeTrackingArea(hoverArea) }
+        let area = NSTrackingArea(
+            rect: bounds,
+            options: [.activeAlways, .mouseEnteredAndExited, .inVisibleRect],
+            owner: self)
+        addTrackingArea(area)
+        hoverArea = area
+    }
+    override func mouseEntered(with event: NSEvent) {
+        super.mouseEntered(with: event)
+        if event.trackingArea === hoverArea { onHoverChanged?(true) }
+    }
+    override func mouseExited(with event: NSEvent) {
+        super.mouseExited(with: event)
+        if event.trackingArea === hoverArea { onHoverChanged?(false) }
     }
 }

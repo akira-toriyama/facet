@@ -31,13 +31,13 @@ core, the non-activating window shell, selectable rich text) still has to move.
 
 | Surface | What the user sees | Rendered by today | Target |
 |---|---|---|---|
-| tree view panel | the long-lived panel: pinned "Desktop N" band, search field, sections and window rows | `KeyablePanel` (own `NSPanel` subclass) → `NSVisualEffectView` + plain `NSView` background + `CALayer` border driven by `BorderFX` → `TreeHostingView` (own `NSHostingView` subclass) hosting `TreeContentView` → sill `ThemedListView` | sill window shell + SwiftUI throughout |
-| "Desktop N" band | grip dots + desktop label + hairline; drag moves the panel, double-click resets it, right-click opens the desktop menu | `HandleBar` (own `NSView`, `draw(_:)`) | SwiftUI |
+| tree view panel | the long-lived panel: pinned "Desktop N" band, search field, sections and window rows | sill `makeWindowShell` panel (`ShellPanel`, `resizable`, key gated by `keyMode`; t-yv9m) → `NSVisualEffectView` + plain `NSView` background + `CALayer` border driven by `BorderFX` → `TreeHostingView` (own `NSHostingView` subclass) hosting `TreeContentView` → sill `ThemedListView` | SwiftUI for the rest |
+| "Desktop N" band | grip dots + desktop label + hairline; drag moves the panel, double-click resets it, right-click opens the desktop menu | SwiftUI `DesktopBandView` (`GripDots`) in `DesktopBandHostingView` (own `NSHostingView` subclass: first mouse, the three gestures, hover; t-yv9m) | done |
 | search field | type-to-filter, IME-aware, clear button | sill `ThemedTextField` (AppKit IME floor) | stays (floor) |
 | loading skeleton | grey bars over the tree while a mac-desktop switch settles | `TreeSkeletonView` (own `NSView`, `draw(_:)`) | sill skeleton |
-| line pets | arcade sprites walking the tree panel's border | `PetWindowView` (own `NSView`, `draw(_:)`) in a separate click-through `NSPanel` | sill `LinePetsView` in a sill shell |
-| hover preview | a captured image of the window under the tree cursor / pointer | `PreviewOverlay`: `NSPanel` from `NSPanel.clickThroughOverlay` + `NSImageView` | SwiftUI in a sill shell |
-| real-window DnD prediction | while a real window is dragged: the layout the drop would produce | `DndPredictionOverlay` → `PredictionView` (own `NSView`, `draw(_:)`) in a `clickThroughOverlay` panel | SwiftUI in a sill shell |
+| line pets | arcade sprites walking the tree panel's border | sill `LinePetsView(lapSeconds:)` in a sill `OverlayShell` riding the panel through `ChildOverlayGlue` (t-yv9m) | done |
+| hover preview | a captured image of the window under the tree cursor / pointer | `PreviewOverlay`: SwiftUI `PreviewCard` in a sill `OverlayShell` (t-yv9m) | done |
+| real-window DnD prediction | while a real window is dragged: the layout the drop would produce | `DndPredictionOverlay`: SwiftUI `DndPredictionView` (`Canvas`) over the pure `dndPredictionSlots`, in a sill `OverlayShell` (t-yv9m) | done |
 | context menus | every right-click / `m` menu, on all three facet views | `PopupMenu` → `PopupMenuView` (own `NSView`, `draw(_:)`) in an `NSPanel`; `PopupGeometry` places it | sill `ThemedMenu` |
 | tag editor | per-window tag checklist, tag create / rename / delete | `TagEditPanel`: SwiftUI over sill `ThemedTextFieldView` (IME floor, driven through its handle) + `ThemedListView`, in a sill `makeWindowShell` panel (`EditPopover`); behaviour in the pure `TagEditState` (t-2d89) | done |
 | section rename / match editor | rename a section; for an isolate desktop's matched section also edit `match` with an alias checklist | `SectionRenamePanel`: the same parts and shell; behaviour in the pure `SectionEditState` (t-2d89) | done |
@@ -289,17 +289,18 @@ sill part.
 |---|---|---|---|---|
 | `SidebarView` | `FacetViewTree/SidebarView*.swift` | removed by t-67th: its live outputs moved to `Controller` (`treeKbNav`, `loadingSkeleton`, `showTreeRowMenu`), `PanelHost` (`isSearching`, `handleOrdinal`) and `TreeViewModel` (`captionIndex`) | deleted | t-67th |
 | `SearchBar` (+ `SearchFieldDelegate`) | `FacetViewTree/SearchBar.swift` | removed by t-67th (never instantiated) | deleted | t-67th |
-| `HandleBar` | `FacetViewTree/HandleBar.swift` | the "Desktop N" band | SwiftUI | t-yv9m |
+| `HandleBar` | `FacetViewTree/HandleBar.swift` | removed by t-yv9m: SwiftUI `DesktopBandView` | deleted | t-yv9m |
 | `TreeSkeletonView` | `FacetApp/PanelHost.swift` | loading skeleton | sill `ThemedSkeletonView` | t-czwh |
-| `PetWindowView` | `FacetApp/PetWindowView.swift` | line pets | sill `LinePetsView` in a sill shell | t-yv9m |
-| `PredictionView` | `FacetView/DndPredictionOverlay.swift` | real-window DnD prediction | SwiftUI in a sill shell | t-yv9m |
-| `KeyablePanel` | `FacetView/KeyablePanel.swift` | the tree panel (the edit panels moved to a sill shell in t-2d89) | sill `makeWindowShell` / `ShellPanel` (floor) | t-yv9m |
+| `PetWindowView` | `FacetApp/PetWindowView.swift` | removed by t-yv9m: sill `LinePetsView` in a sill `OverlayShell` | deleted | t-yv9m |
+| `PredictionView` | `FacetView/DndPredictionOverlay.swift` | removed by t-yv9m: SwiftUI `DndPredictionView` in a sill `OverlayShell` | deleted | t-yv9m |
+| `KeyablePanel` | `FacetView/KeyablePanel.swift` | removed by t-yv9m: the tree panel is sill's `makeWindowShell` / `ShellPanel` (floor) | deleted | t-yv9m |
 | `ThemedScroller` | `FacetView/ThemedScroller.swift` | removed by t-2d89 (the edit panels scroll inside sill's `ThemedListView`) | deleted | t-2d89 |
 | `FlippedClipView` | `FacetView/FlippedClipView.swift` | removed by t-2d89 (no `NSScrollView` left in facet) | deleted | t-2d89 |
 | `TagEditListView`, `TagEditContainerView` | `FacetView/TagEditPanel.swift` | removed by t-2d89: SwiftUI over sill parts, behaviour in `TagEditState` | deleted | t-2d89 |
 | `SectionRenameContainerView`, `AliasPickListView` | `FacetView/SectionRenamePanel.swift` | removed by t-2d89: SwiftUI over sill parts, behaviour in `SectionEditState` | deleted | t-2d89 |
 | `PopupMenuView` | `FacetView/PopupMenu.swift` | every context menu | sill `ThemedMenu` | t-5yt5 |
 | `TreeHostingView` | `FacetApp/PanelHost.swift` | `NSHostingView` subclass: right-click capture, first-mouse on the blank area, open-hand cursor | sill seam, or stays only if it is part of the shell floor | not yet assigned |
+| `DesktopBandHostingView` | `FacetApp/PanelHost.swift` | added by t-yv9m in place of `HandleBar`'s event half: `NSHostingView` subclass that claims the band's hits, accepts first mouse, hands a drag to `performDrag`, double-click / right-click to `PanelHost`, hover to the cursor | the same decision as `TreeHostingView` | not yet assigned |
 
 AppKit that is not its own class but is not a sill part either:
 
@@ -307,8 +308,8 @@ AppKit that is not its own class but is not a sill part either:
 |---|---|---|---|
 | tree border: `CALayer` + `BorderFX` | `FacetApp/PanelHost.swift`, `FacetView/BorderFX.swift` | grid and rail already use sill's `AnimatedBorderView` | not yet assigned |
 | tree backdrop: `NSVisualEffectView` (behind-window blur) + plain `NSView` | `FacetApp/PanelHost.swift` | sill's `ThemedBackdropView` has no blur — moving to it would drop the blur | not yet assigned (needs a decision) |
-| `NSPanel.clickThroughOverlay` factory | `FacetView/OverlayPanel.swift` | used by the hover preview and the DnD prediction; sill's `makeWindowShell` covers click-through | with the two overlays |
-| hover preview `NSPanel` + `NSImageView` | `FacetView/PreviewOverlay.swift` | | not yet assigned |
-| line-pet `NSPanel` | `FacetApp/PanelHost.swift` | | t-yv9m |
+| `NSPanel.clickThroughOverlay` factory | `FacetView/OverlayPanel.swift` | removed by t-yv9m: sill's `WindowShellSpec.overlay` | t-yv9m |
+| hover preview `NSPanel` + `NSImageView` | `FacetView/PreviewOverlay.swift` | removed by t-yv9m: sill `OverlayShell` + SwiftUI | t-yv9m |
+| line-pet `NSPanel` | `FacetApp/PanelHost.swift` | removed by t-yv9m: sill `OverlayShell` + `ChildOverlayGlue` | t-yv9m |
 | context-menu `NSPanel` | `FacetView/PopupMenu.swift` | | t-5yt5 |
 | drag-card `NSWindow` | `FacetViewTree/SidebarView.swift` | removed with `SidebarView` | t-67th |
