@@ -23,10 +23,11 @@ import Palette
 @MainActor
 struct GridGeometryRenderTests {
 
-    private func win(_ n: Int) -> Window {
-        Window(id: WindowID(serverID: n), pid: 100 + n, appName: "app\(n)",
-               title: "w\(n)", isFocused: false, isFloating: false,
-               frame: CGRect(x: 0, y: 0, width: 800, height: 600), mark: nil)
+    // `FacetCore.Window`, spelled out: SwiftUI has a `Window` too.
+    private func win(_ n: Int) -> FacetCore.Window {
+        FacetCore.Window(id: WindowID(serverID: n), pid: 100 + n, appName: "app\(n)",
+                         title: "w\(n)", isFocused: false, isFloating: false,
+                         frame: CGRect(x: 0, y: 0, width: 800, height: 600), mark: nil)
     }
 
     private func makeVM() -> GridViewModel {
