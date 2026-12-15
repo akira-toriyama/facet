@@ -219,7 +219,7 @@ struct GridThumbView: View {
 
 /// The tiny window-mark badge: an accent pill with the mark text when it
 /// fits, else just an accent dot — a marked window stays signalled even in
-/// the smallest cells (M9-5 #3, mirrors the AppKit `drawMiniMarkBadge`).
+/// the smallest cells (M9-5 #3; the rail draws the same badge, `RailMarkBadge`).
 struct GridMarkBadge: View {
     let mark: String
     let rect: CGRect

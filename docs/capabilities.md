@@ -173,8 +173,9 @@ A click outside the menu or panel closes it.
 The window-menu entries come from `WindowBackend.windowMenu` and depend on the
 window's state and the workspace's layout mode. The tree's menus are
 filterable (typed text filters the rows); the grid's and the rail's are not.
-The tree's menu builders still live on the retired `SidebarView`
-(`SidebarView+Menus.swift`).
+The tree's menus are opened by `Controller.showTreeRowMenu` on the same
+`ViewContextMenu` builders grid and rail use (moved off the retired
+`SidebarView` by t-67th).
 
 ## 6. CLI
 
@@ -282,8 +283,8 @@ sill part.
 
 | Class | File | Today | Goes to | Task |
 |---|---|---|---|---|
-| `SidebarView` | `FacetViewTree/SidebarView*.swift` | the retired AppKit tree view; never in the view hierarchy, but `update()` still feeds the skeleton clear, `lastSections` / `lastWorkspaces` for the menus, search state and the desktop ordinal | delete, after those outputs move out | t-67th |
-| `SearchBar` (+ `SearchFieldDelegate`) | `FacetViewTree/SearchBar.swift` | never instantiated | delete | t-67th |
+| `SidebarView` | `FacetViewTree/SidebarView*.swift` | removed by t-67th: its live outputs moved to `Controller` (`treeKbNav`, `loadingSkeleton`, `showTreeRowMenu`), `PanelHost` (`isSearching`, `handleOrdinal`) and `TreeViewModel` (`captionIndex`) | deleted | t-67th |
+| `SearchBar` (+ `SearchFieldDelegate`) | `FacetViewTree/SearchBar.swift` | removed by t-67th (never instantiated) | deleted | t-67th |
 | `HandleBar` | `FacetViewTree/HandleBar.swift` | the "Desktop N" band | SwiftUI | t-yv9m |
 | `TreeSkeletonView` | `FacetApp/PanelHost.swift` | loading skeleton | sill `ThemedSkeletonView` | t-czwh |
 | `PetWindowView` | `FacetApp/PetWindowView.swift` | line pets | sill `LinePetsView` in a sill shell | t-yv9m |
@@ -306,4 +307,4 @@ AppKit that is not its own class but is not a sill part either:
 | hover preview `NSPanel` + `NSImageView` | `FacetView/PreviewOverlay.swift` | | not yet assigned |
 | line-pet `NSPanel` | `FacetApp/PanelHost.swift` | | t-yv9m |
 | context-menu `NSPanel` | `FacetView/PopupMenu.swift` | | t-5yt5 |
-| drag-card `NSWindow` | `FacetViewTree/SidebarView.swift` | dead with `SidebarView` | t-67th |
+| drag-card `NSWindow` | `FacetViewTree/SidebarView.swift` | removed with `SidebarView` | t-67th |

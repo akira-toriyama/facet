@@ -1,9 +1,9 @@
 // t-tsxg Task 10/11 — the SwiftUI tree's keyboard cursor + focus fill.
 //
-// `TreeViewModel.moveCursor`/`jumpSection` mirror the pure `KbNav` math the
-// AppKit tree navigated with (`kbMoveTarget`/`kbJumpTarget` parity: anchor at
-// the top when there is no cursor, clamp at the ends, jump lands on a group's
-// first window else its header). `apply()` derives `selection` (the fill) from
+// `TreeViewModel.moveCursor`/`jumpSection` keep the cursor rules the AppKit
+// tree navigated with (retired t-67th): anchor at the top when there is no
+// cursor, clamp at the ends, jump lands on a group's first window else its
+// header. `apply()` derives `selection` (the fill) from
 // the projection's focused window scoped to the active section, unless the
 // 0.85 s optimistic claim (`setOptimistic`) still holds — cursor ≠ selection,
 // the facet tree invariant.
@@ -41,7 +41,7 @@ final class TreeCursorTests: XCTestCase {
          sec("ws:2", "3", .workspace, [win(3, "Mail", "Inbox")], src: 2)]
     }
 
-    // MARK: - moveCursor (kbMoveTarget parity)
+    // MARK: - moveCursor
 
     func testMoveAnchorsAtTopWithoutACursor() {
         let m = vm(ladder)
@@ -61,7 +61,7 @@ final class TreeCursorTests: XCTestCase {
                        "clamped at the bottom")
     }
 
-    // MARK: - jumpSection (kbJumpTarget parity)
+    // MARK: - jumpSection
 
     func testJumpLandsOnNextGroupsFirstWindowElseHeader() {
         let m = vm(ladder)

@@ -1,6 +1,6 @@
 // The pinned "Desktop N" band at the top of the tree panel — the
 // panel's drag-to-move grip plus the mac-desktop label. It used to be
-// row 0 of the scrolling `SidebarView`, which meant a long workspace
+// row 0 of the scrolling AppKit tree, which meant a long workspace
 // list scrolled the only panel-move handle off-screen. Extracted into
 // its own view that PanelHost keeps OUTSIDE the scroll view (a sibling
 // in the chrome) and pins to the top, so it stays put while the list
@@ -17,7 +17,8 @@ import FacetView
 @MainActor
 public final class HandleBar: NSView {
     /// Mac-desktop ordinal shown as "Desktop N"; nil → blank (SkyLight
-    /// unavailable). Set by PanelHost from `SidebarView`'s resolved value.
+    /// unavailable). Set by PanelHost from the ordinal the Controller feeds
+    /// it on every apply.
     public var ordinal: Int? {
         didSet { if ordinal != oldValue { needsDisplay = true } }
     }

@@ -292,9 +292,10 @@ FACET_DEBUG=1 .build/release/facet 2>&1 | tee /tmp/facet-bug-$(date +%H%M%S).log
   --loading MS`): macOS exposes no pre-mac-desktop-switch hook, so
   facet can't detect a switch early enough to mask the flicker.
   Instead an external tool (chord) fires `--loading` *before* the
-  switch keys; `Controller.showLoading` paints `SidebarView`'s
-  skeleton, held until the next *different* content signature loads
-  (auto-clear) or `MS` elapses (cap). Don't reintroduce a
+  switch keys; `Controller.showLoading` raises the tree panel's
+  skeleton (`LoadingSkeleton`, painted by `PanelHost`), held until the
+  tree's content (rows, selection, mac desktop) next *differs* from what
+  it was raised over (auto-clear) or `MS` elapses (cap). Don't reintroduce a
   backend-event / activeSpaceDidChange auto-trigger — it's always too
   late (the mac desktop commits ~0.7s post-keypress). Memory:
   [[facet-per-native-space-ws]].

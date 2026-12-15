@@ -17,8 +17,8 @@ public enum TreeDropResolution: Equatable, Sendable {
     /// Window move from one rendered section ordinal to another.
     case window(id: WindowID, from: Int, to: Int)
     /// Workspace-content swap between two rendered section ordinals — the
-    /// by-workspace degrade's header drag (the AppKit tree's mode-3). Section
-    /// mode reorders instead; an isolate desktop has no workspace headers.
+    /// by-workspace degrade's header drag. Section mode reorders instead; an
+    /// isolate desktop has no workspace headers.
     case swap(from: Int, to: Int)
 }
 
@@ -27,9 +27,8 @@ public enum TreeDropResolution: Equatable, Sendable {
 /// - `sectionMode`: the tree is rendering config sections (vs the by-workspace
 ///   degrade). Chunk reorder is a section-mode gesture only.
 /// - `isolateDesktop`: an isolate desktop's 1–2 synthesized sections have a
-///   FIXED order (matched then holding), so reordering them is meaningless —
-///   the AppKit tree gated it (`SidebarView+Drag` mode-4 `if !isolateDesktop`)
-///   and the pointer path lost that gate in the render swap.
+///   FIXED order (matched then holding), so reordering them is meaningless
+///   (the pointer path once lost this gate in the SwiftUI render swap).
 public func resolveTreeDrop(
     _ ctx: ListCore.DragContext<TreeItemID>,
     _ target: ListCore.DropTarget<TreeItemID>,
@@ -42,9 +41,9 @@ public func resolveTreeDrop(
         guard let g = secs.firstIndex(where: { $0.id == sid }) else { return nil }
         if !sectionMode {
             // By-workspace degrade: a header drag TRADES two workspaces'
-            // contents (mode-3). Any position inside another workspace's
-            // section — its header, a row, a gap — is that workspace's band,
-            // exactly like the retired `wsBands` hit-test. BOTH edge gaps lie
+            // contents. Any position inside another workspace's section — its
+            // header, a row, a gap — is that workspace's band (pinned by
+            // `TreeDropResolutionTests`). BOTH edge gaps lie
             // outside every band, and `dropEscapeMargin` hands them over
             // anyway: the end gap maps to the last section, the above-the-first
             // gap clamps to the first (`destinationOrdinal`'s `max(0, k - 1)`).
@@ -85,8 +84,8 @@ public func resolveTreeDrop(
         guard g >= 0, g < secs.count,
               secs[g].sectionType != .holding      // inert source (t-63h2)
         else { return nil }
-        // The escape hatch, both ends (t-65nf T2): the old tree's wsBands
-        // ended at the list edges — a release past them ABORTED — but sill's
+        // The escape hatch, both ends (t-65nf T2): the section bands end at
+        // the list edges — a release past them ABORTS — but sill's
         // ±32 pt tolerance band maps the below-the-end gap to the LAST
         // section and the above-the-first gap to the FIRST, so a flick past
         // either edge committed a real move. Kill both, exactly as the swap

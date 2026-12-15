@@ -1,19 +1,14 @@
-// Backend-neutral value types shared by the grid + rail overviews — the
-// two "overview" surfaces that paint workspace cells + window
-// thumbnails. AppKit-free (CGRect / CGPoint, never NSRect / NSPoint) so
-// they live in FacetCore alongside `cycleSlotIndex` (OverviewGeometry).
+// Backend-neutral value types shared by the tree, grid and rail: the
+// projected section unit every view renders, and the grid + rail's
+// landing gates (`OverviewPendingDrop` / `OverviewPendingSwap`).
+// AppKit-free (CGRect / CGPoint, never NSRect / NSPoint) so they live in
+// FacetCore alongside `cycleSlotIndex` (OverviewGeometry).
 //
-// Was a near-identical copy on `GridView` and `RailView` (P5b dedup).
-// The two had drifted only in surface details, reconciled here into one
-// vocabulary:
-//   • field NAMES — grid `label` / `windows` vs rail `name` / `wins`,
-//   • a dead `releaseRect` on grid's `PendingDrop` (written, never read),
-//   • rail's hero-only `isHero` flag.
-// So the unified `OverviewCell` keeps `label` / `windows` + an `isHero`
-// that defaults to `false` (grid passes the default), and the pending
-// types had no real difference left once `releaseRect` was dropped, so
-// they collapse to one shared pair (`OverviewPendingDrop` /
-// `OverviewPendingSwap`) that both surfaces use.
+// The landing gates were a near-identical copy on the old AppKit `GridView`
+// and `RailView` (P5b dedup); once grid's dead `releaseRect` was dropped the
+// two had no real difference left, so both surfaces use one shared pair. The
+// cell / drag value types of those AppKit views went with them (#456 / #457
+// left them behind; removed with the AppKit tree, t-67th).
 
 import CoreGraphics
 import Foundation
@@ -59,7 +54,7 @@ public enum ProjectedSectionType: Sendable, Equatable {
 /// configured) — a 1:1 mirror of one facet workspace (by-workspace stays a
 /// first-class citizen), OR one of the 1–2 sections a ISOLATE DESKTOP synthesizes
 /// from its `match` (`projectIsolateDesktop`). The tree consumes this via
-/// `SidebarView.update(sections:)`; the grid + rail render each section as a
+/// `TreeViewModel.apply(sections:…)`; the grid + rail render each section as a
 /// cell — but only on a workspace desktop, since an isolate desktop is TREE-ONLY
 /// (its membership is dynamic, so there is no fixed picture to thumbnail).
 ///
@@ -67,9 +62,8 @@ public enum ProjectedSectionType: Sendable, Equatable {
 /// this section maps to (so `--focus` / `--move-to` hit the right WS),
 /// mirroring `Workspace.index`. It is `nil` for an isolate desktop's synthesized
 /// sections, which span the desktop and have no single source WS.
-/// `Sendable` (unlike the view-built `OverviewCell`): the consumer produces
-/// this on the adapter's `cliQueue` and hands it to `main`, so it crosses
-/// threads. All fields are already `Sendable` (`Window` is).
+/// `Sendable`: the consumer produces this on the adapter's `cliQueue` and
+/// hands it to `main`, so it crosses threads. All fields are already `Sendable` (`Window` is).
 public struct ProjectedSection: Sendable {
     /// Stable, unique identity for view signatures / cell tracking.
     /// Degrade / workspace section: `"ws:<index>"`. An isolate desktop's matched
@@ -119,96 +113,16 @@ extension ProjectedSection: Equatable {
 /// preview, the row's right-click tag menu — adding the matching tag by hand IS
 /// the escape hatch — and `facet section --focus` all still address it.
 ///
-/// Pure so the tree's four inert-guards can be pinned by a test. The predicate
-/// shipped BROKEN from t-mqqw — it asked for `.unassigned`, which an isolate
-/// desktop never projects, so it was constant-false — precisely because it lived
-/// as an untestable `SidebarView` method.
+/// Pure so the tree's inert guards can be pinned by a test; the tree reads it
+/// through `TreeViewModel.isHoldingRow`, the one inert-row predicate. The
+/// predicate once shipped BROKEN (t-mqqw) — it asked for `.unassigned`, which
+/// an isolate desktop never projects, so it was constant-false — precisely
+/// because it lived as an untestable AppKit view method.
 public func isHoldingSection(_ sections: [ProjectedSection], group g: Int) -> Bool {
     g >= 0 && g < sections.count && sections[g].sectionType == .holding
 }
 
-/// `.window` — drag a window thumb to move it to another workspace.
-/// `.workspace` — drag a cell's header to swap two workspaces' contents
-/// (the backend's workspace index never changes; only the windows
-/// trade). Decided at drag-promotion by which target was grabbed (thumb
-/// vs header) — Theme A: the grabbed target, not a modifier key.
-public enum OverviewDragKind { case window, workspace }
-
-/// One workspace mini-screen snapshot — used for both the small cells
-/// and the rail's centre hero. Recomputed on every relayout so paint and
-/// hit-testing can't drift. `isHero` is rail-only (grid passes `false`).
-public struct OverviewCell {
-    public let wsIndex: Int
-    public let rect: CGRect          // the mini-screen rect
-    public let headerRect: CGRect    // label / grip band; `.zero` for the hero
-    public let isActive: Bool
-    public let label: String
-    public let mode: String          // layout engine (bsp / stack), shown in header
-    public let windows: [MiniWindowHit]
-    public let isHero: Bool
-    /// Which section kind this cell renders. In practice the overviews only
-    /// ever see `.workspace` (the spatial substrate): they run on a workspace
-    /// desktop only — an isolate desktop is TREE-ONLY and loud-rejects
-    /// `--view grid` / `--view rail` — and `FilterProjection.project`, their
-    /// only source, mints no `.matched` / `.holding` section. Kept (rather than
-    /// assumed) so a future non-workspace cell can't be rendered as a workspace
-    /// by omission. Defaulted so every existing 8-arg call site compiles
-    /// unchanged.
-    public let sectionType: ProjectedSectionType
-    /// The `ProjectedSection.id` this cell came from (`"ws:<i>"`) — stable
-    /// identity for routing / signatures. Empty for legacy workspace-built cells.
-    public let sectionID: String
-
-    public init(wsIndex: Int, rect: CGRect, headerRect: CGRect,
-                isActive: Bool, label: String, mode: String,
-                windows: [MiniWindowHit], isHero: Bool = false,
-                sectionType: ProjectedSectionType = .workspace,
-                sectionID: String = "") {
-        self.wsIndex = wsIndex
-        self.rect = rect
-        self.headerRect = headerRect
-        self.isActive = isActive
-        self.label = label
-        self.mode = mode
-        self.windows = windows
-        self.isHero = isHero
-        self.sectionType = sectionType
-        self.sectionID = sectionID
-    }
-}
-
-/// Active drag-and-drop state. Captured on mouseDown over a window thumb
-/// or a cell header; promoted from a pending-click to a real drag once
-/// the cursor moves past the drag threshold. `.window`: real `pid` / `id`
-/// and empty `srcIDs`; `.workspace`: `pid` / `id` = -1 and `srcIDs` holds
-/// the source cell's whole window set. NOT cleared on mouseUp — the
-/// landing gate clears it once the backend acks, so the source thumb
-/// stays hidden through the round-trip (memory grid-drag-state-lifecycle).
-public struct OverviewDrag {
-    public let sourceWS: Int
-    public let kind: OverviewDragKind
-    public let pid: Int                 // .window: real; .workspace: -1
-    public let id: WindowID             // .window: real; .workspace: -1
-    public let sourceRect: CGRect       // .window: thumb; .workspace: cell
-    public let srcIDs: [WindowID]       // .workspace: all in source; .window: []
-    public var current: CGPoint         // cursor in view coords
-    public var dropTargetWS: Int?       // cell != sourceWS under cursor, else nil
-
-    public init(sourceWS: Int, kind: OverviewDragKind, pid: Int, id: WindowID,
-                sourceRect: CGRect, srcIDs: [WindowID], current: CGPoint,
-                dropTargetWS: Int? = nil) {
-        self.sourceWS = sourceWS
-        self.kind = kind
-        self.pid = pid
-        self.id = id
-        self.sourceRect = sourceRect
-        self.srcIDs = srcIDs
-        self.current = current
-        self.dropTargetWS = dropTargetWS
-    }
-}
-
-/// Set on a window-move commit; consumed by the next `layoutCells` pass
+/// Set on a window-move commit; consumed by the next view-model `apply` pass
 /// that can confirm the move landed (the dropped id now lives in
 /// `dstWS`). Gates the source thumb's reveal on the backend reflecting
 /// the move, so a refresh tick racing the round-trip doesn't briefly show
@@ -234,7 +148,7 @@ public struct OverviewPendingDrop {
 }
 
 /// Workspace-swap analogue of `OverviewPendingDrop`. Holds the expected
-/// post-swap window membership so `layoutCells` can gate the "clear drag
+/// post-swap window membership so the view-model `apply` can gate the "clear drag
 /// + reveal cells" hand-off on the backend actually reporting both halves
 /// of the swap.
 public struct OverviewPendingSwap {

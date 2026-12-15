@@ -169,24 +169,25 @@ struct SectionOrderTests {
                        ["C", "A", "B", "D"])
     }
 
-    // MARK: - keyboard header-reorder boundary contract
+    // MARK: - pre-removal boundary contract
     //
-    // `SidebarView.kbCommitLift` (.hdr, section mode) maps a lifted section
-    // ordinal `g` + the aimed target ordinal `tgt` to a drop boundary via
-    // `tgt < g ? tgt : tgt + 1`, then calls `reorder`. Contract: the lifted
-    // section lands EXACTLY at `tgt` (aim a slot → land in it), mirroring the
-    // mouse mode-4 drop. These lock that mapping — the @MainActor View code
-    // can't run under `swift test`, so the contract it relies on is pinned here.
+    // `reorder` counts its boundary in the list BEFORE the moved section is
+    // taken out, so landing the section at ordinal `g` exactly at ordinal `tgt`
+    // takes boundary `tgt` moving up and `tgt + 1` moving down. The tree's
+    // chunk drop hands `reorder` boundaries in that convention (the gap above a
+    // header = that header's index in the rendered list, the dragged section
+    // still in it — `resolveTreeDrop` → `.chunk(boundary:)`). Pinned across
+    // every (g, tgt) pair.
 
-    /// The keyboard ordinal→boundary rule, mirrored from `kbCommitLift`.
-    private func kbBoundary(g: Int, tgt: Int) -> Int { tgt < g ? tgt : tgt + 1 }
+    /// The boundary that lands the section at `g` exactly at `tgt`.
+    private func landingBoundary(g: Int, tgt: Int) -> Int { tgt < g ? tgt : tgt + 1 }
 
     @Test func keyboardReorderLandsAtTargetOrdinal() {
         let n = cur.count
         for g in 0..<n {
             for tgt in 0..<n where tgt != g {
                 let out = SectionOrder.reorder(
-                    cur, move: cur[g], toBoundary: kbBoundary(g: g, tgt: tgt))
+                    cur, move: cur[g], toBoundary: landingBoundary(g: g, tgt: tgt))
                 #expect(out.firstIndex(of: cur[g]) == tgt,
                     "lift \(g) aim \(tgt): \(cur[g]) should land at index \(tgt), got \(out)")
                 #expect(out.sorted() == cur.sorted(),    // totality
@@ -198,11 +199,11 @@ struct SectionOrderTests {
     @Test func keyboardReorderAdjacentMoves() {
         // Aim one slot down: A(0) → tgt 1 lands A at index 1 (past B).
         #expect(
-            SectionOrder.reorder(cur, move: "A", toBoundary: kbBoundary(g: 0, tgt: 1)) ==
+            SectionOrder.reorder(cur, move: "A", toBoundary: landingBoundary(g: 0, tgt: 1)) ==
             ["B", "A", "C", "D"])
         // Aim one slot up: D(3) → tgt 2 lands D at index 2.
         #expect(
-            SectionOrder.reorder(cur, move: "D", toBoundary: kbBoundary(g: 3, tgt: 2)) ==
+            SectionOrder.reorder(cur, move: "D", toBoundary: landingBoundary(g: 3, tgt: 2)) ==
             ["A", "B", "D", "C"])
     }
 }

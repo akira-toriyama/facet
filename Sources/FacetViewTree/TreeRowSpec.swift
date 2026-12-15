@@ -1,8 +1,8 @@
 import FacetCore
 
 /// A pure, Sendable render spec for one tree row (badges resolved to NSImage
-/// only at the SwiftUI seam — see `TreeListItem`). The single builder that
-/// replaces the two `SidebarView.update()` height/Cell ladders.
+/// only at the SwiftUI seam — see `TreeListItem`). `buildTreeRows` is the
+/// single builder for both render modes.
 public struct TreeRowSpec: Sendable, Equatable {
     public enum Kind: Sendable, Equatable {
         case header(sectionType: ProjectedSectionType, subtitle: String?)
@@ -35,14 +35,13 @@ public struct TreeBadge: Sendable, Equatable {
 
 /// The AX-resolved title for a window: the backend's own title wins, and the
 /// AX map fills in for the ones it left blank (Chrome / VS Code / Electron and
-/// any window whose title lands late). `SidebarView.update`'s rule verbatim —
-/// `win.title.isEmpty ? (titleOverride[win.id] ?? "") : win.title`.
+/// any window whose title lands late).
 func resolvedTitle(_ w: Window, _ titles: [WindowID: String]) -> String {
     w.title.isEmpty ? (titles[w.id] ?? "") : w.title
 }
 
 /// The fuzzy filter, kept pure (app name + title only — WS/section names are
-/// NOT searched, matching the AppKit tree). Empty query matches everything.
+/// NOT searched). Empty query matches everything.
 /// Internal (not private): `TreeViewModel.focusedRowID` walks the same
 /// filter + group numbering to scope the focus fill — one predicate, no drift.
 /// `titles` is the same AX fallback map the rows render, so a window is
@@ -111,9 +110,9 @@ private func headerPrimary(_ s: ProjectedSection, displayIndex: Int,
 /// index into the caller's `sections` — resolve it against
 /// `TreeViewModel.renderedSections` (the emitted list), NEVER against an
 /// unfiltered `lastSections` (S2: that one-off renamed — and persisted — the
-/// wrong workspace). The commit paths (`beginSectionRename` /
-/// `beginSectionMatchEdit`) and the menu captions all resolve the emitted
-/// ordinal to the section's stable id first.
+/// wrong workspace). The row menus resolve the emitted ordinal to the
+/// section's stable id first and hand the editors (`beginSectionRename` /
+/// `beginSectionMatchEdit`) the resolved section, never an ordinal.
 ///
 /// `layoutMode` supplies the layout-engine abbrev shown as a header subtitle,
 /// and is consulted for `.workspace` sections only (an isolate desktop's

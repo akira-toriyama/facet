@@ -206,4 +206,74 @@ final class TreeDropResolutionTests: XCTestCase {
                                 isolateDesktop: false)
         XCTAssertEqual(r, .window(id: WindowID(serverID: 3), from: 2, to: 0))
     }
+
+    // MARK: the retired AppKit tree's drop bands, written down (t-67th)
+    //
+    // The AppKit tree hit-tested a window drop against one band per section:
+    // the header, its rows and the gap under them. Anywhere inside another
+    // section's band moved the window there; its own band and anything past
+    // the list edges did nothing. These pin the parts of that rule no test
+    // above covers, so the rule outlives the code it came from.
+
+    /// A window dropped onto another section's HEADER files into that section.
+    ///
+    /// bite-exempt: pins behaviour the retired AppKit tree defined, not a fix
+    func testWindowOntoAnotherSectionsHeaderMoves() {
+        let r = resolveTreeDrop(drag(.window(group: 0, WindowID(serverID: 1))),
+                                onto(.header("ws:1")),
+                                sections: twoSections(), sectionMode: true,
+                                isolateDesktop: false)
+        XCTAssertEqual(r, .window(id: WindowID(serverID: 1), from: 0, to: 1))
+    }
+
+    /// The gap between two rows of another section belongs to that section.
+    ///
+    /// bite-exempt: pins behaviour the retired AppKit tree defined, not a fix
+    func testWindowIntoTheGapBetweenAnotherSectionsRowsMoves() {
+        let secs = [sec("ws:0", .workspace, [win(1, "Safari")], src: 0),
+                    sec("ws:1", .workspace, [win(2, "Terminal"), win(3, "Notes")], src: 1)]
+        let r = resolveTreeDrop(drag(.window(group: 0, WindowID(serverID: 1))),
+                                between(.window(group: 1, WindowID(serverID: 3))),
+                                sections: secs, sectionMode: true,
+                                isolateDesktop: false)
+        XCTAssertEqual(r, .window(id: WindowID(serverID: 1), from: 0, to: 1))
+    }
+
+    /// The by-workspace degrade files a window by the same bands.
+    ///
+    /// bite-exempt: pins behaviour the retired AppKit tree defined, not a fix
+    func testDegradeWindowOntoAnotherWorkspacesRowMoves() {
+        let r = resolveTreeDrop(drag(.window(group: 1, WindowID(serverID: 2))),
+                                onto(.window(group: 0, WindowID(serverID: 1))),
+                                sections: twoSections(), sectionMode: false,
+                                isolateDesktop: false)
+        XCTAssertEqual(r, .window(id: WindowID(serverID: 2), from: 1, to: 0))
+    }
+
+    /// On an isolate desktop the AppKit tree refused every window move and
+    /// every section reorder: membership comes from the `match`, and the two
+    /// sections have a fixed order. Fed with what `projectIsolateDesktop`
+    /// really emits, so the pin holds against the projection and not against
+    /// hand-built sections: every source the tree can lift, every placement
+    /// sill can offer, nothing resolves.
+    ///
+    /// bite-exempt: pins behaviour the retired AppKit tree defined, not a fix
+    func testNothingResolvesOnARealIsolateDesktop() {
+        let wss = [Workspace(index: 0, name: "", isActive: true, layoutMode: "bsp",
+                             windows: [win(1, "Google Chrome"), win(2, "Terminal"),
+                                       win(3, "Google Chrome")])]
+        let secs = FilterProjection.projectIsolateDesktop(
+            workspaces: wss, match: "app~=Chrome", label: "Web",
+            showNonMatching: true).sections
+        XCTAssertEqual(secs.map(\.sectionType), [.matched, .holding])
+        let ids = buildTreeRows(sections: secs, query: "").map(\.id)
+        let targets = ids.flatMap { [onto($0), between($0)] } + [between(nil)]
+        for source in ids {
+            for target in targets {
+                XCTAssertNil(resolveTreeDrop(drag(source), target, sections: secs,
+                                             sectionMode: true, isolateDesktop: true),
+                             "\(source) → \(target.placement)")
+            }
+        }
+    }
 }

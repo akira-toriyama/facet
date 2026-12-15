@@ -293,9 +293,8 @@ cases in `Main.canonicalViews` + `Controller.dispatchView/Hide/Toggle` —
 The **hierarchical list of [[facet workspace]]s** shown in the left
 sidebar. Rendered in SwiftUI on sill's `ThemedListView` since #448.
 - Code: `TreeContentView` / `TreeViewModel` (`FacetViewTree`), hosted by
-  `PanelHost` (`FacetApp`). `SidebarView` survives only as state holder
-  (`searching` / `kbNav` / `isSkeleton`) — no longer the render surface
-  (full retirement = t-67th)
+  `PanelHost` (`FacetApp`). The AppKit tree (`SidebarView`) was retired
+  by t-67th
 - **Don't call it:** sidebar, outline, list
 
 ### grid view
@@ -571,10 +570,10 @@ The **CLI-triggered skeleton display** hiding the flicker of a mac-desktop
 switch. Fire `facet --view tree --loading MS` from outside **before the
 switch keypress** (macOS exposes no pre-mac-desktop-switch hook, so no
 auto-trigger).
-- Code: `Controller.showLoading` → `SidebarView.isSkeleton` (the
-  content-ready signature — still the source of truth) →
-  `PanelHost.setSkeletonVisible` / `TreeSkeletonView` (the host-side
-  ghost that draws it since #448)
+- Code: `Controller.showLoading` → `LoadingSkeleton` (held over the
+  tree's `TreeShownContent`; `Controller.apply` lowers it on the first
+  different content) → `PanelHost.setSkeletonVisible` /
+  `TreeSkeletonView` (the host-side ghost that draws it)
 - **Don't call it:** placeholder, loader, spinner
 
 ### anchor
