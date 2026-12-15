@@ -427,6 +427,14 @@ struct TagEditView: View {
             style: style,
             palette: p,
             onActivate: { id in if let i = ids.firstIndex(of: id) { actions.click(i) } },
+            // FACET_DEBUG only: a right-click reports on the row the pointer is
+            // over, so the trace shows which row that was when one opens nothing.
+            // `t=` is seconds since boot, the clock of the mouse-down's `t=`.
+            onHover: { id in
+                guard debugMode else { return }
+                Log.debug("tagEdit pointer over \(id ?? "no row") at \(NSEvent.mouseLocation) "
+                          + "t=\(String(format: "%.3f", ProcessInfo.processInfo.systemUptime))")
+            },
             onRowRects: { model.rowRects = $0 })
         // Manage only: right-click a tag row opens its Rename / Delete menu.
         return state.mode == .manage ? view.onSecondaryClick { id, _ in actions.secondaryClick(id) } : view
