@@ -1,0 +1,9 @@
+# Spelling against Vale's built-in en_US dictionary. A vocabulary entry
+# (.vale.ini names it) also accepts the word's possessive and any case.
+# `split` stays off: it checks every part of an identifier, every acronym and
+# every commit hash, and on the fleet's docs it raised the unknown words from
+# 1,195 to 1,627 (2026-12-15, t-4a9x).
+extends: spelling
+message: "'%s' is not a known word. Fix the typo, put code in backticks, or add the word to .github/vale/config/vocabularies/Repo/accept.txt."
+link: https://github.com/akira-toriyama/.github/blob/main/docs/prose-lint.md#adding-a-word
+level: error

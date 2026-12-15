@@ -1,0 +1,9 @@
+# A sentence of more than 100 words. Every one read on the fleet's docs was
+# one long sentence, not a table or a list read as one (2026-12-15, t-d6hq).
+extends: occurrence
+message: "This sentence has %s words, more than the limit of 100. Split it."
+link: https://github.com/akira-toriyama/.github/blob/main/docs/prose-lint.md
+level: error
+scope: sentence
+max: 100
+token: \b(\w+)\b
