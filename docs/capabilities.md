@@ -89,7 +89,8 @@ particular).
 - Runtime files: `/tmp/facet.log` (`Log.line` always; `Log.debug` only with
   `FACET_DEBUG` set, which also mirrors both to stderr),
   `/tmp/facet-status.json` and `/tmp/facet-query.json` (read by
-  `facet query`), the schema sidecar `~/.config/facet/config.schema.json`
+  `facet query`; rewritten on every reconcile whichever view is up, and
+  while none is), the schema sidecar `~/.config/facet/config.schema.json`
   (rewritten at server start only when it changed).
 - Config hot reload survives editors that save by rename (the watcher re-arms
   on delete); `--reload` takes the same path.

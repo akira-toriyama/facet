@@ -66,7 +66,7 @@ final class Controller: NSObject {
     var lastSections: [ProjectedSection] = []
     /// Whether the tree's last feed rendered config sections (vs the
     /// by-workspace degrade) — `treeDrop` gates the section-only commits
-    /// (applyMove / reorderSection) on this. Set in `apply()`. The section
+    /// (applyMove / reorderSection) on this. Set in `renderTree()`. The section
     /// LIST itself is resolved via `treeVM.renderedSections` (the emitted
     /// array aligned with the rows' group ordinals — query-safe by
     /// construction, which is what killed the facet-3 ordinal bug).
@@ -152,6 +152,10 @@ final class Controller: NSObject {
     /// snapshot frame is switch-stable by design, so an index change is
     /// the only reliable signal that windows were parked / unparked).
     private var prevActiveWSIndex: Int?
+    /// The TREE panel is user-hidden (`--hide tree` / `--toggle tree`, and
+    /// the agent-only boot state). Says nothing about the grid or the rail,
+    /// and gates only the tree render in `apply()` — never the `facet query`
+    /// files (t-qwn7).
     var userHidden = false
     // MARK: - Per-surface palettes (PR-B)
 
@@ -1152,6 +1156,15 @@ final class Controller: NSObject {
         // render immediately without a backend round-trip.
         lastWorkspaces = wss
         prevActiveWSIndex = wss.first(where: { $0.isActive })?.index
+        // Publish the `facet query` files from the same snapshot, on EVERY
+        // reconcile, whichever view is up — including none. They are how an
+        // agent reads facet's state without a GUI, so no view gate may sit
+        // in front of them. They used to be written last, after the tree's
+        // `userHidden` early-return: since the agent-only boot (#325) the
+        // tree is hidden by default, so both files stayed at the launch
+        // snapshot until the first `--view tree` (t-qwn7).
+        writeStatus(wss)
+        writeQuery()
         // Neon border flash on a real workspace switch (no-op when
         // `[border] effect` is off). Fires on whichever view is up — the
         // tree panel, the grid overlay, or the rail (`gridVM` /
@@ -1363,7 +1376,26 @@ final class Controller: NSObject {
             Log.debug("preview-refresh: \(ids.count) window(s) "
                 + "(switch=\(newActive?.index != prevActive))")
         }
-        if userHidden { return }
+        // The tree is the only view `userHidden` speaks for; everything above
+        // runs whether or not it is up.
+        if !userHidden {
+            renderTree(wss, titles, displayWss: displayWss,
+                       renderMode: renderMode,
+                       macDesktopOrdinal: macDesktopOrdinal)
+        }
+    }
+
+    /// The tree half of ``apply(_:_:)``: feed the tree VM, settle the
+    /// `--loading` skeleton, show the panel. Called only while the tree is not
+    /// user-hidden. Its own early return (nothing to show on this mac desktop)
+    /// ends the tree render and nothing else — the reason it lives in a
+    /// function of its own (t-qwn7).
+    private func renderTree(_ wss: [Workspace],
+                            _ titles: [WindowID: String]?,
+                            displayWss: [Workspace],
+                            renderMode: DesktopRenderMode,
+                            macDesktopOrdinal: Int?) {
+        let isIsolateDesktop = renderMode == .isolate
         guard !wss.isEmpty, NSScreen.main != nil else {
             // The loading show resolved to an empty / screenless mac
             // desktop (panel hidden) — there is nothing to enter keyboard
@@ -1373,10 +1405,10 @@ final class Controller: NSObject {
             panelHost.hide(); return
         }
         // `macDesktopOrdinal` + the PR6 mac-desktop swap-reset were computed
-        // / applied above. Section model (PR5): when this mac desktop is
+        // / applied in `apply()`. Section model (PR5): when this mac desktop is
         // section-managed (≥1 `[[desktop.N.section]]` spatial cell) OR an isolate
-        // desktop (whose 1|2 sections were synthesized into `lastSections`
-        // above — t-0sbm; without this the ONLY view an isolate desktop permits
+        // desktop (whose 1|2 sections `apply()` synthesized into `lastSections`
+        // — t-0sbm; without this the ONLY view an isolate desktop permits
         // would never show its sections), the tree renders the ordered
         // sections. Otherwise the by-workspace path (degrade → 1:1 workspace
         // sections, the same shape the section path feeds, minus config
@@ -1434,8 +1466,6 @@ final class Controller: NSObject {
             Log.debug("apply: loading settled → enterActive (deferred kb-nav)")
             enterActive()
         }
-        writeStatus(wss)
-        writeQuery()
     }
 
     /// Snapshot the current workspace state to
@@ -1443,10 +1473,10 @@ final class Controller: NSObject {
     /// has something to read. Atomic write — partial-file races
     /// are impossible.
     ///
-    /// Called from `apply()` (every reconcile) and once during
-    /// `start()` so the file exists even before the first backend
-    /// event lands. Errors are swallowed: the status file is a
-    /// debugging convenience, not a correctness path.
+    /// Called from `apply()` (every reconcile, whichever view is up —
+    /// t-qwn7) and once during `start()` so the file exists even before
+    /// the first backend event lands. Errors are swallowed (debug-logged):
+    /// a failed write must never take the daemon down.
     private func writeStatus(_ wss: [Workspace]) {
         // P6: the catalog reads (stashedScratchpads / definedTagNames)
         // run on `cliQueue` — the single catalog
@@ -1493,10 +1523,9 @@ final class Controller: NSObject {
     /// `facet query --windows` (#223). Runs `backend.queryEntries()` OFF
     /// the main actor on `cliQueue` — the sweep is heavy and AXTitles is
     /// cliQueue-only by contract; the atomic file write is pure I/O.
-    /// Throttled (see `queryWriteThrottle`); errors swallowed, same as
-    /// `writeStatus` (a debugging/inspection convenience, not a
-    /// correctness path). Hooked to `apply()` (every reconcile) + once at
-    /// `start()`.
+    /// Throttled (see `queryWriteThrottle`); errors swallowed (debug-logged),
+    /// same as `writeStatus`. Hooked to `apply()` (every reconcile,
+    /// whichever view is up — t-qwn7) + once at `start()`.
     private func writeQuery() {
         let now = Date()
         if let last = lastQueryWriteAt,
