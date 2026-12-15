@@ -1,15 +1,9 @@
-// Shared drawing helpers for the tree / grid / rail views (grip dots,
-// mark badges, tag dots, a themed text line, the layout-mode label).
-//
-// The theme STATE itself — the module-level `pal` (a PaletteKit
-// `ResolvedPalette`) and the `uiFont` factory — lives in sill's
-// PaletteKit (plan atelier) and is re-exported via Palette.swift, so the
-// helpers below (and every view call site) read `pal.*` (the Phase-V
-// Tailwind field names: `foreground` / `muted` / `primary` / …) and
-// `uiFont(...)` without a per-file import.
+// Shared view helpers: the layout-mode badge label + icon (tree / grid /
+// rail and the layout picker) and the AppKit grip dots the tree's handle bar
+// draws. The theme state itself (`pal`, `uiFont`) lives in sill's PaletteKit,
+// re-exported via Palette.swift.
 
 import AppKit
-import PaletteKit
 
 /// Compact label for a workspace's layout mode, shown on the small
 /// per-WS header badge across tree / grid / rail. The master-edge
@@ -45,27 +39,12 @@ public func layoutModeIcon(_ mode: String) -> String {
     }
 }
 
-/// Draw one text line into `rect` with the theme font (`uiFont`).
-/// Shared by the grid + rail workspace-header captions, which both
-/// drew an identical single attributed line.
-@MainActor
-public func drawTextLine(_ s: String, font: CGFloat, weight: NSFont.Weight,
-                         color: NSColor, para: NSParagraphStyle, in rect: NSRect) {
-    (s as NSString).draw(in: rect, withAttributes: [
-        .font: uiFont(font, weight),
-        .foregroundColor: color,
-        .paragraphStyle: para,
-    ])
-}
-
-/// A 2-column dot grid — the universal "drag handle" affordance at the
-/// left of a workspace header (header drag = WS-swap). Height-aware: in
-/// a tall rect (≥ 28pt, the 2-line header) it stretches to a vertical
-/// strip spanning ±`tallExtent` around the midline; in shorter rects it
-/// falls back to the compact 3-row form. `tallExtent` is the only knob
-/// the views differ on — grid / rail use 18 (wider cells), the tree 14
-/// (the narrow sidebar would crowd the WS-name column). One texture
-/// across tree / grid / rail (M9-5 #4).
+/// A 2-column dot grid — the universal "drag handle" affordance. Height-
+/// aware: in a tall rect (≥ 28pt) it stretches to a vertical strip
+/// spanning ±`tallExtent` around the midline; in shorter rects it falls
+/// back to the compact 3-row form. Drawn by the tree's `HandleBar` (the
+/// panel's drag grip); grid / rail headers draw the SwiftUI twin
+/// `GripDotsView`, so the texture stays one across the views (M9-5 #4).
 @MainActor
 public func drawGripDots(in r: NSRect, tallExtent: CGFloat,
                          color: NSColor, alpha: CGFloat) {
@@ -82,43 +61,5 @@ public func drawGripDots(in r: NSRect, tallExtent: CGFloat,
                                         width: dotR * 2,
                                         height: dotR * 2)).fill()
         }
-    }
-}
-
-/// Draw a tiny window-mark badge in the top-left corner of a mini
-/// thumbnail `rect`: an accent pill with the mark text when it fits,
-/// else just an accent dot — so a marked window stays signalled even in
-/// the smallest grid / rail cells. Mirrors the tree's mark pill at
-/// ~60% scale; shared by grid + rail so the badge reads the same in
-/// both (M9-5 #3). Caller draws inside its own cell clip.
-@MainActor
-public func drawMiniMarkBadge(_ mark: String, in rect: NSRect,
-                             pal: ResolvedPalette) {
-    guard !mark.isEmpty else { return }
-    let pad: CGFloat = 2, pillH: CGFloat = 9
-    let attrs: [NSAttributedString.Key: Any] = [
-        .font: uiFont(7, .bold), .foregroundColor: pal.primary,
-    ]
-    let textW = (mark as NSString).size(withAttributes: attrs).width
-    let pillW = min(textW + 6, rect.width - pad * 2)
-    if pillW >= 8, pillH <= rect.height - pad * 2 {
-        let pill = NSRect(x: rect.minX + pad, y: rect.minY + pad,
-                          width: pillW, height: pillH)
-        let pp = NSBezierPath(roundedRect: pill,
-                              xRadius: pillH / 2, yRadius: pillH / 2)
-        (pal.background ?? .black).withAlphaComponent(0.6).setFill(); pp.fill()
-        pal.primary.setStroke(); pp.lineWidth = 0.75; pp.stroke()
-        let para = NSMutableParagraphStyle()
-        para.alignment = .center; para.lineBreakMode = .byTruncatingTail
-        var a = attrs; a[.paragraphStyle] = para
-        let th = (mark as NSString).size(withAttributes: a).height
-        (mark as NSString).draw(
-            in: NSRect(x: pill.minX, y: pill.minY + (pillH - th) / 2,
-                       width: pillW, height: th), withAttributes: a)
-    } else {
-        let d: CGFloat = 4
-        pal.primary.setFill()
-        NSBezierPath(ovalIn: NSRect(x: rect.minX + pad, y: rect.minY + pad,
-                                    width: d, height: d)).fill()
     }
 }

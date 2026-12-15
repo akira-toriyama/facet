@@ -599,7 +599,8 @@ enum FacetApp {
         }
 
         // ``--loading`` is a modifier on ``--view tree`` only — the
-        // skeleton lives in ``SidebarView``; grid / rail can't paint
+        // skeleton is the tree panel's (``LoadingSkeleton`` held by the
+        // Controller, painted by ``PanelHost``); grid / rail can't paint
         // it, so a stray ``--loading`` on another view exits 2 rather
         // than silently doing nothing.
         if loadingArg != nil && viewArg != "tree" {

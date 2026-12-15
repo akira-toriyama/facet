@@ -17,7 +17,7 @@ let gridLabelGap: CGFloat = 4           // breathing room: label → mini-screen
 // never crowds the thumbs. Both fonts track the resolved band height.
 let gridHeaderRatio: CGFloat = 0.08     // band height ≈ 8% of nominal cell height
 let gridHeaderMinH: CGFloat = 32        // floor fits two small text lines
-let gridHeaderMaxH: CGFloat = 64        // pairs with the tree's headerRowH (64 pt)
+let gridHeaderMaxH: CGFloat = 64        // cap: a header never taller than 64 pt
 let gridHeaderNameFrac: CGFloat = 0.34  // WS-name font ≈ 34% of band height
 let gridHeaderNameMinFont: CGFloat = 13
 let gridHeaderNameMaxFont: CGFloat = 24

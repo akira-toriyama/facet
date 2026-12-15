@@ -6,8 +6,8 @@
 // / icon-set forms wand carries for its launcher).
 //
 // WHY BAKE THE TINT IN: facet draws these images directly with
-// `NSImage.draw(in:)` inside custom `NSView.draw(_:)` methods (PopupMenu,
-// SidebarView), NOT through an `NSImageView` / `NSMenuItem`. AppKit's
+// `NSImage.draw(in:)` inside custom `NSView.draw(_:)` methods (PopupMenu),
+// NOT through an `NSImageView` / `NSMenuItem`. AppKit's
 // auto-tint of *template* images only happens on the latter path, so a
 // template symbol drawn straight would render with whatever the focus
 // context's colour is (often near-black, invisible on a dark card). We

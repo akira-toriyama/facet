@@ -1,16 +1,17 @@
 import Testing
 @testable import FacetCore
 
-/// `isHoldingSection` — the predicate behind the tree's four inert-guards
-/// (mouseUp / drag-source / handleClick / kbActivate). t-63h2 says an isolate
-/// desktop's HOLDING row is DISPLAY-ONLY: no click-focus, no drag source.
+/// `isHoldingSection` — the predicate behind the tree's inert guards
+/// (`TreeViewModel.isHoldingRow`: the row click / Enter and the drag source).
+/// t-63h2 says an isolate desktop's HOLDING row is DISPLAY-ONLY: no
+/// click-focus, no drag source.
 ///
 /// This file exists because that contract shipped BROKEN. t-mqqw renamed the
 /// isolate desktop's leftover bucket `.unassigned` → `.holding` but left the
 /// tree's guard asking for `.unassigned` — which `projectIsolateDesktop` never
 /// mints — so the predicate was CONSTANT-FALSE and every holding row was
 /// clickable and draggable. Nothing caught it because the predicate lived as a
-/// method on an untestable `SidebarView`.
+/// method on an untestable AppKit view.
 ///
 /// So the last test here is the load-bearing one: it feeds the guard the REAL
 /// projection output rather than a hand-built section, which is the exact seam

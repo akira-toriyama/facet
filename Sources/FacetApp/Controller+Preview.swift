@@ -81,18 +81,16 @@ extension Controller {
 
     // MARK: - Hover preview reconcile
 
-    /// The SwiftUI tree's replacement for `SidebarView.previewTargets()`
-    /// (whose row rects died with the render swap — the detached view has no
-    /// window). Source row = hover (sill `onHover` → `treeHoverID`), else the
-    /// keyboard cursor while nav is on — the legacy "most recent input wins"
-    /// (hover exit clears `treeHoverID`, an arrow key moves the cursor).
-    /// Anchors come from the LIVE row rects the list streams (`onRowRects`),
-    /// so they are scroll-true like the old `rows[i].rect`.
+    /// The tree's hover-preview targets. Source row = hover (sill `onHover` →
+    /// `treeHoverID`), else the keyboard cursor while nav is on — "most recent
+    /// input wins" (hover exit clears `treeHoverID`, an arrow key moves the
+    /// cursor). Anchors come from the LIVE row rects the list streams
+    /// (`onRowRects`), so they are scroll-true.
     func treePreviewTargets()
         -> [(window: WindowID, rowAnchor: NSRect, windowFrame: CGRect?)]
     {
         let vm = panelHost.treeVM
-        let src = treeHoverID ?? (sidebarView.kbNav ? vm.activateCursor() : nil)
+        let src = treeHoverID ?? (treeKbNav ? vm.activateCursor() : nil)
         guard let src, let anchor = panelHost.rowScreenRect(src) else { return [] }
         switch src {
         case .window(_, let wid):

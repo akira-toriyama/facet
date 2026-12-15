@@ -93,7 +93,7 @@ public struct TreeContentView: View {
         style.dragMode = .both
         // The hover restorations (ledger M1 + t-ak5e): the flat row hover
         // fill, and the pointer shapes (rows = link, draggable headers =
-        // grab) the old `SidebarView.hoverCursor` pair carried.
+        // grab).
         style.showsHoverFill = true
         style.showsPointerAffordances = true
         // Full-title tooltips — the read-the-long-title affordance replacing

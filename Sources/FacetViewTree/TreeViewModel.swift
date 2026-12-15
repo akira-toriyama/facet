@@ -28,7 +28,6 @@ public final class TreeViewModel {
     var highlight: TreeItemID?
     var collapsed: Set<TreeItemID> = []
     var query: String = ""
-    var isLoading: Bool = false
     /// Public get+set — `PanelHost.applyTheme()` repoints this on every theme
     /// change (hot-reload + the 30 Hz animator tick), the ONLY per-frame write.
     public var palette: ResolvedPalette
@@ -55,6 +54,16 @@ public final class TreeViewModel {
     /// Electron-class row (and un-find it in the filter) on the first keystroke.
     private var titleOverride: [WindowID: String] = [:]
 
+    /// The §D caption index of section `id`: its 1-based position in the
+    /// UNFILTERED tree (the list `apply` was fed) — the address
+    /// `--focus index:N` speaks and the header row shows. A search filter
+    /// that drops an earlier section never renumbers it, which is why a menu
+    /// caption must come from here and not from the emitted ordinal
+    /// (`renderedSections`). nil when no such section is in the tree.
+    public func captionIndex(ofSection id: String) -> Int? {
+        sourceSections.firstIndex { $0.id == id }.map { $0 + 1 }
+    }
+
     /// Live search filter (facet-3): re-projects rows/renderedSections from
     /// the stored inputs. Cheap no-op on an unchanged query.
     public func setQuery(_ q: String) {
@@ -64,12 +73,13 @@ public final class TreeViewModel {
     }
 
     /// Optimistic focus claim (Task 11): the row a click/Enter just acted on,
-    /// held against the backend focus-assert race for 0.85 s (the same window
-    /// `SidebarView.setOptimistic` protects). While the hold stands, `apply()`
-    /// keeps `selection` on the claim instead of the projection's `isFocused`.
+    /// held for 0.85 s — past the backend's focus-assert window, so the fill
+    /// does not flicker to the backend's transient default focus before the
+    /// re-assert wins. While the hold stands, `apply()` keeps `selection` on
+    /// the claim instead of the projection's `isFocused`.
     private var optimisticID: TreeItemID?
     private var optimisticUntil: Date?
-    /// The ACTIVE-workspace half of the claim (the old `optActiveWS`): a
+    /// The ACTIVE-workspace half of the claim: a
     /// header click re-paints its header active — ● + emphasis — before the
     /// backend round-trip lands, even when the workspace is EMPTY (no row to
     /// fill). Shares the 0.85 s hold above.
@@ -79,8 +89,8 @@ public final class TreeViewModel {
     /// collapsed are id-keyed and survive across rebuilds (dropped only if their
     /// id vanishes). `selection` (the focus FILL) is derived here: the
     /// optimistic claim while its hold stands, else the projection's focused
-    /// window scoped to the active section — `hot(win) && headerActive(ws)`
-    /// parity with `SidebarView.update`. Palette is NOT touched here.
+    /// window scoped to the active section (a window in a parked workspace
+    /// never shows as focused). Palette is NOT touched here.
     public func apply(sections: [ProjectedSection],
                       activeWorkspaceIndex: Int? = nil,
                       titles: [WindowID: String]? = nil,
@@ -187,10 +197,10 @@ public final class TreeViewModel {
     }
 
     /// Claim the fill for an acted-on row NOW (before the backend round-trip
-    /// lands) and hold it for 0.85 s — `SidebarView.setOptimistic` parity.
+    /// lands) and hold it for 0.85 s.
     /// `activeWorkspace` claims the ACTIVE workspace too (its header paints
-    /// ● + emphasis immediately — the old `optActiveWS` half, which is the
-    /// ONLY visible feedback when the clicked workspace is empty); passing it
+    /// ● + emphasis immediately — the ONLY visible feedback when the clicked
+    /// workspace is empty); passing it
     /// re-projects the rows so the header repaint is instant.
     public func setOptimistic(_ id: TreeItemID? = nil,
                               activeWorkspace: Int? = nil) {
@@ -198,7 +208,7 @@ public final class TreeViewModel {
         optimisticActiveWS = activeWorkspace
         optimisticUntil = Date().addingTimeInterval(0.85)
         if activeWorkspace != nil {
-            // Re-project under the claim (`rebuild()` parity) — apply()
+            // Re-project under the claim — apply()
             // reads the held claim for header emphasis AND the fill.
             apply(sections: sourceSections, activeWorkspaceIndex: sourceActiveWS)
         } else if let id {
@@ -211,13 +221,12 @@ public final class TreeViewModel {
     //
     // The cursor is `highlight` (sill's outline); `selection` (the fill) stays
     // the focused-window row — cursor ≠ selection, the facet tree invariant.
-    // These mirror the pure `KbNav` math over `rows`: every row is selectable
-    // (`TreeRowSpec` has only header/window kinds — no separators).
+    // Every row is selectable (`TreeRowSpec` has only header/window kinds —
+    // no separators).
 
-    /// The row the LAST act landed on, restored by the next `seedCursor` —
-    /// the old tree's `kbSel` re-set after `exitActive` ("pre-syncs the
-    /// cursor for the next nav entry"): acting on a header exits nav, and
-    /// re-entering should resume ON that header, not on the focus fill.
+    /// The row the LAST act landed on, restored by the next `seedCursor`:
+    /// acting on a header exits nav, and re-entering should resume ON that
+    /// header, not on the focus fill (t-beqn).
     private var rememberedCursor: TreeItemID?
 
     /// Remember `id` as the next nav entry's cursor (called AFTER the act's
@@ -225,8 +234,7 @@ public final class TreeViewModel {
     public func rememberCursor(_ id: TreeItemID) { rememberedCursor = id }
 
     /// Seed the cursor entering keyboard nav: keep a still-valid cursor, else
-    /// the last acted-on row, else the focused row, else the first row —
-    /// `enterKbNav`/`kbDefault` parity (kbSel survived an act-exit).
+    /// the last acted-on row, else the focused row, else the first row.
     public func seedCursor() {
         if let h = highlight, rows.contains(where: { $0.id == h }) { return }
         if let r = rememberedCursor, rows.contains(where: { $0.id == r }) {
@@ -246,8 +254,7 @@ public final class TreeViewModel {
         highlight = id
     }
 
-    /// Arrow-ladder move — `kbMoveTarget` parity: no cursor anchors at the
-    /// top, the ends clamp.
+    /// Arrow-ladder move: no cursor anchors at the top, the ends clamp.
     public func moveCursor(_ delta: Int) {
         let ids = rows.map(\.id)
         guard !ids.isEmpty else { return }
@@ -256,7 +263,7 @@ public final class TreeViewModel {
     }
 
     /// Jump to the prev/next render group: its first window, else its header
-    /// (empty group) — `kbJumpTarget` parity. Group ordinals ARE the header
+    /// (empty group). Group ordinals ARE the header
     /// order: `buildTreeRows` numbers emitted sections 0…n in row order.
     public func jumpSection(_ delta: Int) {
         let headerIDs: [TreeItemID] = rows.compactMap {
@@ -311,15 +318,14 @@ public final class TreeViewModel {
     /// Space on the cursor: lift it. A header lifts its whole section chunk
     /// and aims at section gaps in SECTION mode (sill `liftKeyboard` parity);
     /// in the by-workspace degrade a header lift aims the per-workspace
-    /// ladder for the content SWAP (the old mode-3 kb lift). A WINDOW lift
+    /// ladder for the workspace-content SWAP. A WINDOW lift
     /// aims a COARSE per-section ladder instead of sill's fine per-row run —
     /// the commit is section-granular (window order inside a workspace is
     /// backend-derived), so per-row candidates made most presses appear to
     /// change nothing and crossing an 8-window section took ~16 presses. One
     /// press = one section, and the aim STARTS on the lifted row's own
-    /// section (old `kbDropWS = liftSourceWS()` parity), not the top of the
-    /// tree. A holding row never lifts (t-63h2 — the old tree bailed before
-    /// the ghost; sill's pointer path vetoes via `dragSourceValidator`).
+    /// section, not the top of the tree. A holding row never lifts (t-63h2;
+    /// sill's pointer path vetoes via `dragSourceValidator`).
     public func liftCursor() {
         guard kbDragSource == nil, let h = highlight else { return }
         guard !isHoldingRow(h) else { return }
@@ -329,12 +335,13 @@ public final class TreeViewModel {
     }
 
     /// t-63h2: a holding row is display-only — it never becomes a drag
-    /// source. Same predicate the Controller's pointer-side
-    /// `dragSourceValidator` applies, derived from the rendered sections.
+    /// source and acting on it is inert. The ONE inert-row predicate: the
+    /// keyboard lift above, the Controller's pointer-side
+    /// `dragSourceValidator` and its click / Enter guard all ask here, and it
+    /// asks the pure `isHoldingSection` about the rendered sections.
     public func isHoldingRow(_ id: TreeItemID) -> Bool {
-        guard case .window(let g, _) = id,
-              g >= 0, g < renderedSections.count else { return false }
-        return renderedSections[g].sectionType == .holding
+        guard case .window(let g, _) = id else { return false }
+        return isHoldingSection(renderedSections, group: g)
     }
 
     /// The chunk + aim ladder + start index a lift of `id` uses — shared by
@@ -354,7 +361,7 @@ public final class TreeViewModel {
                 return (chunk, aim, 0)
             }
             // Degrade: the header lifts ALONE and walks the per-workspace
-            // ladder — commit = workspace-content swap (old mode-3).
+            // ladder — commit = workspace-content swap.
             let (aim, start) = sectionLadderAim(
                 ownGroup: sectionOrdinal(of: h, in: renderedSections) ?? 0)
             return ([], aim, start)
@@ -461,7 +468,7 @@ public final class TreeViewModel {
     /// mode keeps the kit rule (a header lifts its whole section chunk, so a
     /// header drag reorders); the by-workspace degrade lifts a header ALONE,
     /// which is what lets it aim `.onto` another workspace's rows — the
-    /// content SWAP (old mode-3; sill forces a chunk to `.reorderBetween`).
+    /// content SWAP (sill forces a chunk to `.reorderBetween`).
     public func dragChunkMembers(for id: TreeItemID) -> [TreeItemID] {
         guard case .header = id, sectionMode else { return [] }
         return chunkMemberIDs(forHeader: id, rows: visibleAsRows)
@@ -519,8 +526,7 @@ public final class TreeViewModel {
     }
 
     /// Panel body height while the loading skeleton is up — three placeholder
-    /// sections (header + two rows each), the legacy `SidebarView.skeletonHeight`
-    /// shape in sill metrics. Lives here so `ListMetrics` stays confined to
+    /// sections (header + two rows each), in sill metrics. Lives here so `ListMetrics` stays confined to
     /// `FacetViewTree` (the `rowContentHeight` rationale).
     public static var skeletonContentHeight: CGFloat {
         let m = ListMetrics.forDensity(.comfortable)

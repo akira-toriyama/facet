@@ -106,9 +106,10 @@ struct GridHeaderView: View {
 }
 
 /// The 2-column dot grid — the universal drag-handle texture (tree / grid /
-/// rail, M9-5 #4). Height-aware like the AppKit `drawGripDots`: the 2-line
-/// band (≥ 28 pt) stretches to a vertical strip (±18 pt around the midline);
-/// shorter bands fall back to the compact 3-row form.
+/// rail, M9-5 #4). Height-aware like the AppKit `drawGripDots` (the tree's
+/// `HandleBar`): the 2-line band (≥ 28 pt) stretches to a vertical strip
+/// (±18 pt around the midline); shorter bands fall back to the compact
+/// 3-row form.
 struct GripDotsView: View {
     let tallForm: Bool
     let color: Color

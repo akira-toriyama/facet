@@ -186,7 +186,7 @@ struct RailThumbView: View {
 }
 
 /// The tiny window-mark badge: an accent pill when it fits, else an
-/// accent dot (mirrors the shared AppKit `drawMiniMarkBadge`).
+/// accent dot (the same badge as the grid's `GridMarkBadge`).
 struct RailMarkBadge: View {
     let mark: String
     let rect: CGRect

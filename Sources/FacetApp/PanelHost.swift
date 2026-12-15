@@ -2,17 +2,14 @@
 // `NSVisualEffectView` backdrop, the `NSHostingView` rendering the
 // SwiftUI `TreeContentView` (on sill's `ThemedListView`), and the
 // search bar above the list. Provides show / hide / move / resize /
-// persist + the single-source-of-truth `layout(searching:)` — every
+// persist + the single-source-of-truth `layout()` — every
 // geometry change inside the panel funnels through it. Auto height is
 // summed from the tree's `ListMetrics` (see `autoContentHeight`), since
 // the greedy SwiftUI ScrollView never self-reports a fitting size.
 //
 // #18/F1 render-swap (t-tsxg Task 8): the SwiftUI tree replaced the old
-// `NSScrollView`(FlippedClipView + `SidebarView` documentView +
-// `ThemedScroller`). `SidebarView` stays constructed by the Controller
-// (its `searching` state still gates the search band) but is no longer
-// the render surface; its DnD + live-search re-wire onto the SwiftUI
-// path in facet-2/3.
+// AppKit tree's `NSScrollView` stack; t-67th retired the last of that
+// AppKit tree, so the search-band state lives here now (`isSearching`).
 //
 // Resize is delegated to AppKit via `.resizable` in the styleMask;
 // drag from any edge / corner of the panel chrome triggers an OS
@@ -53,13 +50,15 @@ final class PanelHost: NSObject {
     /// The `@Observable` box the SwiftUI tree binds to. Controller feeds it via
     /// `apply(sections:)`; `applyTheme()` repoints its `palette` every tick.
     let treeVM: TreeViewModel
-    /// Retained for its `searching` flag (search-band gate) + facet-2/3 re-wire;
-    /// no longer the render surface. Controller is its other owner.
-    private let view: SidebarView
-    /// Mac-desktop ordinal fed by the Controller (was `view.shownMacDesktopOrdinal`,
-    /// which only updated inside the retired `SidebarView.update` render path).
-    /// Drives the HandleBar "Desktop N" label in `applySubviewLayout`.
-    private var handleOrdinal: Int?
+    /// The type-to-filter band is open (the `s` sub-mode). Every `layout()`
+    /// reads it — the band's height and the field's visibility; the
+    /// Controller flips it (entering / leaving search, leaving keyboard nav)
+    /// and then lays the panel out.
+    var isSearching = false
+    /// The mac-desktop ordinal the "Desktop N" band shows, fed by the
+    /// Controller on every `apply()`. The band's right-click menu titles
+    /// itself from the same value, so the two can never disagree.
+    private(set) var handleOrdinal: Int?
     /// Row-activation / header-collapse / hover hooks the Controller wires (like
     /// `onKeyChanged`). `TreeContentView`'s callbacks forward here. Real #66
     /// activation lands in Task 12; keyboard nav in Task 10.
@@ -81,17 +80,16 @@ final class PanelHost: NSObject {
     /// Right-click on a tree row (point = the event's, in SCREEN coords).
     /// Caught at the HOST because SwiftUI has no secondary-click gesture: the
     /// hosting view routes the AppKit event here and the live row rects (#175)
-    /// resolve which row was hit — and, like the retired
-    /// `SidebarView.rightMouseDown`, it works on a PASSIVE panel (AppKit
+    /// resolve which row was hit — and it works on a PASSIVE panel (AppKit
     /// delivers right-clicks to a non-key window; no focus steal).
     var onRowRightClick: ((TreeItemID, NSPoint) -> Void)?
     /// Blank-space (below the last row) mouseDown, BEFORE the panel-move
-    /// drag loop runs: the old tree's whole body was SidebarView, so a
-    /// blank click also woke keyboard nav (R12) — rows wake via
-    /// `onActivateRow`, this is the no-row counterpart.
+    /// drag loop runs: a blank click wakes keyboard nav too (R12), as it did
+    /// in the AppKit tree — rows wake via `onActivateRow`, this is the
+    /// no-row counterpart.
     var onBlankMouseDown: (() -> Void)?
     /// Per-surface palette (PR-B) — the tree box, shared with every piece
-    /// of tree chrome (sidebar, search bar, handle bar, border, scrollers)
+    /// of tree chrome (tree, search bar, handle bar, border)
     /// so a re-theme / cycle updates all of it at once.
     let paletteBox: PaletteBox
     private var pal: ResolvedPalette { paletteBox.pal }
@@ -135,7 +133,7 @@ final class PanelHost: NSObject {
     var onKeyChanged: ((Bool) -> Void)?
 
     private(set) var anchorTL: NSPoint      // top-left in screen coords
-    private(set) var userWidth: CGFloat = sidebarWidth
+    private(set) var userWidth: CGFloat = defaultTreePanelWidth
     private(set) var userHeight: CGFloat?   // nil = auto (content height)
 
     // MARK: - Tunables
@@ -152,10 +150,8 @@ final class PanelHost: NSObject {
     /// resize-cursor click never lands in `performDrag`.
     fileprivate static let resizeBand: CGFloat = 6
 
-    init(view: SidebarView, paletteBox: PaletteBox) {
-        self.view = view
+    init(paletteBox: PaletteBox) {
         self.paletteBox = paletteBox
-        view.paletteBox = paletteBox
         handleBar.paletteBox = paletteBox
         borderFX.paletteBox = paletteBox
 
@@ -261,7 +257,7 @@ final class PanelHost: NSObject {
         // this works without a custom grip.
         panel = KeyablePanel(
             contentRect: NSRect(x: 0, y: 0,
-                                width: sidebarWidth, height: 400),
+                                width: defaultTreePanelWidth, height: 400),
             styleMask: [.borderless, .nonactivatingPanel, .resizable],
             backing: .buffered, defer: false)
         panel.isFloatingPanel = true
@@ -363,7 +359,7 @@ final class PanelHost: NSObject {
     var isVisible: Bool { panel.isVisible }
 
     func show() {
-        layout(searching: view.searching)
+        layout()
         panel.orderFrontRegardless()
     }
 
@@ -385,18 +381,6 @@ final class PanelHost: NSObject {
         panel.makeFirstResponder(nil)
     }
 
-    /// Re-sync panel-derived state after a window-server-driven drag
-    /// (the live move runs via `NSWindow.performDrag(with:)` in
-    /// `SidebarView`, so nothing here fires mid-drag). Re-derives the
-    /// persisted top-left anchor from the panel's settled frame and
-    /// re-asserts the pet overlay inset — the addChildWindow child
-    /// auto-followed during the drag, so the syncPetWindow() is
-    /// belt-and-suspenders.
-    func syncPanelAfterDrag() {
-        anchorTL = NSPoint(x: panel.frame.minX, y: panel.frame.maxY)
-        syncPetWindow()
-    }
-
     /// Pin the panel to an exact rect in **TOP-LEFT origin** — `x`
     /// right from the main screen's left edge, `y` DOWN from its top
     /// (0,0 = top-left corner), `w`/`h` in screen points. Session-only —
@@ -414,7 +398,7 @@ final class PanelHost: NSObject {
         // left, y measured down from the screen top.
         anchorTL = NSPoint(x: scr.minX + frame.minX,
                            y: scr.maxY - frame.minY)
-        layout(searching: view.searching)
+        layout()
     }
 
     /// Reset to the built-in default geometry: top-left of the main
@@ -423,11 +407,11 @@ final class PanelHost: NSObject {
     func resetGeometryToDefault() {
         guard let scr = (NSScreen.main ?? NSScreen.screens.first)?.frame
         else { return }
-        userWidth = sidebarWidth
+        userWidth = defaultTreePanelWidth
         userHeight = nil                     // auto = content height
         anchorTL = NSPoint(x: scr.minX + screenMargin,
                            y: scr.maxY - screenMargin)
-        layout(searching: view.searching)
+        layout()
     }
 
     /// Phase δ: respond to a display reconfiguration. When the
@@ -440,7 +424,7 @@ final class PanelHost: NSObject {
     /// re-validates against any updated bounds.
     @MainActor
     func handleDisplayReconfigure() {
-        let h = (userHeight ?? autoContentHeight(searching: view.searching))
+        let h = (userHeight ?? autoContentHeight())
         // Convert anchorTL (top-left) → NSScreen-coord rect
         // (bottom-left origin: y = topY - height).
         let panelRect = NSRect(x: anchorTL.x,
@@ -458,7 +442,7 @@ final class PanelHost: NSObject {
             let newTopY = dest.midY + h / 2
             anchorTL = NSPoint(x: newX, y: newTopY)
         }
-        layout(searching: view.searching)
+        layout()
     }
 
     /// Intended auto-height for the panel = the tree's summed sill row heights
@@ -469,10 +453,10 @@ final class PanelHost: NSObject {
     /// shrink-to-content panel (spec §4.1 / Task 8.2) — we derive geometry from
     /// the row metrics instead. `layout()` clamps the result to the screen; past
     /// the clamp the list scrolls internally. Adding the chrome bands (which the
-    /// retired `SidebarView.contentHeight` did NOT) means the tree body fits
+    /// AppKit tree's content height did NOT) means the tree body fits
     /// without the old auto-height's ~handle-band clip.
-    private func autoContentHeight(searching: Bool) -> CGFloat {
-        let sh: CGFloat = searching ? searchRowH : 0
+    private func autoContentHeight() -> CGFloat {
+        let sh: CGFloat = isSearching ? searchRowH : 0
         // While the loading ghost is up the tree is empty (or stale) — size to
         // the skeleton's fixed three-section shape instead of the rows
         // (Task 11; pre-overlay this collapsed the `--loading` panel to
@@ -485,9 +469,9 @@ final class PanelHost: NSObject {
     // MARK: - Loading skeleton (t-tsxg Task 11)
 
     /// The host-side loading ghost painted over the SwiftUI tree while
-    /// `--loading` masks a mac-desktop switch. `SidebarView.isSkeleton` stays
-    /// the source of truth (its signature logic decides content-ready); the
-    /// Controller mirrors it here from `showLoading` and every `apply()`.
+    /// `--loading` masks a mac-desktop switch. The Controller's
+    /// `LoadingSkeleton` decides when content is ready; the Controller
+    /// mirrors it here from `showLoading` and every `apply()`.
     private let skeletonView = TreeSkeletonView()
     private(set) var skeletonVisible = false
 
@@ -528,9 +512,9 @@ final class PanelHost: NSObject {
     }
 
     /// ⌘+drag anywhere on the tree, or a plain drag on EMPTY space (no row
-    /// under the click), moves the PANEL — the two mode-1 handles the old
-    /// surface had (`SidebarView+Drag`): ⌘ overrides a row hit, and the blank
-    /// area below the last row was always panel chrome. Routed BEFORE SwiftUI
+    /// under the click), moves the PANEL — the two panel-move handles the
+    /// AppKit tree had: ⌘ overrides a row hit, and the blank area below the
+    /// last row was always panel chrome. Routed BEFORE SwiftUI
     /// sees the event, because sill's row drag gesture reads no modifier
     /// flags — without this gate a ⌘+drag silently committed a real
     /// cross-workspace window move. `performDrag` is the native window-server
@@ -587,29 +571,29 @@ final class PanelHost: NSObject {
     /// refresh tick. (Live OS resize is handled by autoresizingMask + the
     /// `windowDidResize` callback, not by re-running layout per
     /// drag event.)
-    func layout(searching: Bool) {
+    func layout() {
         guard let scr = (NSScreen.main ?? NSScreen.screens.first)?.frame
         else { return }
         let maxH = scr.height - 2 * screenMargin
-        let h = min(userHeight ?? autoContentHeight(searching: searching), maxH)
+        let h = min(userHeight ?? autoContentHeight(), maxH)
         let w = userWidth
         var x = anchorTL.x, topY = anchorTL.y
         x = min(max(x, scr.minX), scr.maxX - w)
         topY = min(max(topY, scr.minY + h), scr.maxY)
         let frame = NSRect(x: x, y: topY - h, width: w, height: h)
         if panel.frame != frame { panel.setFrame(frame, display: true) }
-        applySubviewLayout(searching: searching)
+        applySubviewLayout()
         panel.invalidateShadow()
     }
 
     /// Position the subviews to the panel's *current* size. Called
     /// from layout() and from windowDidResize (OS-driven resize).
-    private func applySubviewLayout(searching: Bool) {
+    private func applySubviewLayout() {
         let f = effect.bounds
         bgView.frame = f
         // The search-bar band shows only while filtering.
-        let sh: CGFloat = searching ? searchRowH : 0
-        searchBar.isHidden = !searching
+        let sh: CGFloat = isSearching ? searchRowH : 0
+        searchBar.isHidden = !isSearching
         // 8pt top inset (matching the side insets) keeps the box clear
         // of the panel's radius-12 accent-border curve — at 4pt the two
         // borders crowded into one blob at the top corners (#186).
@@ -668,8 +652,7 @@ final class PanelHost: NSObject {
     }
 
     /// Feed the mac-desktop ordinal that labels the HandleBar. Set by the
-    /// Controller from its live `macDesktopOrdinal` (the retired render path's
-    /// `SidebarView.update` used to carry this).
+    /// Controller from its live `macDesktopOrdinal` on every `apply()`.
     func setHandleOrdinal(_ ordinal: Int?) {
         handleOrdinal = ordinal
         handleBar.ordinal = ordinal
@@ -743,7 +726,7 @@ extension PanelHost: NSWindowDelegate {
             // The SwiftUI tree reflows itself inside the resized `treeHost`
             // (autoresizingMask + `ThemedListView`'s own scroll) — no manual
             // documentView relayout.
-            applySubviewLayout(searching: view.searching)
+            applySubviewLayout()
         }
     }
 
@@ -754,7 +737,8 @@ extension PanelHost: NSWindowDelegate {
         MainActor.assumeIsolated {
             // Keep the persisted top-left anchor synced to the panel's
             // LIVE position. Critical during a performDrag panel move
-            // (SidebarView): that runs its own modal tracking loop in which
+            // (the tree mouse monitor, HandleBar): that runs its own modal
+            // tracking loop in which
             // facet's refresh timers still fire, so layout() can run
             // mid-drag — and layout() reconstructs the frame from anchorTL,
             // so a STALE anchor would yank the panel back toward its
@@ -840,7 +824,7 @@ final class TreeSkeletonView: NSView {
     var barColor: NSColor = .secondaryLabelColor.withAlphaComponent(0.22) {
         didSet { needsDisplay = true }
     }
-    /// Opaque backdrop under the ghost bars. The old SidebarView skeleton
+    /// Opaque backdrop under the ghost bars. The AppKit tree's skeleton
     /// REPLACED the tree wholesale; the host-side ghost was see-through, so
     /// the live tree kept showing (and updating) beneath it — ledger M9,
     /// measured in the capsule VM 2026-08-11. nil = clear (never desired,

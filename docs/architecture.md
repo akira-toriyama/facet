@@ -77,10 +77,11 @@ owns. The per-view wiring:
   `PanelHost.onActivateRow` → `Controller.activateTreeRow`; DnD
   pre-validation and drop routing ride sill's `ListCore` seams
   (`DragContext` / `DropTarget` / `dropTargetValidator`).
-  `SidebarView` is still constructed for its state (`searching`,
-  `kbNav`, the `isSkeleton` signature logic) but is no longer the
-  render surface — its full retirement is tracked separately
-  (t-67th).
+  The rest of the tree's state lives beside it: keyboard nav
+  (`Controller.treeKbNav`), the search band (`PanelHost.isSearching`)
+  and the `--loading` skeleton (`Controller.loadingSkeleton`, a pure
+  `LoadingSkeleton`). The AppKit tree (`SidebarView`) is gone (t-67th;
+  its last commit is `5035d60`).
 - **grid** — `Controller+Grid` builds
   `NSHostingView(rootView: GridContentView(model: GridViewModel))`.
   Keyboard nav is host-driven (a local monitor feeds the view

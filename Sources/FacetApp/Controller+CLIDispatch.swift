@@ -354,25 +354,28 @@ extension Controller {
         // nav the moment the skeleton gives way to the new mac desktop's
         // real content — after the switch settles, never during it.
         loadingWantsActive = true
-        sidebarView.frame.size.width = panelHost.userWidth
-        sidebarView.showSkeleton()
+        // Hold the skeleton over what the tree shows NOW (the old mac
+        // desktop): `apply()` keeps it up while the content stays the same
+        // and lowers it on the first different content.
+        loadingSkeleton.show(over: panelHost.treeVM.shownContent(
+            macDesktop: panelHost.handleOrdinal))
         // Task 11: raise the host-side ghost over the SwiftUI tree; the panel
         // sizes to the skeleton's fixed shape (`autoContentHeight`) until the
         // next content-ready `apply()` lowers both again.
         panelHost.setSkeletonVisible(true)
-        panelHost.layout(searching: false)
+        panelHost.layout()
         if !panelHost.isVisible { panelHost.show() }
         loadingTimer?.invalidate()
         loadingTimer = Timer.scheduledTimer(
             withTimeInterval: Double(ms) / 1000.0, repeats: false
         ) { [weak self] _ in
             MainActor.assumeIsolated {
-                guard let self, self.sidebarView.isSkeleton else { return }
+                guard let self, self.loadingSkeleton.isShown else { return }
                 // Upper-bound reached without new content — drop the
                 // skeleton and repaint whatever we have. (When new
-                // content arrives first, `update` clears the skeleton
+                // content arrives first, `apply` clears the skeleton
                 // early and this is a no-op.)
-                self.sidebarView.clearSkeleton()
+                self.loadingSkeleton.clear()
                 self.apply(self.lastWorkspaces)
             }
         }
@@ -421,8 +424,9 @@ extension Controller {
             // tree directly in keyboard-nav mode (enterActive: key +
             // `.regular`) so the arrows / Enter / s / t work the moment
             // it appears — the old `--active` flag is folded in here.
-            // Acting on a window drops key first (handleClick / Enter
-            // call exitActive) so same-app focus survives (#66).
+            // Acting on a window drops key first (a row click / Enter →
+            // `activateTreeRow` calls exitActive) so same-app focus survives
+            // (#66).
             if let ms = loadingMs { showLoading(durationMs: ms); return }
             enterActive()
         case "grid":
@@ -606,8 +610,8 @@ extension Controller {
             scheduleReconcile(after: 0.05)
             return
         }
-        // Mirror SidebarView+Drag.handleClick's window case EXACTLY. Only two
-        // states exist here — an ISOLATE-parked window is NOT a third one, since
+        // The tree row click's window case (`activateTreeRow`), minus the
+        // workspace switch. Only two states exist here — an ISOLATE-parked window is NOT a third one, since
         // park keeps `isOnscreen == true` (it sits on an on-screen sliver):
         //   • HIDDEN (Cmd+H'd / minimized, `isOnscreen == false`): `revealWindow`
         //     un-hides AND focuses. NOT an unconditional `revealWindow` — that
@@ -636,7 +640,7 @@ extension Controller {
     ///     Re-render via `apply`.
     /// Section-model OFF (degrade — `lastSections` empty) → every slot is a
     /// workspace; resolve `n` against the reorder-applied workspace list (the
-    /// same numbers `--focus` + `sectionHeaderDisplay`'s degrade branch show)
+    /// same numbers `--focus` and the tree's degrade header captions show)
     /// and route to `renameWorkspace`. An out-of-range `n` is loud-but-non-fatal.
     /// E2 GUI deferred-commit entry (section model): rename the section with
     /// the STABLE `sectionID` captured when the inline editor opened. The editor

@@ -1,7 +1,7 @@
 // Top-level orchestrator. Wires:
 //   - a ``WindowBackend`` (``FacetAdapterNative``, sole backend since v2.0.0)
-//   - the tree view (``SidebarView``) + its panel chrome
-//     (``PanelHost``)
+//   - the tree view (the SwiftUI ``TreeContentView`` on its
+//     ``TreeViewModel``) + its panel chrome (``PanelHost``)
 //   - the grid view + its overlay lifecycle
 //   - the event stream (``backend.events`` → AsyncStream Task →
 //     debounced refresh) and a periodic poll fallback for backends
@@ -11,9 +11,6 @@
 //     ``Focus.assert``)
 //   - keyboard-nav + search
 //   - distributed-notification CLI IPC
-//
-// Conforms to ``TreeController`` so ``SidebarView`` can talk to it
-// without knowing about any of the above.
 
 import AppKit
 import FacetCore
@@ -41,7 +38,6 @@ final class Controller: NSObject {
     let configPath: String
     private var configWatcher: ConfigWatcher?
     let panelHost: PanelHost
-    let sidebarView: SidebarView
 
     /// Phase δ: panel-side response to display reconfigure
     /// (resolution / hot-plug / lid / sleep wake). Lives here
@@ -77,12 +73,11 @@ final class Controller: NSObject {
     var treeRenderIsSectionMode = false
     /// Whether the tree is rendering an ISOLATE desktop's synthesized sections
     /// (matched + optional holding). Their order is fixed, so chunk reorder is
-    /// refused there — the AppKit tree's mode-4 `if !isolateDesktop` gate, which
-    /// the render swap dropped on the pointer path.
+    /// refused there — the AppKit tree refused it too, and the render swap had
+    /// dropped that gate on the pointer path.
     var treeRenderIsIsolateDesktop = false
     /// The SwiftUI tree row under the pointer (sill `onHover` edge; nil on
-    /// exit) — the preview overlays' hover source, `SidebarView.hoverIdx`'s
-    /// successor.
+    /// exit) — the preview overlays' hover source.
     var treeHoverID: TreeItemID?
     /// The live POINTER drag's source row, cached by `treeDropIsValid` (sill
     /// resolves every placement through it while a drag is up). `dropBand`
@@ -249,6 +244,10 @@ final class Controller: NSObject {
     /// old `--active`+`--loading` loud-error guarded against. Consumed
     /// once in `apply()`. Memory: [[facet-per-native-space-ws]].
     var loadingWantsActive = false
+    /// The `--loading` skeleton's hold: up from `showLoading` until an
+    /// `apply()` shows the tree something new (or the timer above caps it).
+    /// `PanelHost` paints whatever this says.
+    var loadingSkeleton = LoadingSkeleton()
 
     // MARK: - Preview (hover overlay + grid thumbnails)
 
@@ -323,6 +322,11 @@ final class Controller: NSObject {
 
     // MARK: - Active mode (kb-nav)
 
+    /// The tree is in keyboard nav (active mode): `enterActive` turns it on;
+    /// `exitActive`, or a key loss nobody asked for (a mac-desktop switch),
+    /// turns it off. While off, a click on the tree wakes nav instead of
+    /// acting (R12), and the tag / rename editors activate facet themselves.
+    var treeKbNav = false
     private var kbMonitor: Any?
     /// Frontmost app at the moment ``enterActive`` was called, so
     /// ``exitActive(restore: true)`` can hand focus back.
@@ -359,14 +363,9 @@ final class Controller: NSObject {
         self.backend = backend
         self.config = config
         self.configPath = configPath
-        let view = SidebarView(
-            frame: NSRect(x: 0, y: 0, width: sidebarWidth, height: 400),
-            backend: backend)
-        self.sidebarView = view
-        self.panelHost = PanelHost(view: view, paletteBox: treePaletteBox)
+        self.panelHost = PanelHost(paletteBox: treePaletteBox)
         self.winPreview = SCKWindowCapture()
         super.init()
-        view.controller = self
         // PR-B: each surface's chrome shares its box. Tree chrome is wired
         // inside PanelHost.init; the Controller-owned tree overlays get the
         // tree box here. Grid / rail views get their boxes at build time.
@@ -425,7 +424,7 @@ final class Controller: NSObject {
         // passive (the row-less R12 twin — rows wake in `activateTreeRow`).
         // The cursor seeds from selection-or-first; there is no row to park on.
         panelHost.onBlankMouseDown = { [weak self] in
-            guard let self, !self.sidebarView.kbNav else { return }
+            guard let self, !self.treeKbNav else { return }
             self.enterActive()
             self.previewTargetChanged()
         }
@@ -436,7 +435,7 @@ final class Controller: NSObject {
             guard let self, let row = self.panelHost.treeVM.row(id) else { return }
             self.showTreeRowMenu(row, at: scr)
         }
-        // Hover → thumbnail previews (SidebarView.hoverIdx's successor).
+        // Hover → thumbnail previews.
         panelHost.onHoverRow = { [weak self] id in
             self?.treeHoverID = id
             self?.previewTargetChanged()
@@ -501,8 +500,11 @@ final class Controller: NSObject {
 
     private func handlePanelKeyChange(isKey: Bool) {
         if isKey {
-            Log.debug("panelKey gained (kbNav=\(sidebarView.kbNav))")
-            if !sidebarView.kbNav { sidebarView.enterKbNav() }
+            Log.debug("panelKey gained (kbNav=\(treeKbNav))")
+            if !treeKbNav {
+                treeKbNav = true
+                previewTargetChanged()
+            }
         } else {
             // The tag-edit checklist (R10) — or the section-rename editor (E2)
             // — just took key — its own panel is now key, so the tree resigned.
@@ -514,9 +516,8 @@ final class Controller: NSObject {
             // regress this #66 invariant).
             if anyKeyableEditorOpen { return }
             // Drop kbNav. If we got here via the kb-nav exitActive
-            // path, exitKbNav has already run and
-            // this is a harmless idempotent call.
-            if sidebarView.kbNav {
+            // path, kbNav is already off and there is nothing to do.
+            if treeKbNav {
                 // Reaching here with kbNav STILL set is an INVOLUNTARY key loss
                 // (a deliberate exitActive clears kbNav first — so a row-click /
                 // Enter never lands here, #66). A mac-desktop switch is the
@@ -524,7 +525,8 @@ final class Controller: NSObject {
                 // `.canJoinAllSpaces` panel. Settle CLEANLY to passive (R12 /
                 // Tommy: facet must NOT auto-grab focus on a switch).
                 Log.debug("panelKey lost (kbNav-active) → passive")
-                sidebarView.exitKbNav()
+                treeKbNav = false
+                panelHost.isSearching = false    // search dies with nav
                 // Fold the SwiftUI nav state like `exitActive` does — this
                 // branch used to drop only kbNav, so an involuntary loss
                 // mid-search left the tree FILTERED with the band gone
@@ -534,7 +536,7 @@ final class Controller: NSObject {
                 panelHost.treeVM.cancelDrag()
                 panelHost.treeVM.setQuery("")
                 previewTargetChanged()
-                panelHost.layout(searching: sidebarView.searching)
+                panelHost.layout()
                 // Fully relinquish key, not just kbNav: otherwise `wantsKey`
                 // lingers true and the passive panel re-grabs key on the next OS
                 // activation cycle (e.g. switching desktops back), thrashing key
@@ -960,7 +962,6 @@ final class Controller: NSObject {
     /// the live `--theme` override (`applyThemeOverride`) and the hot-reload path.
     func reapplyThemes() {
         panelHost.applyTheme()
-        sidebarView.needsDisplay = true
         gridVM?.palette = gridPaletteBox.pal
         railVM?.palette = railPaletteBox.pal
         updateThemeAnimator()
@@ -1040,7 +1041,6 @@ final class Controller: NSObject {
         if tickSurfaceCycle(name: treeThemeName, phase: &treeFXPhase,
                             box: treePaletteBox) {
             panelHost.applyTheme()
-            sidebarView.needsDisplay = true
         }
         if tickSurfaceCycle(name: gridThemeName, phase: &gridFXPhase,
                             box: gridPaletteBox) {
@@ -1154,8 +1154,8 @@ final class Controller: NSObject {
         prevActiveWSIndex = wss.first(where: { $0.isActive })?.index
         // Neon border flash on a real workspace switch (no-op when
         // `[border] effect` is off). Fires on whichever view is up — the
-        // tree panel, the grid overlay, or the rail (`gridView` /
-        // `railView` != nil iff open). `prevActive == nil` = the first
+        // tree panel, the grid overlay, or the rail (`gridVM` /
+        // `railVM` != nil iff open). `prevActive == nil` = the first
         // apply (startup): skip so the steady border just appears.
         if let prev = prevActive, prevActiveWSIndex != prev {
             if panelHost.isVisible { panelHost.flashBorder() }
@@ -1372,57 +1372,35 @@ final class Controller: NSObject {
             loadingWantsActive = false
             panelHost.hide(); return
         }
-        sidebarView.frame.size.width = panelHost.userWidth
-        sidebarView.forceRedraw()
         // `macDesktopOrdinal` + the PR6 mac-desktop swap-reset were computed
         // / applied above. Section model (PR5): when this mac desktop is
-        // section-managed (≥1 `[[desktop.N.section]]` spatial cell) OR an isolate desktop
+        // section-managed (≥1 `[[desktop.N.section]]` spatial cell) OR an isolate
         // desktop (whose 1|2 sections were synthesized into `lastSections`
         // above — t-0sbm; without this the ONLY view an isolate desktop permits
         // would never show its sections), the tree renders the ordered
-        // sections. Otherwise the by-workspace path.
-        // EX-2: the projection is now HOISTED above the grid/rail feed (see
-        // `lastSections`), so the tree consumes the SAME
-        // ordered list all three views share — no second `FilterProjection.project`
-        // call, no second diagnostics log (logged once under "overview: ").
-        // #18/F1 render-swap (t-tsxg Task 8): the SwiftUI `TreeContentView` (on
-        // sill's `ThemedListView`, hosted by PanelHost) is now the render
-        // surface. We still run `sidebarView.update(...)` for its LIVE side
-        // effects — the skeleton auto-clear, `kbNav` selection resolve, and the
-        // `searching` state that gates the search band — because facet-2 (DnD)
-        // and facet-3 (live search) re-wire onto SidebarView before it's
-        // retired; its returned content-height is unused (the panel auto-sizes
-        // from the tree's `ListMetrics`). The tree itself renders from
-        // `treeVM.apply`.
-        let sections: [ProjectedSection]
-        if renderMode.rendersSections {
-            _ = sidebarView.update(sections: lastSections,
-                                   workspaces: wss,
-                                   isolateDesktop: isIsolateDesktop,
-                                   titles: titles,      // nil on a re-render ⇒ the VM keeps its map
-                                   macDesktop: macDesktopOrdinal)
-            sections = lastSections
-        } else {
-            _ = sidebarView.update(displayWss, titles: titles,
-                                   macDesktop: macDesktopOrdinal)
-            // Degrade → 1:1 workspace sections (the same shape the tree's
-            // section path feeds, minus config sections).
-            sections = FilterProjection.project(
-                workspaces: displayWss, sections: []).sections
-        }
+        // sections. Otherwise the by-workspace path (degrade → 1:1 workspace
+        // sections, the same shape the section path feeds, minus config
+        // sections).
+        // EX-2: the projection is HOISTED above the grid/rail feed (see
+        // `lastSections`), so the tree consumes the SAME ordered list all
+        // three views share — no second diagnostics log (logged once under
+        // "overview: ").
+        let sections = renderMode.rendersSections
+            ? lastSections
+            : FilterProjection.project(workspaces: displayWss, sections: []).sections
         treeRenderIsSectionMode = renderMode.rendersSections
         treeRenderIsIsolateDesktop = isIsolateDesktop
         panelHost.treeVM.apply(
             sections: sections,
             activeWorkspaceIndex: wss.first(where: { $0.isActive })?.index,
-            // AX-resolved titles for the windows the backend left blank — the
-            // map only ever reached the retired `SidebarView.update` above, so
-            // the SwiftUI tree rendered Chrome / VS Code / Electron rows with
-            // no title line and the filter could not find them (ledger M2).
+            // AX-resolved titles for the windows the backend left blank —
+            // without them Chrome / VS Code / Electron rows render with no
+            // title line and the filter cannot find them (ledger M2). nil on a
+            // re-render ⇒ the VM keeps its map.
             titles: titles,
-            // Header sub-line: the workspace's layout engine (bsp/stack/…),
-            // `SidebarView.wsLayout` parity — the header context menu is a
-            // layout PICKER, so the tree must show the current value.
+            // Header sub-line: the workspace's layout engine (bsp/stack/…) —
+            // the header context menu is a layout PICKER, so the tree must
+            // show the current value.
             layoutMode: { sec in
                 sec.sourceWorkspaceIndex.flatMap { i in
                     wss.first { $0.index == i }?.layoutMode
@@ -1432,25 +1410,26 @@ final class Controller: NSObject {
             // the SAME `resolveTreeDrop` rule set as the pointer + commit.
             sectionMode: renderMode.rendersSections,
             isolateDesktop: isIsolateDesktop)
-        // Mirror the skeleton's source of truth (SidebarView's signature
-        // logic, which just ran in `update`) onto the host-side overlay —
-        // clears it on content-ready, holds it through a held mid-switch
-        // apply (Task 11).
-        panelHost.setSkeletonVisible(sidebarView.isSkeleton)
+        // `--loading`: the skeleton holds through applies that show the SAME
+        // content it was raised over (the mid-switch applies that still carry
+        // the old mac desktop), and gives way to the first different one.
+        if loadingSkeleton.settle(
+            on: panelHost.treeVM.shownContent(macDesktop: macDesktopOrdinal)) {
+            Log.debug("tree: skeleton cleared (new content loaded)")
+        }
+        panelHost.setSkeletonVisible(loadingSkeleton.isShown)
         panelHost.setHandleOrdinal(macDesktopOrdinal)
-        panelHost.layout(searching: sidebarView.searching)
+        panelHost.layout()
         if !panelHost.isVisible { panelHost.show() }
         // Deferred activate for the `--loading` show: the skeleton has now
-        // given way to the new mac desktop's real content (`update`
-        // cleared it on a content-signature change, or the timer-cap path
-        // did). This is the settled moment the old `--active`+`--loading`
-        // mutual-exclusion was protecting — enter keyboard nav here, never
-        // mid-switch. Consume the flag FIRST so the `enterActive` →
-        // `setHidden(false)` → `refresh()` → `apply()` bounce (async, so no
-        // sync re-entry) can't re-trigger. `isSkeleton` guards the held
-        // mid-switch applies, where `update` returned early with the
-        // skeleton still up.
-        if loadingWantsActive, !sidebarView.isSkeleton {
+        // given way to the new mac desktop's real content (`settle` cleared
+        // it on a content change, or the timer-cap path did). This is the
+        // settled moment the old `--active`+`--loading` mutual-exclusion was
+        // protecting — enter keyboard nav here, never mid-switch. Consume the
+        // flag FIRST so the `enterActive` → `setHidden(false)` → `refresh()` →
+        // `apply()` bounce (async, so no sync re-entry) can't re-trigger.
+        // `isShown` guards the held mid-switch applies.
+        if loadingWantsActive, !loadingSkeleton.isShown {
             loadingWantsActive = false
             Log.debug("apply: loading settled → enterActive (deferred kb-nav)")
             enterActive()
@@ -1584,13 +1563,11 @@ final class Controller: NSObject {
     }
 }
 
-extension Controller: TreeController {
+// MARK: - Tree row actions (the routing the tree's SwiftUI rows + kb nav land in)
+
+extension Controller {
 
     // -- Panel mechanics → delegate to PanelHost
-
-    func syncPanelAfterDrag() {
-        panelHost.syncPanelAfterDrag()
-    }
 
     /// Header double-click: reset the panel to its `[tree]` config
     /// geometry, or the built-in default when none is configured.

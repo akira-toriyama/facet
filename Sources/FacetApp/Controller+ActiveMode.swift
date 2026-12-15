@@ -29,7 +29,7 @@ extension Controller {
         setHidden(false)                           // ensure visible
         // kbMonitor was already installed by setHidden(false); its own
         // `panel.isKeyWindow` guard keeps it inert until we take key
-        // just below. enterActive flips kbNav on to unlock the full nav
+        // just below. enterActive turns keyboard nav on to unlock the full nav
         // set (↑↓/Enter/Esc/etc) and takes key.
         prevApp = NSWorkspace.shared.frontmostApplication
         // A .accessory + .nonactivatingPanel app can't reliably
@@ -40,13 +40,13 @@ extension Controller {
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
         panelHost.makeKey()
-        sidebarView.enterKbNav()
+        treeKbNav = true
         panelHost.treeVM.seedCursor()      // SwiftUI cursor (Task 10)
         previewTargetChanged()             // popover follows the seeded cursor
     }
 
     func exitActive(restore: Bool) {
-        Log.debug("exitActive restore=\(restore) wasKbNav=\(sidebarView.kbNav)")
+        Log.debug("exitActive restore=\(restore) wasKbNav=\(treeKbNav)")
         // Don't remove kbMonitor here — it stays installed for the whole
         // session so `s` / nav fire the moment facet is key again (a new
         // `--view tree` show, or the Desktop-header menu's
@@ -54,14 +54,15 @@ extension Controller {
         // it a no-op while the panel isn't key, so leaving it installed
         // is harmless. (Acting on a row drops key via exitActive — #66 —
         // so a focused window never has to fight facet for the keys.)
-        guard sidebarView.kbNav else { return }
-        sidebarView.exitKbNav()                    // also clears `searching`
+        guard treeKbNav else { return }
+        treeKbNav = false
+        panelHost.isSearching = false              // search dies with nav
         panelHost.treeVM.clearCursor()             // SwiftUI cursor (Task 10)
         panelHost.treeVM.cancelDrag()              // drop a lift with the mode
         panelHost.treeVM.setQuery("")              // un-filter (search died with nav)
         previewTargetChanged()                     // cursor gone → popovers down
         panelHost.resignKey()
-        panelHost.layout(searching: sidebarView.searching)
+        panelHost.layout()
         NSApp.setActivationPolicy(.accessory)      // back to LSUIElement
         if restore, let p = prevApp { p.activate() }
         prevApp = nil
@@ -87,7 +88,7 @@ extension Controller {
         // Nav/commit keys consumed here; everything else returns
         // false so the event reaches the NSTextField (text + IME
         // work natively).
-        if sidebarView.searching {
+        if panelHost.isSearching {
             // While the IME has uncommitted text, intercept nothing:
             // Enter commits the conversion, arrows move candidates,
             // Esc cancels — all must reach the input.
@@ -121,8 +122,8 @@ extension Controller {
             return false           // → NSTextField (typing, IME, ⌫)
         }
 
-        // panel.isKeyWindow already implies kbNav was enabled by the
-        // didBecomeKey hook below — fall through to the full nav.
+        // panel.isKeyWindow already implies keyboard nav was enabled by
+        // `handlePanelKeyChange` — fall through to the full nav.
 
         // -- Normal keyboard nav --
         // t-tsxg Task 10: the cursor now lives in the SwiftUI view-model
@@ -193,18 +194,15 @@ extension Controller {
     }
 
     /// facet-3: the ONE live-filter entry — the field's `onChange` (typing,
-    /// IME composition, the clear-×) funnels here. Re-projects the SwiftUI
-    /// tree, keeps the legacy `SidebarView` state in step (its `searching`
-    /// flag still gates the band until it is retired), re-lands the cursor on
-    /// the first match (the AppKit tree's per-keystroke behaviour), syncs the
+    /// IME composition, the clear-×) funnels here. Re-projects the tree,
+    /// re-lands the cursor on the first match (per keystroke), syncs the
     /// clear-×, and resizes the panel (dropped sections shrink it).
     func setTreeQuery(_ q: String) {
-        sidebarView.setQuery(q)
         panelHost.treeVM.setQuery(q)
         panelHost.treeVM.clearCursor()
         panelHost.treeVM.seedCursor()              // land on the first match
         panelHost.searchBar.trailingSymbol = q.isEmpty ? nil : "x-circle"
-        panelHost.layout(searching: sidebarView.searching)
+        panelHost.layout()
         previewTargetChanged()             // follow the re-landed cursor
     }
 
@@ -218,24 +216,12 @@ extension Controller {
         return true
     }
 
-    // MARK: - SwiftUI tree activation (t-tsxg Tasks 10/12)
+    // MARK: - Tree row activation (t-tsxg Tasks 10/12)
     //
     // The ONE routing helper for acting on a tree row — a list click
     // (`PanelHost.onActivateRow`) and Enter (`activateTreeCursor`) both land
-    // here. Mirrors `SidebarView+Drag.handleClick` (which stays alive until
-    // facet-2/3 retire the AppKit tree). #66: drop key FIRST
-    // (`exitActive(restore: false)`), then act, so a same-app focus isn't
-    // fought by facet being the active app.
-
-    /// t-63h2: an isolate desktop's holding row is inert — checked BEFORE
-    /// `exitActive` so acting on it doesn't silently drop keyboard nav for a
-    /// no-op.
-    private func treeRowIsInert(_ id: TreeItemID) -> Bool {
-        let secs = panelHost.treeVM.renderedSections
-        guard case .window(let g, _) = id,
-              g >= 0, g < secs.count else { return false }
-        return secs[g].sectionType == .holding
-    }
+    // here. #66: drop key FIRST (`exitActive(restore: false)`), then act, so
+    // a same-app focus isn't fought by facet being the active app.
 
     /// Enter on the cursor row — the keyboard twin of a row click.
     private func activateTreeCursor() {
@@ -245,22 +231,24 @@ extension Controller {
 
     func activateTreeRow(_ id: TreeItemID) {
         let secs = panelHost.treeVM.renderedSections
-        // R12: the first click on a PASSIVE tree (kbNav off — after a
+        // R12: the first click on a PASSIVE tree (keyboard nav off — after a
         // mac-desktop switch, or after acting dropped key via exitActive)
         // WAKES keyboard nav and parks the cursor on the clicked row instead
-        // of acting; the second click (or Enter) acts. The deliberate
-        // two-step recovery the old tree had (`SidebarView+Drag` R12) — a
-        // stray click on the visible-but-passive panel must not yank the
-        // user to another workspace. This runs BEFORE the inert guard: the
-        // old tree woke on a holding-row click too (only the ACT was inert),
-        // and the guard-first order killed the wake outright (t-beqn).
-        if !sidebarView.kbNav {
+        // of acting; the second click (or Enter) acts. A deliberate two-step
+        // recovery — a stray click on the visible-but-passive panel must not
+        // yank the user to another workspace. This runs BEFORE the inert
+        // guard: a holding-row click wakes too (only the ACT is inert), and
+        // the guard-first order killed the wake outright (t-beqn).
+        if !treeKbNav {
             enterActive()                          // seeds the cursor…
             panelHost.treeVM.parkCursor(on: id)    // …then park on the CLICKED row
             previewTargetChanged()
             return
         }
-        guard !treeRowIsInert(id) else { return }
+        // t-63h2: an isolate desktop's holding row is inert — checked BEFORE
+        // `exitActive` so acting on it doesn't silently drop keyboard nav for
+        // a no-op.
+        guard !panelHost.treeVM.isHoldingRow(id) else { return }
         // Capture the STABLE half of the identity BEFORE exitActive: leaving
         // active mode ends the search filter, which reprojects the tree — the
         // ordinal in `id` (and the `secs` capture above) then indexes the
@@ -283,8 +271,7 @@ extension Controller {
             else { return }
             liveID = .window(group: g, wid)
         }
-        // Next nav entry resumes on the acted-on row (the old tree re-set
-        // `kbSel` after its exitActive for exactly this — t-beqn).
+        // Next nav entry resumes on the acted-on row (t-beqn).
         panelHost.treeVM.rememberCursor(liveID)
         switch liveID {
         case .header(let sectionID):
@@ -368,51 +355,61 @@ extension Controller {
 
     /// The row's context menu at a screen point — shared by the `m` key (which
     /// anchors beside the panel) and the host's right-click (which anchors at
-    /// the event, `PanelHost.onRowRightClick`). Same dispatch the retired
-    /// `SidebarView.rightMouseDown` had: window row → ops menu, workspace
-    /// header → layout + rename, matched header → isolate menu, holding
-    /// header → none (t-63h2).
+    /// the event, `PanelHost.onRowRightClick`): window row → ops menu,
+    /// workspace header → layout + rename, matched header → rename + edit
+    /// match, holding header → none (t-63h2). The menus themselves are the
+    /// `ViewContextMenu` builders grid and rail share, so all three views show
+    /// the identical themed popup (③).
     func showTreeRowMenu(_ row: TreeRowSpec, at scr: NSPoint) {
-        let secs = panelHost.treeVM.renderedSections
+        let vm = panelHost.treeVM
+        let secs = vm.renderedSections
         // The menu's type-to-filter needs KEYS: on a passive panel (right-
-        // click without kbNav — AppKit delivers those without focus) not one
-        // keystroke reaches the popup, so the ⌕ box would be dead chrome.
-        // Offer it only while the panel holds key; the passive menu keeps
-        // mouse picking (and j/k row-walk stays a filterable-off affordance).
+        // click without keyboard nav — AppKit delivers those without focus)
+        // not one keystroke reaches the popup, so the ⌕ box would be dead
+        // chrome. Offer it only while the panel holds key; the passive menu
+        // keeps mouse picking (and j/k row-walk stays a filterable-off
+        // affordance).
         let filterable = panelHost.panel.isKeyWindow
+        let palette = treePaletteBox.pal
         switch row.id {
         case .header(let sectionID):
-            guard let g = secs.firstIndex(where: { $0.id == sectionID })
-            else { return }
-            let sec = secs[g]
-            // §D caption resolved HERE from the stable id: `g` is the EMITTED
-            // ordinal, and under a search filter `lastSections[g]` (the
-            // legacy caption lookup) points one section off — the display
-            // index is the section's UNFILTERED position, `--focus index:N`'s
-            // address space (S2's caption half; the rename commit was fixed
-            // in `beginSectionRename`).
-            let caption = sectionDisplayLabel(
-                index: (lastSections.firstIndex { $0.id == sec.id } ?? g) + 1,
-                label: sec.label)
+            // Resolve the SECTION from the stable id, never from the emitted
+            // ordinal: under a search filter the ordinal indexes the filtered
+            // list (S2). The §D caption's index is the section's UNFILTERED
+            // position — `--focus index:N`'s address space — in BOTH render
+            // modes (t-67hz ④: the degrade caption used to read a stale list).
+            guard let sec = secs.first(where: { $0.id == sectionID }),
+                  let index = vm.captionIndex(ofSection: sec.id) else { return }
+            let caption = sectionDisplayLabel(index: index, label: sec.label)
+            // `scr` = the header's screen point, so an editor opens at the
+            // clicked header's height.
             if let ws = sec.sourceWorkspaceIndex {
-                // `headerMenu`'s `group` is a two-coordinate contract
-                // (`sectionHeaderDisplay` / `beginSectionRename`): section mode
-                // = the display ordinal, degrade = `ws.index`. `g` is the
-                // display position in `renderedSections`, which in degrade
-                // diverges from `ws.index` after a reorder — passing it renamed
-                // (and persisted to config.toml) the wrong workspace.
-                sidebarView.headerMenu(at: scr,
-                                       group: treeRenderIsSectionMode ? g : ws,
-                                       workspaceIndex: ws,
-                                       filterable: filterable,
-                                       header: treeRenderIsSectionMode ? caption : nil)
+                ViewContextMenu.showLayout(
+                    at: scr, backend: backend, workspaceIndex: ws,
+                    workspaces: lastWorkspaces, header: caption,
+                    palette: palette, filterable: filterable,
+                    onRename: { [weak self] in
+                        self?.beginSectionRename(sec, caption: caption, at: scr)
+                    })
             } else if sec.sectionType == .matched {
-                // Resolve the SECTION here too: the legacy menu's own
-                // `lastSections[g]` read mis-hits under a search filter.
-                sidebarView.isolateHeaderMenu(at: scr, group: g,
-                                              filterable: filterable,
-                                              section: sec, header: caption)
-            }                       // holding header: no menu (t-63h2)
+                // No layout picker: an isolate desktop's `layout` is a key on
+                // the `[desktop.N]` TABLE, not on a section, so the matched
+                // section has no layout of its own to pick.
+                ViewContextMenu.showSectionRenameMenu(
+                    at: scr, header: caption,
+                    palette: palette, filterable: filterable,
+                    onRename: { [weak self] in
+                        self?.beginSectionRename(sec, caption: caption, at: scr)
+                    },
+                    // t-0020: live-tune the isolate desktop's filter — the GUI
+                    // twin of `facet section --match`.
+                    onEditMatch: { [weak self] in
+                        self?.beginSectionMatchEdit(sec, caption: caption, at: scr)
+                    })
+            }
+            // Holding header: deliberately no menu (t-63h2). It is synthesized
+            // by subtraction from the `match`, so it has no label to rename and
+            // no layout of its own; the CLI carries the loud reject.
         case .window(let g, let wid):
             guard case .window(let pid) = row.kind else { return }
             let i = lastWorkspaces
@@ -420,24 +417,38 @@ extension Controller {
                 ?? (g >= 0 && g < secs.count
                         ? secs[g].sourceWorkspaceIndex : nil)
                 ?? lastWorkspaces.first(where: { $0.isActive })?.index ?? 0
-            sidebarView.showWindowMenu(at: scr, workspaceIndex: i, pid: pid,
-                                       windowID: wid,
-                                       title: row.secondary ?? row.primary,
-                                       filterable: filterable)
+            // Per-window tag editing (R10): the "Tag…" item opens the tag
+            // checklist panel. Section model only.
+            let onEditTags: ((Int, WindowID, String, NSPoint) -> Void)? =
+                treeRenderIsSectionMode
+                ? { [weak self] pid, id, title, anchor in
+                      self?.openTagEditor(pid: pid, windowID: id,
+                                          title: title, at: anchor)
+                  }
+                : nil
+            ViewContextMenu.showWindow(
+                at: scr, backend: backend, workspaceIndex: i,
+                workspaces: lastWorkspaces, pid: pid, windowID: wid,
+                title: row.secondary ?? row.primary,
+                palette: palette, filterable: filterable,
+                onEditTags: onEditTags
+            ) { [weak self] ops, w, ws in
+                self?.runWindowOps(ops, on: w, workspaceIndex: ws)
+            }
         }
     }
 
-    // MARK: - SwiftUI tree DnD commits (facet-2)
+    // MARK: - Tree DnD commits (facet-2)
 
     /// The ONE drop route: the sill mouse drag gesture (`PanelHost.onDropRow`)
     /// and the host-driven keyboard lift (`handleKbKey` → `treeVM.commitDrag`)
-    /// both land here. Maps sill's placement onto facet's commits — applyMove
-    /// for a window row, reorderSection for a section chunk, the background
-    /// `moveWindow` in the by-workspace degrade (the mode-3 header swap was
-    /// dropped from the pilot, §2.4a). Validity is POST-hoc — no
-    /// `dropTargetValidator` yet (T3 / t-6r5m is the pilot's first
-    /// fast-follow): an inert drop reaches a no-op server plan and the next
-    /// reconcile snaps the row back.
+    /// both land here. Maps the `resolveTreeDrop` verdict onto facet's commits
+    /// — applyMove for a window row (section model), the background
+    /// `moveWindow` for a window row in the by-workspace degrade,
+    /// reorderSection for a section chunk, and the whole-workspace swap for a
+    /// degrade header drag. The same resolver backs sill's
+    /// `dropTargetValidator` (`treeDropIsValid`), so a placement refused here
+    /// never drew an affordance.
     func treeDrop(_ ctx: ListCore.DragContext<TreeItemID>,
                   _ target: ListCore.DropTarget<TreeItemID>) {
         let secs = panelHost.treeVM.renderedSections
@@ -477,8 +488,8 @@ extension Controller {
             }
         case .swap(let from, let to):
             // Degrade header drag / kb header lift: TRADE the two
-            // workspaces' contents (the AppKit tree's mode-3, restored —
-            // t-fp94 rated its silent drop a feature loss).
+            // workspaces' contents (t-fp94 rated losing this gesture a
+            // feature loss).
             guard let s = secs[from].sourceWorkspaceIndex,
                   let t = secs[to].sourceWorkspaceIndex else { return }
             performSwap(sourceWS: s, targetWS: t)
@@ -490,8 +501,7 @@ extension Controller {
     /// trade places. IDs are captured up-front so the two halves don't
     /// interfere mid-flight; N+M `moveWindow` calls run on the serial backend
     /// queue, then a reconcile reflects the result. Active WS / focus are
-    /// intentionally left unchanged. (`SidebarView+Drag.performSwap`,
-    /// relocated verbatim for the render swap.)
+    /// intentionally left unchanged.
     func performSwap(sourceWS: Int, targetWS: Int) {
         guard sourceWS != targetWS else { return }
         let srcIDs = lastWorkspaces.first { $0.index == sourceWS }?
@@ -542,24 +552,24 @@ extension Controller {
 
 
     private func enterSearch() {
-        sidebarView.beginSearch()
+        panelHost.isSearching = true
         panelHost.searchBar.stringValue = ""          // silent — no onChange echo
         panelHost.searchBar.trailingSymbol = nil      // clear-× waits for text
         panelHost.treeVM.setQuery("")
-        panelHost.layout(searching: sidebarView.searching)
+        panelHost.layout()
         _ = panelHost.searchBar.focus()               // IME input goes to the field
     }
 
     /// ESC out of search back to normal nav WITHOUT leaving the tree:
     /// end the filter and drop the field's first responder, but keep the
-    /// panel key so kbNav continues. ESC never exits the tree — you leave
+    /// panel key so keyboard nav continues. ESC never exits the tree — you leave
     /// by clicking another app or pressing Enter on a window, which resign
     /// key and let `handlePanelKeyChange` revert the activation policy.
     private func leaveSearchKeepingNav() {
-        sidebarView.endSearch()
+        panelHost.isSearching = false
         panelHost.treeVM.setQuery("")                 // un-filter the tree
         panelHost.panel.makeFirstResponder(nil)
-        panelHost.layout(searching: sidebarView.searching)
+        panelHost.layout()
     }
 
     /// Open search from the "Desktop N" right-click menu when facet is
@@ -572,7 +582,7 @@ extension Controller {
     /// activating a window, which reverts the activation policy via
     /// `handlePanelKeyChange`.
     func enterSearchFromMenu() {
-        if !sidebarView.kbNav { enterActive() }
+        if !treeKbNav { enterActive() }
         enterSearch()
     }
 
@@ -583,11 +593,11 @@ extension Controller {
         ViewContextMenu.showDesktop(
             at: scr,
             palette: treePaletteBox.pal,
-            ordinal: sidebarView.shownMacDesktopOrdinal,
+            ordinal: panelHost.handleOrdinal,
             onSearch: { [weak self] in self?.enterSearchFromMenu() })
     }
 
-    /// TreeController (R10): open the per-window tag checklist for `windowID`
+    /// R10: open the per-window tag checklist for `windowID`
     /// (the ops-menu "Tag…" item). Everything the panel needs is derived from
     /// the live snapshot on main — `allTags` is the union of every window's
     /// tags (the implicit vocabulary; no backend call), `checkedTags` is this
@@ -597,7 +607,7 @@ extension Controller {
     /// already in keyboard nav when shown (so we don't flip the activation
     /// policy — `tagEditorSelfActivated` stays false), and `finishTagEditor`
     /// re-keys the tree on close. The `handlePanelKeyChange` guard keeps the
-    /// tree's kbNav alive while the panel holds key.
+    /// tree's keyboard nav alive while the panel holds key.
     func openTagEditor(pid: Int, windowID id: WindowID, title: String, at anchor: CGPoint) {
         guard config.desktopRenderMode(
                   ordinal: currentMacDesktopOrdinal()).rendersSections,
@@ -609,7 +619,7 @@ extension Controller {
         for ws in lastWorkspaces { for w in ws.windows { all.formUnion(w.tags) } }
         all.formUnion(config.effectiveDefinedTags)   // t-hdxb B5: config vocabulary
         let bk = backend
-        tagEditorSelfActivated = !sidebarView.kbNav
+        tagEditorSelfActivated = !treeKbNav
         if tagEditorSelfActivated {
             prevApp = NSWorkspace.shared.frontmostApplication
             NSApp.setActivationPolicy(.regular)
@@ -657,7 +667,7 @@ extension Controller {
         all.formUnion(config.effectiveDefinedTags)   // t-hdxb B5: config vocabulary
         let bk = backend
         let f = panelHost.panel.frame
-        tagEditorSelfActivated = !sidebarView.kbNav
+        tagEditorSelfActivated = !treeKbNav
         if tagEditorSelfActivated {
             prevApp = NSWorkspace.shared.frontmostApplication
             NSApp.setActivationPolicy(.regular)
@@ -681,78 +691,50 @@ extension Controller {
         )
     }
 
-    /// Section rename (§E): the user picked the header menu's
-    /// `SECTION ▸ Rename` row (workspace, matched, OR holding). Resolve the
-    /// render group `g` to the SAME 1-based index + current display label that
-    /// `SidebarView.sectionHeaderDisplay(group:)` shows (for the editor caption /
-    /// pre-fill), AND capture a STABLE handle for the deferred commit, then open
-    /// the inline editor. `.matched` / `.holding` rename via an id-keyed
-    /// session-only override (`renameSection(sectionID:…)` →
-    /// `applyLabelOverrides`), so the section-model branch handles every kind
-    /// uniformly. Shares the activation dance + `finishTagEditor` close
-    /// with `enterTagManage` (the panel is keyable).
+    /// Section rename (§E): the user picked a header menu's `SECTION ▸ Rename`
+    /// row (a workspace header, or an isolate desktop's matched header). `sec`
+    /// is the section the menu was opened on, resolved from its stable id, and
+    /// `caption` the menu's own §D header — so the editor's caption can never
+    /// disagree with the menu it came from. Shares the activation dance +
+    /// `finishTagEditor` close with `enterTagManage` (the panel is keyable).
     ///
     /// The inline editor is long-lived (the user types), so `lastSections` /
     /// the workspace list can reorder — or be swapped wholesale by a mac-desktop
     /// change — between open and commit. Routing the commit by a positional
-    /// `index1` would then rename a SHIFTED slot (review E2 LOW/MEDIUM). Instead
+    /// index would then rename a SHIFTED slot (review E2 LOW/MEDIUM). Instead
     /// capture the stable identity (section `sec.id` / the degrade workspace's
     /// `Workspace.index`) plus the current mac-desktop ordinal, and have the
     /// id-keyed `renameSection` overloads re-resolve to the live position at
     /// commit (mirrors the isolate desktop-layout path; identity = id, campaign rule).
-    func beginSectionRename(group g: Int, at anchor: CGPoint) {
-        // Resolve g → (1-based index, current label), mirroring
-        // `sectionHeaderDisplay`. Section mode: g IS the display group ordinal
-        // (index = g + 1, label = lastSections[g].label). Degrade: g == the
-        // workspace's `ws.index`; the display index is its position in the
-        // reorder-applied list (the same list `renameSection`'s degrade branch
-        // and `--focus index:N` address by — NOT `g + 1`).
-        let index1: Int
-        let label: String
-        // The stable commit handle resolved alongside the display index.
+    func beginSectionRename(_ sec: ProjectedSection, caption: String, at anchor: CGPoint) {
         let capturedOrdinal = currentMacDesktopOrdinal()
         let commit: (String) -> Void
         if !lastSections.isEmpty {
-            // Resolve the EMITTED ordinal against `renderedSections` — the
-            // callers (header menu / right-click) mint `g` from the rendered
-            // list, and under a search filter a zero-match section drops, so
-            // `lastSections[g]` would point one section OFF (S2: Rename hit
-            // the wrong workspace and persisted it). The caption index stays
-            // the UNFILTERED position (`--focus index:N`'s address space).
-            let secs = panelHost.treeVM.renderedSections
-            guard g >= 0, g < secs.count else { return }
-            let sec = secs[g]
-            // workspace / matched / holding all rename by the same stable-id
-            // deferred-commit path — `renameSection(sectionID:…)` routes by kind
-            // (workspace → catalog; the rest → session override).
-            index1 = (lastSections.firstIndex { $0.id == sec.id } ?? g) + 1
-            label = sec.label
+            // Section model: workspace / matched rename by the same stable-id
+            // path — `renameSection(sectionID:…)` routes by kind (workspace →
+            // catalog; matched → the `[desktop.N] label` override).
             let secID = sec.id
             commit = { [weak self] newLabel in
                 self?.renameSection(sectionID: secID,
                                     capturedOrdinal: capturedOrdinal, to: newLabel)
             }
-        } else {
-            let key = capturedOrdinal ?? -1
-            let wss = SectionOrder.applyWorkspaces(
-                macDesktopSectionOrder[key], to: lastWorkspaces)
-            guard let pos = wss.firstIndex(where: { $0.index == g }) else { return }
-            index1 = pos + 1
-            label = wss[pos].name
-            let wsIndex = wss[pos].index    // stable 0-based Workspace.index
+        } else if let wsIndex = sec.sourceWorkspaceIndex {
+            // Degrade: the section IS a workspace; commit by its stable
+            // 0-based `Workspace.index`.
             commit = { [weak self] newLabel in
                 self?.renameSection(workspaceIndex: wsIndex,
                                     capturedOrdinal: capturedOrdinal, to: newLabel)
             }
+        } else {
+            return
         }
-        let caption = sectionDisplayLabel(index: index1, label: label)
 
         // Activation dance — identical to `enterTagManage`: a keyable panel
         // needs the app to be regular + active to take key; if the tree is
-        // already in kbNav it's already regular (flag stays false, close
+        // in keyboard nav it's already regular (flag stays false, close
         // re-keys the tree instead of reverting policy).
         let f = panelHost.panel.frame
-        tagEditorSelfActivated = !sidebarView.kbNav
+        tagEditorSelfActivated = !treeKbNav
         if tagEditorSelfActivated {
             prevApp = NSWorkspace.shared.frontmostApplication
             NSApp.setActivationPolicy(.regular)
@@ -764,7 +746,7 @@ extension Controller {
         SectionRenamePanel.shared.show(
             at: NSPoint(x: f.maxX + 8, y: anchor.y),
             header: caption,
-            initialText: label,
+            initialText: sec.label,
             palette: treePaletteBox.pal,
             onCommit: commit,
             // The close lifecycle is not tag-specific — `finishTagEditor`
@@ -774,11 +756,11 @@ extension Controller {
     }
 
     /// t-0020: the GUI twin of `facet section --match` — the user picked a MATCHED
-    /// header's `SECTION ▸ Edit match` row (or pressed `m` on it). Opens the
-    /// SAME inline editor as `beginSectionRename`, but pre-filled with the isolate desktop's
-    /// CURRENT effective predicate and wired for live filter-tuning:
-    ///   • ISOLATE-ONLY — only an isolate desktop header offers the row; guard anyway (a stale
-    ///     group after a reorder → no-op).
+    /// header's `SECTION ▸ Edit match` row. Opens the SAME inline editor as
+    /// `beginSectionRename`, but pre-filled with the isolate desktop's CURRENT
+    /// effective predicate and wired for live filter-tuning:
+    ///   • ISOLATE-ONLY — only an isolate desktop's matched header offers the
+    ///     row; guard anyway.
     ///   • PREFILL = the session override if set, else the config `match` for
     ///     this lens (resolved by the SAME id `project()` mints).
     ///   • COMMIT routes by the STABLE `sec.id` (the editor is long-lived; the
@@ -787,11 +769,7 @@ extension Controller {
     ///   • VALIDATE (Option B) keeps the panel open on a malformed predicate so
     ///     a typo never closes the editor or clobbers the working lens (an empty
     ///     predicate is the always-allowed revert gesture).
-    func beginSectionMatchEdit(group g: Int, at anchor: CGPoint) {
-        // Same emitted-ordinal resolution as `beginSectionRename` (S2).
-        let secs = panelHost.treeVM.renderedSections
-        guard g >= 0, g < secs.count else { return }
-        let sec = secs[g]
+    func beginSectionMatchEdit(_ sec: ProjectedSection, caption: String, at anchor: CGPoint) {
         guard sec.sectionType == .matched else { return }
         let secID = sec.id
         let capturedOrdinal = currentMacDesktopOrdinal()
@@ -816,7 +794,6 @@ extension Controller {
             return isolateMatchOverride[ordinal] ?? configMatch
         }()
 
-        let caption = sectionDisplayLabel(index: g + 1, label: sec.label)
         let commit: (String) -> Void = { [weak self] newPredicate in
             self?.setSectionMatch(sectionID: secID,
                                   capturedOrdinal: capturedOrdinal, to: newPredicate)
@@ -848,7 +825,7 @@ extension Controller {
 
         // Activation dance — identical to `beginSectionRename` / `enterTagManage`.
         let f = panelHost.panel.frame
-        tagEditorSelfActivated = !sidebarView.kbNav
+        tagEditorSelfActivated = !treeKbNav
         if tagEditorSelfActivated {
             prevApp = NSWorkspace.shared.frontmostApplication
             NSApp.setActivationPolicy(.regular)
@@ -875,7 +852,7 @@ extension Controller {
     /// if it flipped to `.regular`, revert to `.accessory` and hand focus back
     /// to the previous app; otherwise re-key the tree panel so keyboard nav
     /// resumes (the tree resigned key when the panel took it, but the
-    /// `handlePanelKeyChange` guard kept kbNav alive).
+    /// `handlePanelKeyChange` guard kept keyboard nav alive).
     func finishTagEditor() {
         if tagEditorSelfActivated {
             NSApp.setActivationPolicy(.accessory)
