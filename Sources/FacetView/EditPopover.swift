@@ -111,6 +111,18 @@ final class EditPopover {
                            queue: .main) { _ in Log.debug("editPopover key gained") },
             nc.addObserver(forName: NSWindow.didResignKeyNotification, object: panel,
                            queue: .main) { _ in Log.debug("editPopover key lost") },
+            // Who took it: another facet window, or nobody (facet went inactive).
+            nc.addObserver(forName: NSWindow.didBecomeKeyNotification, object: nil,
+                           queue: .main) { [weak self] n in
+                MainActor.assumeIsolated {
+                    guard let w = n.object as? NSWindow, w !== self?.panel else { return }
+                    Log.debug("editPopover: \(type(of: w)) at \(w.frame) took key")
+                }
+            },
+            nc.addObserver(forName: NSApplication.didResignActiveNotification, object: nil,
+                           queue: .main) { _ in Log.debug("editPopover: facet went inactive") },
+            nc.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil,
+                           queue: .main) { _ in Log.debug("editPopover: facet became active") },
         ]
         keyTrace = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] e in
             let target = e.window == nil ? "no window"
