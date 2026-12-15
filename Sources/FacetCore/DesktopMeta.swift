@@ -1,6 +1,6 @@
 // `[desktop.N]` — the typed mac-desktop table (board abolition, t-0sbm). Each
 // mac desktop is EITHER a `workspace` desktop (its `[[desktop.N.section]]`
-// sections tile as usual, shown in tree/grid/rail) OR a `lens` desktop (a single
+// sections tile as usual, shown in tree/grid/rail) OR an `isolate` desktop (a single
 // ALWAYS-ON `match` + `layout`, tree-only: the matched windows tile, the rest
 // anchor-park). One ordinal = one desktop = one `type`. This replaces the
 // browser-tab `[[desktop.N.tab]]` board grouping (which grouped BOTH kinds inside
@@ -15,10 +15,10 @@
 import Foundation
 
 /// One `[desktop.N]` typed-desktop table. `match` / `layout` / `showNonMatching`
-/// are meaningful only on a `lens` desktop (a `workspace` desktop keeps its layout
+/// are meaningful only on an `isolate` desktop (a `workspace` desktop keeps its layout
 /// on its `[[desktop.N.section]]` rows).
 public struct DesktopMeta: Sendable, Equatable {
-    /// The desktop kind — `workspace` or `lens`.
+    /// The desktop kind — `workspace` or `isolate`.
     public let type: DesktopType
     /// Display name for this mac desktop (`""` when unset).
     public let label: String
@@ -47,7 +47,7 @@ public struct DesktopMeta: Sendable, Equatable {
     /// `note` LOUD with the ordinal). `type` is REQUIRED — an absent / unknown one
     /// DROPS the desktop (never a silent clamp, which would mis-route it).
     /// Per-type field rules:
-    ///   • lens — `match` REQUIRED (non-empty); `layout` + `show-non-matching`
+    ///   • isolate — `match` REQUIRED (non-empty); `layout` + `show-non-matching`
     ///     honoured.
     ///   • workspace — `match` / `layout` / `show-non-matching` all belong on its
     ///     `[[desktop.N.section]]` rows, not here — ignored w/ caveat.

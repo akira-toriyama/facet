@@ -29,22 +29,9 @@ extension Controller {
         Log.debug("showRail request (isVisible=\(isRailVisible) edge=\(edge.rawValue))")
         if isRailVisible { return }
         guard let scr = NSScreen.main else { return }
-        // No snapshot yet (cold start): fetch then re-enter so the rail
-        // never paints empty. Bail if the fetch comes back empty (e.g. an
-        // unmanaged mac desktop under opt-in config) so we don't spin.
-        if lastWorkspaces.isEmpty {
-            let bk = backend
-            cliQueue.async {
-                let wss = bk.workspaces()
-                DispatchQueue.main.async { [weak self] in
-                    MainActor.assumeIsolated {
-                        guard let self else { return }
-                        self.lastWorkspaces = wss
-                        if wss.isEmpty { return }   // nothing to show
-                        self.showRail(edge: edge)   // forward the requested edge
-                    }
-                }
-            }
+        // No snapshot yet (cold start): fetch, apply, then re-enter with the
+        // requested edge, so the rail never paints empty.
+        if overviewNeedsColdStart(reenter: { [weak self] in self?.showRail(edge: edge) }) {
             return
         }
 
@@ -199,41 +186,9 @@ extension Controller {
                             isMomentum: e.momentumPhase != [])
             return nil
         }
-        // Pointer bookkeeping + the right-click catch. `pointerBusy`
-        // freezes snapshot application across ANY press in the overlay.
-        railMouseMonitor = NSEvent.addLocalMonitorForEvents(
-            matching: [.leftMouseDown, .leftMouseUp, .rightMouseDown]
-        ) { [weak self] e in
-            guard let self, let vm = self.railVM,
-                  let panel = self.railOverlay, e.window === panel else { return e }
-            // The up-release bookkeeping runs BEFORE the PopupMenu guard: a
-            // menu opening mid-press (the `m` key) would otherwise swallow
-            // the up event and latch `pointerBusy` — freezing snapshot
-            // application for the rail's whole lifetime.
-            if e.type == .leftMouseUp {
-                // Release AFTER SwiftUI finishes this turn's gesture
-                // handling, and end a pointer drag whose gesture died
-                // without an onEnded (the monitor always sees the up).
-                DispatchQueue.main.async { [weak self] in
-                    self?.railVM?.pointerDragEndFallback()
-                    self?.railVM?.pointerBusy = false
-                }
-                NSCursor.arrow.set()      // the old mouseUp defer
-                return e
-            }
-            if PopupMenu.shared.isOpen { return e }
-            switch e.type {
-            case .leftMouseDown:
-                vm.pointerBusy = true
-            case .rightMouseDown:
-                vm.settleSlide()          // hit tests vs the eased offset
-                self.railRightClick(e)
-                return nil
-            default:
-                break
-            }
-            return e
-        }
+        // Pointer bookkeeping + the right-click catch — the body shared with
+        // the grid (`installOverviewMouseMonitor`).
+        railMouseMonitor = installOverviewMouseMonitor(.rail)
     }
 
     // MARK: - Context menus (③ — the SAME shared PopupMenu the tree /
@@ -241,9 +196,10 @@ extension Controller {
 
     /// Right-click: WS header → layout-engine picker; window thumb (hero
     /// or strip) → window-ops menu. Lens headers stay click-only.
-    private func railRightClick(_ e: NSEvent) {
+    func railRightClick(_ e: NSEvent) {
         guard let vm = railVM, let host = railHosting,
               let win = railOverlay, !vm.isDragging else { return }
+        vm.settleSlide()                  // hit tests vs the eased offset
         let p = host.convert(e.locationInWindow, from: nil)
         let scr = win.convertPoint(toScreen: e.locationInWindow)
         if let cell = vm.headerCellAt(p) {

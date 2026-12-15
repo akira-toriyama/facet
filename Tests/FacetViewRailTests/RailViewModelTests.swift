@@ -297,6 +297,59 @@ struct RailViewModelTests {
         #expect(dismissed == 1)
     }
 
+    @Test func hoverIsGatedByTheCarouselViewport() {
+        // t-67hz ②: a per-view `.onHover` fired on a cell rotated past the
+        // viewport (clipped, still hit-testable) — its ring lit and the open
+        // hand showed over what looks like the backdrop. Hover now resolves
+        // through the tap's gated hit tests.
+        let vm = makeVM(workspaces: (0..<10).map { ws($0, active: $0 == 0) })
+        let lay = vm.layout
+        let off = lay.placements.first {
+            !lay.stripRect.intersects($0.cellRect)
+                && !lay.stripRect.intersects($0.headerRect) && !$0.isWrapGhost
+        }
+        #expect(off != nil)
+        if let off {
+            vm.pointerHover(at: CGPoint(x: off.headerRect.midX, y: off.headerRect.midY))
+            #expect(vm.hoverHeaderID == nil)
+            #expect(vm.hoverID == nil)
+            #expect(!vm.hoverOpenHand)
+            vm.pointerHover(at: CGPoint(x: off.cellRect.midX, y: off.cellRect.midY))
+            #expect(vm.hoverID == nil)
+        }
+        // A visible workspace header: band, cell ring and the open hand.
+        vm.pointerHover(at: headerPoint(vm, cellID: "ws:1"))
+        #expect(vm.hoverHeaderID == "ws:1")
+        #expect(vm.hoverID == "ws:1")
+        #expect(vm.hoverOpenHand)
+        // The cell body: the ring only.
+        vm.pointerHover(at: stripPoint(vm, cellID: "ws:1"))
+        #expect(vm.hoverHeaderID == nil)
+        #expect(vm.hoverID == "ws:1")
+        #expect(!vm.hoverOpenHand)
+        // Leaving the rail clears everything.
+        vm.pointerHover(at: headerPoint(vm, cellID: "ws:1"))
+        vm.pointerHover(at: nil)
+        #expect(vm.hoverHeaderID == nil)
+        #expect(vm.hoverID == nil)
+        #expect(!vm.hoverOpenHand)
+    }
+
+    @Test func hoverWaitsWhileAButtonIsDown() {
+        // A drag owns the closed hand: a pressed button freezes the hover,
+        // and the release (the monitor puts the arrow back) resets the mirror.
+        let vm = makeVM(workspaces: [ws(0, active: true), ws(1), ws(2)])
+        vm.pointerHover(at: headerPoint(vm, cellID: "ws:1"))
+        #expect(vm.hoverOpenHand)
+        vm.pointerBusy = true
+        vm.pointerHover(at: stripPoint(vm, cellID: "ws:2"))
+        #expect(vm.hoverID == "ws:1")
+        vm.pointerBusy = false
+        #expect(!vm.hoverOpenHand)
+        vm.pointerHover(at: headerPoint(vm, cellID: "ws:1"))
+        #expect(vm.hoverOpenHand)
+    }
+
     @Test func pointerDragEndFallbackNeverDoubleCommits() {
         // The monitor's post-up fallback fires after the healthy onEnded —
         // with the landing gate armed it must stand down, not re-commit.

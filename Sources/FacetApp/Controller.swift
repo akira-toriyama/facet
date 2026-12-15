@@ -335,11 +335,11 @@ final class Controller: NSObject {
     /// Frontmost app at the moment ``enterActive`` was called, so
     /// ``exitActive(restore: true)`` can hand focus back.
     var prevApp: NSRunningApplication?
-    /// True when `openTagEditor` itself flipped the activation policy to
-    /// `.regular` (i.e. the tree was passive when the tag panel opened), so
-    /// `finishTagEditor` knows to revert it on close. When the tree was already
-    /// in keyboard nav, this stays false and close just re-keys the tree.
-    var tagEditorSelfActivated = false
+    /// The tag editor and the section editor share one slot (`presentEditor`):
+    /// which editor generation owns it, and whether opening it flipped facet
+    /// to a regular, active app (the tree was passive), so `finishEditor`
+    /// knows what to undo.
+    var editorSlot = EditorSlot()
 
     // MARK: - Subscription / polling
 
@@ -494,7 +494,7 @@ final class Controller: NSObject {
     /// True while ANY of facet's own keyable sibling editors holds key (the
     /// tag-edit checklist or the section-rename field). Used by
     /// `handlePanelKeyChange` to distinguish "the tree handed key to our own
-    /// editor" (keep kbNav alive — `finishTagEditor` re-keys on close) from a
+    /// editor" (keep kbNav alive — `finishEditor` re-keys on close) from a
     /// genuine involuntary key loss (a mac-desktop switch). Add every future
     /// keyable editor here so the #66 hand-back invariant can't silently
     /// regress.
@@ -513,7 +513,7 @@ final class Controller: NSObject {
             // The tag-edit checklist (R10) — or the section-rename editor (E2)
             // — just took key — its own panel is now key, so the tree resigned.
             // Don't tear down kbNav: it's a hand-off to our own keyable editor,
-            // not a focus loss. `finishTagEditor` re-keys the tree on close,
+            // not a focus loss. `finishEditor` re-keys the tree on close,
             // resuming nav. Without this guard the tree would self-destruct nav
             // the moment the editor opened. Every keyable sibling editor must be
             // listed here, so they share one helper (the next one can't silently

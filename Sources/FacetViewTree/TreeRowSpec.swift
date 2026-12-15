@@ -14,8 +14,8 @@ public struct TreeRowSpec: Sendable, Equatable {
     public let secondary: String?
     public let badges: [TreeBadge]
     /// Header: this is the ACTIVE workspace — renders accent + semibold
-    /// (sill `ListItem.isEmphasized`); the textual "●" stays as the
-    /// colour-independent redundant sign (t-fp94).
+    /// (sill `ListItem.isEmphasized`). The weight is the colour-independent
+    /// sign; the title carries no glyph for it (t-67hz ③).
     public var emphasized: Bool = false
     /// Window: hidden (Cmd+H / minimized) — renders faded while keeping
     /// click / hover / selection / drag alive (sill `ListItem.isDimmed`; the
@@ -82,22 +82,23 @@ private func windowBadges(_ w: Window) -> [TreeBadge] {
     return out
 }
 
-private func headerPrimary(_ s: ProjectedSection, displayIndex: Int,
-                           isActive: Bool) -> String {
+/// "workspace · 1 (Web)", "matched · 1 (Web)", "holding · 2": the section's
+/// KIND, then its §D caption (`sectionDisplayLabel`), which is the address
+/// `facet section --focus N` and the `m`-menu header speak. Every kind carries
+/// the index: it keeps two unnamed sections apart, and a holding section's
+/// label is always empty, so without it the header read a cut-off
+/// "holding · " (t-67hz ③). The ACTIVE workspace is the row's emphasis
+/// (`TreeRowSpec.emphasized` → sill `ListItem.isEmphasized`: accent ink, one
+/// weight up), not a glyph in the title, which sill names as the workaround
+/// it replaces (the glyph is the first thing a tail truncation drops).
+private func headerPrimary(_ s: ProjectedSection, displayIndex: Int) -> String {
+    let kind: String
     switch s.sectionType {
-    case .workspace:
-        // "workspace · 1 (Web)" — the 1-based DISPLAY index is the address
-        // `--focus index:N` and the `m`-menu caption speak, and it is what
-        // keeps two unnamed workspaces distinguishable. "●" marks the ACTIVE
-        // workspace: the old header carried that as accent-bold text, which
-        // sill's turnkey header styling doesn't offer — the information
-        // stays, textual.
-        let idx = "\(displayIndex + 1)"
-        let name = s.label.isEmpty ? idx : "\(idx) (\(s.label))"
-        return "workspace · \(name)\(isActive ? " ●" : "")"
-    case .matched: return "matched · \(s.label)"
-    case .holding: return "holding · \(s.label)"
+    case .workspace: kind = "workspace"
+    case .matched:   kind = "matched"
+    case .holding:   kind = "holding"
     }
+    return "\(kind) · \(sectionDisplayLabel(index: displayIndex + 1, label: s.label))"
 }
 
 /// Flatten `[ProjectedSection]` → ordered `[TreeRowSpec]`. `group` names the
@@ -139,12 +140,10 @@ public func buildTreeRows(
             // (the old tree's documented contract). `group` stays the
             // EMITTED ordinal (see the ⚠ note above): rows route against
             // `renderedSections`, captions speak the unfiltered order.
-            primary: headerPrimary(s, displayIndex: originalIndex,
-                                   isActive: isActive(s)),
+            primary: headerPrimary(s, displayIndex: originalIndex),
             secondary: nil, badges: [],
-            // Accent + semibold on the ACTIVE workspace header (the old
-            // header carried it as accent-bold text; the "●" in `primary`
-            // stays as the colour-independent redundant sign — t-fp94).
+            // Accent + semibold on the ACTIVE workspace header — the old
+            // header's accent-bold text, now sill's `isEmphasized`.
             emphasized: isActive(s)))
         for w in wins {
             rows.append(TreeRowSpec(

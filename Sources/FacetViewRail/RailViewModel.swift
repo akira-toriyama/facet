@@ -106,10 +106,16 @@ public final class RailViewModel {
 
     public private(set) var thumbnails: [WindowID: NSImage] = [:]
 
-    // MARK: Hover (view-reported; drives the cell ring + header brighten)
+    // MARK: Hover (`pointerHover(at:)`; drives the cell ring + header brighten)
 
-    public var hoverID: String?
-    public var hoverHeaderID: String?
+    /// The strip cell under the pointer, its header band included — its ring.
+    public private(set) var hoverID: String?
+    /// The strip cell whose HEADER is under the pointer — its band brightens.
+    public private(set) var hoverHeaderID: String?
+    /// The open-hand cursor is up: the pointer is over a WORKSPACE header (a
+    /// matched header reorders but never swaps — the old cursor rule). Mirrors
+    /// the cursor this VM last set, so it changes it only on a transition.
+    public private(set) var hoverOpenHand = false
 
     // MARK: Keyboard window cursor
 
@@ -157,7 +163,9 @@ public final class RailViewModel {
             // A press mid-slide settles the carousel instantly: the strip
             // renders `.offset(slideOffset)` while every hit-test rect is
             // unshifted, so the two must agree before any gesture resolves.
-            if pointerBusy { settleSlide() } else { flushPending() }
+            // A release puts the arrow back (the monitor sets it), so the
+            // hover's cursor mirror starts over from there.
+            if pointerBusy { settleSlide() } else { hoverOpenHand = false; flushPending() }
         }
     }
     private var pendingApply: (wss: [Workspace], secs: [ProjectedSection])?
@@ -462,6 +470,7 @@ public final class RailViewModel {
         stopSlide()
         hoverID = nil
         hoverHeaderID = nil
+        hoverOpenHand = false
         NSCursor.arrow.set()
         if zoomPerform != nil { finishZoom() }
     }
@@ -630,6 +639,29 @@ public final class RailViewModel {
                                gestureBegan: gestureBegan)
         let dx = steps < 0 ? -1 : 1
         for _ in 0..<abs(steps) { kbMoveSelection(dx: dx) }
+    }
+
+    // MARK: - Pointer hover
+
+    /// The pointer moved to `p` (rail space), or left the rail (`nil`).
+    /// Resolved through the same viewport-gated hit tests a tap uses
+    /// (`stripCellAt` / `headerCellAt`): a cell rotated past the carousel clip
+    /// is clipped visually but still hit-testable in SwiftUI, so the per-view
+    /// `.onHover` this replaced lit its ring and showed the open hand over
+    /// what looks like the bare backdrop (t-67hz ②). Nothing changes while a
+    /// button is down (a drag owns the closed hand) or the commit zoom plays.
+    public func pointerHover(at p: CGPoint?) {
+        guard zoom == nil, !pointerBusy else { return }
+        let header = p.flatMap { headerCellAt($0) }
+        let cellID = p.flatMap { stripCellAt($0) }?.id
+        // Assign only on a change: this runs on every pointer move, and each
+        // write invalidates every cell that reads the hover.
+        if hoverHeaderID != header?.id { hoverHeaderID = header?.id }
+        if hoverID != cellID { hoverID = cellID }
+        let hand = header?.sectionType == .workspace
+        guard hand != hoverOpenHand else { return }
+        hoverOpenHand = hand
+        (hand ? NSCursor.openHand : NSCursor.arrow).set()
     }
 
     // MARK: - Pointer picks
@@ -1089,3 +1121,7 @@ public final class RailViewModel {
         borderFlashToken += 1
     }
 }
+
+/// The overview's shared mouse monitor drives the rail through these two
+/// (`pointerBusy` above, `pointerDragEndFallback`).
+extension RailViewModel: OverviewPointerModel {}

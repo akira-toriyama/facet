@@ -85,6 +85,9 @@ let package = Package(
         //   10.0.0 CLIKit (not linked here); it also carries the additive
         //          ThemeKit / ThemeKitUI edit-UI seams the tag and section
         //          editors are built on (sill#245, t-2d89)
+        //   10.2.0 (minor) ThemeKitUI `GridCellState.isGhost`, which the
+        //          grid's geometry report skips (sill#248, t-67hz ⑤); 10.1.0
+        //          added the ThemeKit / ThemeKitUI overlay shell (sill#247)
         // So there is no module facet can assume is insulated, and
         // ThemeKitUI is the highest-traffic one: the last two pin bumps
         // (#458 → 8.8.1, #462 → 8.8.2) both shipped to fix a ThemeKitUI
@@ -95,7 +98,7 @@ let package = Package(
         // For local, atomic sill↔facet editing, temporarily swap this for
         // `.package(path: "../sill")`.
         .package(url: "https://github.com/akira-toriyama/sill.git",
-                 .upToNextMinor(from: "10.0.0")),
+                 .upToNextMinor(from: "10.2.0")),
         // swift-toml-edit — the family's ONE TOML implementation. It was
         // sill's in-tree `Toml` until sill 0.11.0 moved it into its own repo;
         // FacetCore takes `Toml` (pure, Foundation-only) from here now. The
@@ -112,6 +115,9 @@ let package = Package(
         .package(url: "https://github.com/akira-toriyama/swift-toml-edit.git",
                  .upToNextMajor(from: "3.0.0")),
     ],
+    // Each target declares every module its sources import, even one another
+    // dependency already brings in: `scripts/check-target-deps.sh` holds that
+    // in CI (t-67hz).
     targets: [
         // FacetCore links sill's PURE `Palette` module (AppKit-free, so it
         // doesn't break FacetCore's no-AppKit rule) for `canonical(_:)` —
@@ -150,6 +156,9 @@ let package = Package(
         ]),
         .target(name: "FacetViewGrid", dependencies: [
             "FacetView", "FacetCore",
+            .product(name: "Palette", package: "sill"),
+            .product(name: "PaletteKit", package: "sill"),
+            .product(name: "Effects", package: "sill"),
             .product(name: "ThemeKitUI", package: "sill"),
             // GridCore: the pure grid math (nextGridIndex / fit sizing) behind
             // the host-driven keyboard nav, mirroring the tree's ListCore role.
@@ -157,6 +166,9 @@ let package = Package(
         ]),
         .target(name: "FacetViewRail", dependencies: [
             "FacetView", "FacetCore",
+            .product(name: "Palette", package: "sill"),
+            .product(name: "PaletteKit", package: "sill"),
+            .product(name: "Effects", package: "sill"),
             // ThemeKitUI: AnimatedBorderView renders the `[border]` neon
             // frame; the carousel itself is host-side (t-n3be: no sill
             // grid kit under the rail — rule-of-three fails).
@@ -180,6 +192,10 @@ let package = Package(
                 // ConfigSchema: `facet config --validate` surfaces sill's
                 // ValidationError values from FacetConfig.validate (t-0029).
                 .product(name: "ConfigSchema", package: "sill"),
+                // ThemeKit: the window shell the grid and rail overlays are
+                // built on (`makeWindowShell`, `ShellPanel`, `ShellFade`) and
+                // the tree's search field (`ThemedTextField`).
+                .product(name: "ThemeKit", package: "sill"),
                 // ListCore: DragContext/DropTarget in the tree's drop route
                 // (Controller.treeDrop — facet-2).
                 .product(name: "ListCore", package: "sill"),
@@ -190,6 +206,9 @@ let package = Package(
                         // Palette: CLIHelpTests holds --help's theme list to
                         // sill's live `canonicalThemeNames` (t-z4p5).
                         .product(name: "Palette", package: "sill"),
+                        // Toml: ConfigSnapshotTests reads the written snapshot
+                        // back through the lossless `Toml.Annotated` DOM.
+                        .product(name: "Toml", package: "swift-toml-edit"),
                     ]),
         .testTarget(name: "FacetAdapterNativeTests",
                     dependencies: ["FacetAdapterNative", "FacetCore"]),
@@ -200,6 +219,7 @@ let package = Package(
         .testTarget(name: "FacetViewGridTests",
                     dependencies: [
                         "FacetViewGrid",
+                        "FacetCore",
                         "FacetView",          // overviewDropAckTimeout (t-88qt)
                         .product(name: "Palette", package: "sill"),
                         .product(name: "PaletteKit", package: "sill"),
@@ -211,10 +231,15 @@ let package = Package(
         .testTarget(name: "FacetViewRailTests",
                     dependencies: [
                         "FacetViewRail",
+                        "FacetCore",
                         .product(name: "Palette", package: "sill"),
                         .product(name: "PaletteKit", package: "sill"),
                     ]),
         .testTarget(name: "FacetViewTreeTests",
-                    dependencies: ["FacetViewTree"]),
+                    dependencies: [
+                        "FacetViewTree", "FacetCore", "FacetView",
+                        .product(name: "ListCore", package: "sill"),
+                        .product(name: "ThemeKitUI", package: "sill"),
+                    ]),
     ]
 )

@@ -1,6 +1,7 @@
 // Wiring shared by the two overview surfaces — the full-screen grid
 // (`Controller+Grid`) and the workspace rail (`Controller+Rail`): the
-// move / swap backend round-trips and the thumbnail capture feeds. Both
+// pointer monitor, the cold-start fetch, the move / swap backend round-trips
+// and the thumbnail capture feeds. Both
 // surfaces are SwiftUI VMs now, so what remains here is exactly the part
 // with no per-surface shape. Same-module extension — stored state lives
 // on the primary `Controller` declaration.
@@ -10,7 +11,106 @@ import FacetCore
 import FacetAccessibility
 import FacetView
 
+/// Which overview surface a shared helper is serving. Grid and rail are
+/// mutually exclusive, but each keeps its own overlay, view model and menus.
+enum OverviewSurface {
+    case grid, rail
+}
+
 extension Controller {
+
+    // MARK: - Pointer monitor (one body for both surfaces)
+
+    /// Install the overview's mouse monitor: `pointerBusy` across any press in
+    /// the overlay, and the right-click catch for the shared context menus
+    /// SwiftUI cannot raise. What each event does is the pure
+    /// `overviewPointerAction`; this only carries it out. One body for the
+    /// grid and the rail, because the release-before-the-menu-guard order once
+    /// reached the rail only and the grid latched (t-67hz ①).
+    func installOverviewMouseMonitor(_ surface: OverviewSurface) -> Any? {
+        NSEvent.addLocalMonitorForEvents(
+            matching: [.leftMouseDown, .leftMouseUp, .rightMouseDown]
+        ) { [weak self] e in
+            guard let self, let parts = self.overviewPointerParts(surface),
+                  e.window === parts.panel else { return e }
+            let event: OverviewPointerEvent
+            switch e.type {
+            case .leftMouseDown: event = .leftDown
+            case .leftMouseUp:   event = .leftUp
+            case .rightMouseDown: event = .rightDown
+            default: return e
+            }
+            switch overviewPointerAction(for: event,
+                                         menuOpen: PopupMenu.shared.isOpen) {
+            case .press:
+                parts.vm.pointerBusy = true
+            case .release:
+                // After SwiftUI finishes this turn's gesture handling, so the
+                // flush can't reshuffle cells under the drop; re-read the
+                // surface, since the overlay may have closed in between.
+                DispatchQueue.main.async { [weak self] in
+                    guard let vm = self?.overviewPointerParts(surface)?.vm
+                    else { return }
+                    vm.pointerDragEndFallback()
+                    vm.pointerBusy = false
+                }
+                NSCursor.arrow.set()      // a drag left it a closed hand
+            case .contextMenu:
+                switch surface {
+                case .grid: self.gridRightClick(e)
+                case .rail: self.railRightClick(e)
+                }
+                return nil
+            case .pass:
+                break
+            }
+            return e
+        }
+    }
+
+    /// The live view model and overlay of `surface`, nil once it has closed.
+    private func overviewPointerParts(_ surface: OverviewSurface)
+        -> (vm: any OverviewPointerModel, panel: NSWindow)? {
+        switch surface {
+        case .grid:
+            guard let vm = gridVM, let panel = gridOverlay else { return nil }
+            return (vm, panel)
+        case .rail:
+            guard let vm = railVM, let panel = railOverlay else { return nil }
+            return (vm, panel)
+        }
+    }
+
+    // MARK: - Cold start (no snapshot yet)
+
+    /// A summon that lands before the first snapshot (right after launch)
+    /// fetches one off-main, runs it through `apply` and re-enters through
+    /// `reenter`. Returns true when the caller must stop and wait for that.
+    ///
+    /// The snapshot goes through `apply`, the one reconcile path, so the
+    /// section projection (`lastSections`), the query files and the thumbnail
+    /// warm-up see it like any other. Setting `lastWorkspaces` directly, as the
+    /// grid and the rail each used to, showed the first overview with no
+    /// sections and left `facet query` at the launch state (t-67hz ⑨). An empty
+    /// fetch (an unmanaged mac desktop under opt-in config) does not re-enter,
+    /// so the summon can't spin.
+    func overviewNeedsColdStart(reenter: @escaping @MainActor @Sendable () -> Void) -> Bool {
+        guard lastWorkspaces.isEmpty else { return false }
+        Log.debug("overview cold start: no snapshot yet, fetching one")
+        let bk = backend
+        cliQueue.async {
+            let wss = bk.workspaces()
+            DispatchQueue.main.async { [weak self] in
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    Log.debug("overview cold start: applying \(wss.count) workspaces")
+                    self.apply(wss)
+                    if !wss.isEmpty { reenter() }
+                }
+            }
+        }
+        return true
+    }
 
     // MARK: - Move / swap commits (backend round-trip)
 

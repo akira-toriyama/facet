@@ -20,6 +20,11 @@ let facetGridSpace = "facetGridSpace"
 /// Frames the cells report up (cell chrome box / mini-screen / header band),
 /// keyed by sectionID — menus, zoom, the kb ghost and right-click hit tests
 /// all read these back off the view model.
+///
+/// Only the cell in its SLOT reports. While a workspace is lifted, sill
+/// renders the lifted cell a second time as the drag ghost (`state.isGhost`),
+/// and the merge below is last-wins, so the ghost's frame used to replace the
+/// slot's for the whole drag (t-67hz ⑤).
 struct GridGeomPref: Equatable {
     var cell: [String: CGRect] = [:]
     var mini: [String: CGRect] = [:]
@@ -43,6 +48,10 @@ struct GridCellContent: View {
     let bandH: CGFloat
 
     private var pal: PaletteKit.ResolvedPalette { model.palette }
+
+    /// This render reports its geometry: the cell in its slot, not sill's
+    /// drag ghost of it (see `GridGeomPref`).
+    private var reports: Bool { !state.isGhost }
 
     var body: some View {
         VStack(spacing: gridLabelGap) {
@@ -83,7 +92,9 @@ struct GridCellContent: View {
         .background(GeometryReader { g in
             Color.clear.preference(
                 key: GridGeomKey.self,
-                value: GridGeomPref(cell: [cell.id: g.frame(in: .named(facetGridSpace))]))
+                value: reports
+                    ? GridGeomPref(cell: [cell.id: g.frame(in: .named(facetGridSpace))])
+                    : GridGeomPref())
         })
     }
 
@@ -92,7 +103,9 @@ struct GridCellContent: View {
             .background(GeometryReader { g in
                 Color.clear.preference(
                     key: GridGeomKey.self,
-                    value: GridGeomPref(header: [cell.id: g.frame(in: .named(facetGridSpace))]))
+                    value: reports
+                        ? GridGeomPref(header: [cell.id: g.frame(in: .named(facetGridSpace))])
+                        : GridGeomPref())
             })
     }
 
@@ -128,7 +141,9 @@ struct GridCellContent: View {
         .background(GeometryReader { g in
             Color.clear.preference(
                 key: GridGeomKey.self,
-                value: GridGeomPref(mini: [cell.id: g.frame(in: .named(facetGridSpace))]))
+                value: reports
+                    ? GridGeomPref(mini: [cell.id: g.frame(in: .named(facetGridSpace))])
+                    : GridGeomPref())
         })
     }
 

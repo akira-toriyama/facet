@@ -35,6 +35,12 @@ jobs:
       # Shared Swift build (setup-xcode + SPM cache + build + test).
       - uses: akira-toriyama/.github/actions/swift-build@v2
 
+      # Every target declares each module it imports. SwiftPM builds an
+      # undeclared import whenever another target already pulled the module
+      # in, so the build above can't notice one (t-67hz).
+      - name: Check target dependencies
+        run: scripts/check-target-deps.sh
+
       - name: Assemble & ad-hoc sign app bundle
         env:
           CODESIGN_ID: "-"

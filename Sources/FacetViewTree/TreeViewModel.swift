@@ -80,7 +80,7 @@ public final class TreeViewModel {
     private var optimisticID: TreeItemID?
     private var optimisticUntil: Date?
     /// The ACTIVE-workspace half of the claim: a
-    /// header click re-paints its header active — ● + emphasis — before the
+    /// header click re-paints its header active (emphasis) before the
     /// backend round-trip lands, even when the workspace is EMPTY (no row to
     /// fill). Shares the 0.85 s hold above.
     private var optimisticActiveWS: Int?
@@ -199,7 +199,7 @@ public final class TreeViewModel {
     /// Claim the fill for an acted-on row NOW (before the backend round-trip
     /// lands) and hold it for 0.85 s.
     /// `activeWorkspace` claims the ACTIVE workspace too (its header paints
-    /// ● + emphasis immediately — the ONLY visible feedback when the clicked
+    /// the emphasis immediately — the ONLY visible feedback when the clicked
     /// workspace is empty); passing it
     /// re-projects the rows so the header repaint is instant.
     public func setOptimistic(_ id: TreeItemID? = nil,

@@ -1,7 +1,7 @@
 // Grid-style workspace header for the rail's strip cells, SwiftUI: a
 // grip glyph + the §D caption (+ layout mode) on a faint rounded band.
 // The grip + fill read as grabbable — a header drag is the display-only
-// section REORDER (both workspace and lens headers arm it; the keyboard
+// section REORDER (both workspace and matched headers arm it; the keyboard
 // header lift is the content SWAP and never mixes with this), a click
 // switches. Fonts track the band height with the rail's smaller clamps.
 
@@ -111,17 +111,9 @@ struct RailHeaderView: View {
                 })
         .gesture(SpatialTapGesture(coordinateSpace: .named(facetRailSpace))
             .onEnded { model.pointerTap(at: $0.location) })
-        .onHover { inside in
-            model.hoverHeaderID = inside ? cell.id : nil
-            // The old view lit the CELL ring from a header hover too
-            // (`stripCellAt` matched header rects).
-            model.hoverID = inside ? cell.id : nil
-            // The open-hand cursor only over a WORKSPACE header (a lens
-            // header reorders but never swaps — the old cursor rule).
-            if cell.sectionType == .workspace {
-                (inside ? NSCursor.openHand : NSCursor.arrow).set()
-            }
-        }
+        // Hover (the band brighten, the cell ring, the open hand over a
+        // workspace header) is resolved by the VM from the pointer's
+        // location (`RailContentView` → `pointerHover(at:)`), gated like the tap.
     }
 
     private var bandFill: Color {

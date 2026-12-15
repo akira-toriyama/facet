@@ -282,7 +282,7 @@ extension Controller {
                 // Workspace header: claim the workspace's predicted focus AND
                 // the active-workspace paint optimistically — an EMPTY
                 // workspace has no row to fill, and its header going active
-                // (● + emphasis) was the old tree's only immediate feedback
+                // (the emphasis) was the old tree's only immediate feedback
                 // (`optActiveWS`, t-beqn). `i` is 0-based;
                 // `ActiveSection.workspace` is 1-based → +1.
                 let pred = lastWorkspaces.first(where: { $0.index == i })?
@@ -605,7 +605,7 @@ extension Controller {
     /// maps to `backend.addTag` / `removeTag`; "+ Create" auto-vivifies via
     /// addTag. The panel is a `KeyablePanel` so it takes key + IME: the tree is
     /// already in keyboard nav when shown (so we don't flip the activation
-    /// policy — `tagEditorSelfActivated` stays false), and `finishTagEditor`
+    /// policy — `presentEditor` sees the tree in keyboard nav), and `finishEditor`
     /// re-keys the tree on close. The `handlePanelKeyChange` guard keeps the
     /// tree's keyboard nav alive while the panel holds key.
     func openTagEditor(pid: Int, windowID id: WindowID, title: String, at anchor: CGPoint) {
@@ -619,13 +619,7 @@ extension Controller {
         for ws in lastWorkspaces { for w in ws.windows { all.formUnion(w.tags) } }
         all.formUnion(config.effectiveDefinedTags)   // t-hdxb B5: config vocabulary
         let bk = backend
-        tagEditorSelfActivated = !treeKbNav
-        if tagEditorSelfActivated {
-            prevApp = NSWorkspace.shared.frontmostApplication
-            NSApp.setActivationPolicy(.regular)
-            NSApp.activate(ignoringOtherApps: true)
-        }
-        TagEditPanel.shared.show(
+        presentEditor { onClose in TagEditPanel.shared.show(
             at: anchor,
             appName: win.appName,
             title: title,
@@ -647,8 +641,8 @@ extension Controller {
                 self?.scheduleReconcile(after: 0.05)
                 self?.markConfigDirty()   // t-hdxb: persist the tag vocabulary
             },
-            onClose: { [weak self] in self?.finishTagEditor() }
-        )
+            onClose: onClose
+        ) }
     }
 
     /// Tag-manage mode (`t`, R11/C1): open the tag-VOCABULARY editor — rename /
@@ -657,7 +651,7 @@ extension Controller {
     /// `openTagEditor`); rename / delete map to `backend.renameTag` /
     /// `removeTag` (the global verbs). Anchored beside the tree panel (it's a
     /// tree-panel-level mode, the `s` twin — vocabulary-wide, not row-specific).
-    /// Shares the activation dance + `finishTagEditor` close with `openTagEditor`.
+    /// Opens in the shared editor slot (`presentEditor`), like `openTagEditor`.
     func enterTagManage() {
         guard config.desktopRenderMode(
             ordinal: currentMacDesktopOrdinal()).rendersSections
@@ -667,13 +661,7 @@ extension Controller {
         all.formUnion(config.effectiveDefinedTags)   // t-hdxb B5: config vocabulary
         let bk = backend
         let f = panelHost.panel.frame
-        tagEditorSelfActivated = !treeKbNav
-        if tagEditorSelfActivated {
-            prevApp = NSWorkspace.shared.frontmostApplication
-            NSApp.setActivationPolicy(.regular)
-            NSApp.activate(ignoringOtherApps: true)
-        }
-        TagEditPanel.shared.showManage(
+        presentEditor { onClose in TagEditPanel.shared.showManage(
             at: NSPoint(x: f.maxX + 8, y: f.maxY),
             allTags: all.sorted(),
             palette: treePaletteBox.pal,
@@ -687,16 +675,16 @@ extension Controller {
                 self?.scheduleReconcile(after: 0.05)
                 self?.markConfigDirty()   // t-hdxb: persist the tag vocabulary
             },
-            onClose: { [weak self] in self?.finishTagEditor() }
-        )
+            onClose: onClose
+        ) }
     }
 
     /// Section rename (§E): the user picked a header menu's `SECTION ▸ Rename`
     /// row (a workspace header, or an isolate desktop's matched header). `sec`
     /// is the section the menu was opened on, resolved from its stable id, and
     /// `caption` the menu's own §D header — so the editor's caption can never
-    /// disagree with the menu it came from. Shares the activation dance +
-    /// `finishTagEditor` close with `enterTagManage` (the panel is keyable).
+    /// disagree with the menu it came from. Opens in the shared editor slot
+    /// (`presentEditor`), like `enterTagManage` (the panel is keyable).
     ///
     /// The inline editor is long-lived (the user types), so `lastSections` /
     /// the workspace list can reorder — or be swapped wholesale by a mac-desktop
@@ -729,30 +717,17 @@ extension Controller {
             return
         }
 
-        // Activation dance — identical to `enterTagManage`: a keyable panel
-        // needs the app to be regular + active to take key; if the tree is
-        // in keyboard nav it's already regular (flag stays false, close
-        // re-keys the tree instead of reverting policy).
-        let f = panelHost.panel.frame
-        tagEditorSelfActivated = !treeKbNav
-        if tagEditorSelfActivated {
-            prevApp = NSWorkspace.shared.frontmostApplication
-            NSApp.setActivationPolicy(.regular)
-            NSApp.activate(ignoringOtherApps: true)
-        }
         // Anchor the editor at the clicked header's height (`anchor.y`), to the
         // RIGHT of the tree (`f.maxX + 8`) — not pinned to the tree top — so it
         // lines up with the section being renamed.
-        SectionRenamePanel.shared.show(
+        let f = panelHost.panel.frame
+        presentEditor { onClose in SectionRenamePanel.shared.show(
             at: NSPoint(x: f.maxX + 8, y: anchor.y),
             header: caption,
             initialText: sec.label,
             palette: treePaletteBox.pal,
             onCommit: commit,
-            // The close lifecycle is not tag-specific — `finishTagEditor`
-            // reverts the activation policy / re-keys the tree on EVERY close
-            // path, exactly what this panel needs too.
-            onClose: { [weak self] in self?.finishTagEditor() })
+            onClose: onClose) }
     }
 
     /// t-0020: the GUI twin of `facet section --match` — the user picked a MATCHED
@@ -823,44 +798,65 @@ extension Controller {
             }
         }
 
-        // Activation dance — identical to `beginSectionRename` / `enterTagManage`.
         let f = panelHost.panel.frame
-        tagEditorSelfActivated = !treeKbNav
-        if tagEditorSelfActivated {
-            prevApp = NSWorkspace.shared.frontmostApplication
-            NSApp.setActivationPolicy(.regular)
-            NSApp.activate(ignoringOtherApps: true)
-        }
-        SectionRenamePanel.shared.show(
+        presentEditor { onClose in SectionRenamePanel.shared.show(
             at: NSPoint(x: f.maxX + 8, y: anchor.y),
             header: caption,
             initialText: prefill,
             palette: treePaletteBox.pal,
             onCommit: commit,
-            onClose: { [weak self] in self?.finishTagEditor() },
+            onClose: onClose,
             validate: validate,
             // t-kywh: the filter-alias picker — every defined `[alias]` name
             // as a checkbox row toggling a top-level OR term, applied live
             // (CLI-first: the notation is the canon, the picker just types
             // it). Match-edit only; the rename panel above passes nothing.
             aliases: aliases.keys.sorted(),
-            configMatch: configMatch)
+            configMatch: configMatch) }
     }
 
-    /// Called once on EVERY tag-panel close path (Esc / outside-click / click
-    /// elsewhere). Undoes exactly what `openTagEditor` / `enterTagManage` did:
+    /// Open an editor in the one slot the tag editor and the section editor
+    /// share (t-67hz ⑩): whichever is open closes first, so the two never
+    /// stand together. `show` presents the editor with the close callback it
+    /// must fire. A keyable editor needs facet regular + active to take key:
+    /// when the slot was empty and the tree was passive, flip that here; when
+    /// the tree was in keyboard nav, facet already is, and the close re-keys
+    /// the tree instead. A replacing editor keeps the activation the replaced
+    /// one set — the replaced editor's close is stale (`EditorSlot`), so it
+    /// cannot undo it under the new one.
+    private func presentEditor(_ show: (_ onClose: @escaping () -> Void) -> Void) {
+        let (generation, plan) = editorSlot.open(treeKbNav: treeKbNav)
+        switch plan {
+        case .handover:
+            TagEditPanel.shared.close()
+            SectionRenamePanel.shared.close()
+        case .fresh(let selfActivate):
+            if selfActivate {
+                prevApp = NSWorkspace.shared.frontmostApplication
+                NSApp.setActivationPolicy(.regular)
+                NSApp.activate(ignoringOtherApps: true)
+            }
+        }
+        show { [weak self] in self?.finishEditor(generation: generation) }
+    }
+
+    /// Called once on EVERY editor close path (Esc / outside-click / commit /
+    /// the tree hiding). Undoes exactly what `presentEditor` did for the slot:
     /// if it flipped to `.regular`, revert to `.accessory` and hand focus back
     /// to the previous app; otherwise re-key the tree panel so keyboard nav
-    /// resumes (the tree resigned key when the panel took it, but the
-    /// `handlePanelKeyChange` guard kept keyboard nav alive).
-    func finishTagEditor() {
-        if tagEditorSelfActivated {
+    /// resumes (the tree resigned key when the editor took it, but the
+    /// `handlePanelKeyChange` guard kept keyboard nav alive). A stale close
+    /// (an editor replaced by another) does nothing.
+    func finishEditor(generation: Int) {
+        switch editorSlot.close(generation: generation) {
+        case .revertActivation?:
             NSApp.setActivationPolicy(.accessory)
             if let p = prevApp { p.activate() }
             prevApp = nil
-        } else {
+        case .rekeyTree?:
             panelHost.makeKey()
+        case nil:
+            break
         }
-        tagEditorSelfActivated = false
     }
 }

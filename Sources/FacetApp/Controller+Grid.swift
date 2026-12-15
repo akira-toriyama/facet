@@ -27,22 +27,8 @@ extension Controller {
         Log.debug("showGrid request (isVisible=\(isGridVisible))")
         if isGridVisible { return }
         guard let scr = NSScreen.main else { return }
-        // No snapshot yet (cold start, never queried): trigger an async fetch
-        // and re-enter once it lands. Bail if the fetch comes back empty so we
-        // don't spin re-fetching forever (mirrors showRail).
-        if lastWorkspaces.isEmpty {
-            let bk = backend
-            cliQueue.async {
-                let wss = bk.workspaces()
-                DispatchQueue.main.async { [weak self] in
-                    MainActor.assumeIsolated {
-                        guard let self else { return }
-                        self.lastWorkspaces = wss
-                        if wss.isEmpty { return }   // nothing to show
-                        self.showGrid()
-                    }
-                }
-            }
+        // No snapshot yet (cold start): fetch, apply, then re-enter.
+        if overviewNeedsColdStart(reenter: { [weak self] in self?.showGrid() }) {
             return
         }
 
@@ -193,40 +179,9 @@ extension Controller {
             default:     return e
             }
         }
-        // Pointer bookkeeping + the right-click catch. `pointerBusy` freezes
-        // snapshot application across ANY press in the overlay — the only
-        // observable envelope around sill's internal reorder drag.
-        gridMouseMonitor = NSEvent.addLocalMonitorForEvents(
-            matching: [.leftMouseDown, .leftMouseUp, .rightMouseDown]
-        ) { [weak self] e in
-            guard let self, let vm = self.gridVM,
-                  let panel = self.gridOverlay, e.window === panel else { return e }
-            // A context menu is up: every click belongs to the menu's own
-            // monitor (dismiss / pick) — don't freeze the snapshot for it and
-            // don't open a second menu over it (the key monitor's twin guard).
-            if PopupMenu.shared.isOpen { return e }
-            switch e.type {
-            case .leftMouseDown:
-                vm.pointerBusy = true
-            case .leftMouseUp:
-                // Release AFTER SwiftUI finishes this turn's gesture handling
-                // so the flush can't reshuffle cells under the drop — and end
-                // a pointer drag whose SwiftUI gesture died without an
-                // onEnded (the monitor always sees the up; the gesture may
-                // not). By this async hop the healthy path has already
-                // committed and cleared `drag`, so the fallback is a no-op.
-                DispatchQueue.main.async { [weak self] in
-                    self?.gridVM?.pointerDragEndFallback()
-                    self?.gridVM?.pointerBusy = false
-                }
-            case .rightMouseDown:
-                self.gridRightClick(e)
-                return nil
-            default:
-                break
-            }
-            return e
-        }
+        // Pointer bookkeeping + the right-click catch — the body shared with
+        // the rail (`installOverviewMouseMonitor`).
+        gridMouseMonitor = installOverviewMouseMonitor(.grid)
     }
 
     // MARK: - Context menus (③ — the SAME shared PopupMenu the tree shows;
@@ -234,7 +189,7 @@ extension Controller {
 
     /// Right-click: WS header → layout-engine picker; window thumb →
     /// window-ops menu. Lens headers stay click-only (no layout of their own).
-    private func gridRightClick(_ e: NSEvent) {
+    func gridRightClick(_ e: NSEvent) {
         guard let vm = gridVM, let host = gridHosting,
               let win = gridOverlay else { return }
         let p = host.convert(e.locationInWindow, from: nil)
