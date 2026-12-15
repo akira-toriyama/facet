@@ -114,9 +114,14 @@ final class EditPopover {
             // Who took it: another facet window, or nobody (facet went inactive).
             nc.addObserver(forName: NSWindow.didBecomeKeyNotification, object: nil,
                            queue: .main) { [weak self] n in
+                // Only Sendable values cross into the main-actor block.
+                guard let object = n.object else { return }
+                let obj = object as AnyObject
+                let id = ObjectIdentifier(obj), kind = "\(type(of: obj))"
                 MainActor.assumeIsolated {
-                    guard let w = n.object as? NSWindow, w !== self?.panel else { return }
-                    Log.debug("editPopover: \(type(of: w)) at \(w.frame) took key")
+                    guard let panel = self?.panel, id != ObjectIdentifier(panel) else { return }
+                    let frame = NSApp.windows.first { ObjectIdentifier($0) == id }?.frame
+                    Log.debug("editPopover: \(kind) at \(frame.map { "\($0)" } ?? "?") took key")
                 }
             },
             nc.addObserver(forName: NSApplication.didResignActiveNotification, object: nil,
