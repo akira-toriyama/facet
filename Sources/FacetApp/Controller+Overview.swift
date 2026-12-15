@@ -96,12 +96,14 @@ extension Controller {
     /// so the summon can't spin.
     func overviewNeedsColdStart(reenter: @escaping @MainActor @Sendable () -> Void) -> Bool {
         guard lastWorkspaces.isEmpty else { return false }
+        Log.debug("overview cold start: no snapshot yet, fetching one")
         let bk = backend
         cliQueue.async {
             let wss = bk.workspaces()
             DispatchQueue.main.async { [weak self] in
                 MainActor.assumeIsolated {
                     guard let self else { return }
+                    Log.debug("overview cold start: applying \(wss.count) workspaces")
                     self.apply(wss)
                     if !wss.isEmpty { reenter() }
                 }
