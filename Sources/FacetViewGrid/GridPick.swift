@@ -6,7 +6,7 @@
 
 import FacetCore
 
-public enum GridPick: Sendable {
+public enum GridPick: Sendable, Equatable {
     case workspace(workspaceIndex: Int)
     /// A specific window thumb. `homeWorkspaceIndex` is the WINDOW's home WS
     /// (0-based), resolved from the live snapshot.
