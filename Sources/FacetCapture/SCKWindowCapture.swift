@@ -42,7 +42,12 @@ public final class SCKWindowCapture: WindowCapturing {
         if let c = cache[id], Date().timeIntervalSince(c.at) < ttl {
             done(c.img, c.frame, id); return
         }
-        if inflight.contains(id) { return }
+        if inflight.contains(id) {
+            // The capture already running for this window answers only
+            // its own caller, so this request gets nothing.
+            Log.debug("capture wid=\(id.serverID): already in flight, request dropped")
+            return
+        }
         inflight.insert(id)
         let myToken = token
         Task { @MainActor in
@@ -57,7 +62,10 @@ public final class SCKWindowCapture: WindowCapturing {
                         false, onScreenWindowsOnly: false)
                 guard let scw = content.windows.first(where: {
                     Int($0.windowID) == id.serverID
-                }) else { return }
+                }) else {
+                    Log.debug("capture wid=\(id.serverID): not in the shareable content")
+                    return
+                }
                 let cfg = SCStreamConfiguration()
                 let scale = NSScreen.main?.backingScaleFactor ?? 2
                 cfg.width = max(Int(scw.frame.width * scale), 1)

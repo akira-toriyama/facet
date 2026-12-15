@@ -92,8 +92,8 @@ public enum AX {
         // Precise focus, public API only: mark the target main, raise
         // it, then hand activation to the owning app. Works for same-app
         // / same-WS focus because facet's tree panel never grabs key on a
-        // click (KeyablePanel.canBecomeKey is gated to explicit kb-nav
-        // entry) — if it held key, no public call could re-key another
+        // click (its `canBecomeKey` is gated to explicit kb-nav entry by
+        // sill's `ShellPanel.keyMode`) — if it held key, no public call could re-key another
         // app's window; that was the same-app focus bug. AeroSpace works
         // the same way and has no key-grabbing panel.
         //

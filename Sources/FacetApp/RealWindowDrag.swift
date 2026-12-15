@@ -64,6 +64,11 @@ final class RealWindowDragMonitor {
     /// drop hit-test's reference frames stable. A plain click gates it for
     /// only the few ms between mouse-down and -up — harmless.
     var inProgress: Bool { dragged != nil }
+    /// Counts gestures: bumped on every mouse-down. Work that a drag tick
+    /// started off-main (the drop prediction) compares it on its way back, so
+    /// a result that lands after the release — or in the next gesture — is
+    /// dropped instead of painted.
+    private(set) var gesture = 0
     /// Pointer travel before a mouse-down becomes a drag (akin to the
     /// shared `pointerDragThreshold`); below it the gesture stays a click.
     private let threshold: CGFloat = 6
@@ -104,6 +109,7 @@ final class RealWindowDragMonitor {
             // Remember which tiled window (if any) the press landed on and
             // its grab-time frame; a press on no tile is not a gesture we
             // manage.
+            gesture &+= 1
             liftQuartz = Self.quartzMouse()
             let t = tiles()
             dragged = RealWindowDrop.window(t, at: liftQuartz)
@@ -336,6 +342,9 @@ extension Controller {
     /// (throttled) ask the backend for the resulting layout, then paint
     /// the overlay. No target under the cursor → hide it.
     private func updateDropPrediction(dragged: WindowID, cursor: CGPoint) {
+        // A tick that hopped back to main after the release has nothing to
+        // predict for.
+        guard realWindowDrag?.inProgress == true else { return }
         let tiles = activeTiles()
         guard let decision = RealWindowDrop.drop(tiles, dragged: dragged,
                                                  at: cursor) else {
@@ -344,14 +353,25 @@ extension Controller {
         if dndPredictionInFlight { return }            // throttle to backend rate
         dndPredictionInFlight = true
         let bk = backend
+        let gesture = realWindowDrag?.gesture
         cliQueue.async { [weak self] in
             let prediction = bk.predictedDrop(dragged: decision.dragged,
                                               target: decision.target,
                                               zone: decision.zone)
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
-                    self?.paintPrediction(decision, prediction)
-                    self?.dndPredictionInFlight = false
+                    guard let self else { return }
+                    self.dndPredictionInFlight = false
+                    // The release hid the overlay; a prediction still in
+                    // flight then would put it back over the settled layout
+                    // and nothing would take it down (measured in the capsule
+                    // VM, t-yv9m: the veil stayed after every drop).
+                    guard let drag = self.realWindowDrag, drag.inProgress,
+                          drag.gesture == gesture else {
+                        Log.debug("rwdrag: a prediction landed after the release — dropped")
+                        return
+                    }
+                    self.paintPrediction(decision, prediction)
                 }
             }
         }

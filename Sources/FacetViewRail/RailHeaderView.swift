@@ -46,7 +46,7 @@ struct RailHeaderView: View {
 
         HStack(spacing: 5) {
             // Grip (left) — every header is a reorder / swap source.
-            RailGripDots(
+            GripDots(
                 tallForm: bandH >= 28,
                 color: Color(nsColor: browseTarget ? pal.secondary
                              : (hot ? pal.primary : pal.foreground)),
@@ -118,33 +118,5 @@ struct RailHeaderView: View {
         return Color(nsColor: cell.isActive ? pal.primary : pal.muted)
             .opacity(cell.isActive ? (hovering ? 0.20 : 0.12)
                                    : (hovering ? 0.20 : 0.10))
-    }
-}
-
-/// The 2-column dot grid — the universal drag-handle texture (tree /
-/// grid / rail). Height-aware: the tall band stretches to a vertical
-/// strip (±18 pt around the midline); shorter bands use the compact
-/// 3-row form.
-struct RailGripDots: View {
-    let tallForm: Bool
-    let color: Color
-    let alpha: CGFloat
-
-    var body: some View {
-        Canvas { ctx, size in
-            let dotR: CGFloat = 1.15
-            let xs: [CGFloat] = [dotR + 1, dotR + 5]
-            let midY = size.height / 2
-            let ys: [CGFloat] = tallForm
-                ? stride(from: -18.0, through: 18.0, by: 4.0).map { midY + $0 }
-                : [midY - 4, midY, midY + 4]
-            for x in xs {
-                for y in ys {
-                    let r = CGRect(x: x - dotR, y: y - dotR,
-                                   width: dotR * 2, height: dotR * 2)
-                    ctx.fill(Path(ellipseIn: r), with: .color(color.opacity(alpha)))
-                }
-            }
-        }
     }
 }

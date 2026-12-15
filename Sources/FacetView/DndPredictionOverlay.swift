@@ -8,30 +8,29 @@
 // swap / insert + tiling math the commit runs, so "what you see is what
 // lands" (no drift).
 //
-// Borderless / nonactivating / click-through panel at `.statusBar` (the
-// PreviewOverlay pattern) so it floats above the desktop windows while
-// facet stays fully operable. Palette echoes the tree DnD: the dragged
-// window (X) gets a solid accent outline, the windows it reshapes get a
-// dashed secondary outline.
+// The window is sill's overlay shell (`OverlayShell`, t-yv9m): click-through,
+// never key, never activates facet, no shadow, at `.statusBar`, so it floats
+// above the desktop windows while facet stays fully operable. The veil is the
+// SwiftUI `DndPredictionView`; which rects it cuts and outlines is the pure
+// `dndPredictionSlots`. Palette echoes the tree DnD: the dragged window (X)
+// gets a solid accent outline, the windows it reshapes get a dashed secondary
+// outline.
 
 import AppKit
+import SwiftUI
 import FacetCore
+import ThemeKit
+import ThemeKitUI
 
 @MainActor
 public final class DndPredictionOverlay {
-    private let panel: NSPanel
-    private let view = PredictionView()
+    private let shell = OverlayShell(rootView: DndPredictionView())
 
     /// Per-surface palette (PR-B). The Controller wires the tree box —
     /// the drag-prediction outline echoes the tree DnD palette.
-    public var paletteBox: PaletteBox! {
-        didSet { view.paletteBox = paletteBox }
-    }
+    public var paletteBox: PaletteBox!
 
-    public init() {
-        panel = .clickThroughOverlay(hasShadow: false)
-        panel.contentView = view
-    }
+    public init() {}
 
     /// Show the predicted layout. `screen` bounds the dimmed area and
     /// `frames` are the predicted window rects — both AppKit screen
@@ -40,66 +39,82 @@ public final class DndPredictionOverlay {
     /// are spotlit (cut out of the veil); everything else is dimmed.
     public func show(screen: NSRect, frames: [WindowID: NSRect],
                      dragged: WindowID, affected: Set<WindowID>) {
-        view.origin = screen.origin
-        view.frames = frames
-        view.dragged = dragged
-        view.affected = affected
-        panel.setFrame(screen, display: true)
-        view.needsDisplay = true
-        panel.orderFront(nil)                    // never makeKey
+        let pal = paletteBox.pal
+        let slots = dndPredictionSlots(frames: frames, dragged: dragged,
+                                       affected: affected, overlayFrame: screen)
+        if !shell.isVisible {
+            Log.debug("dndOverlay show slots=\(slots.count) frame=\(screen)")
+        }
+        shell.rootView = DndPredictionView(
+            slots: slots,
+            primary: Color(nsColor: pal.primary),
+            secondary: Color(nsColor: pal.secondary))
+        shell.show(at: screen)                // orderFrontRegardless: never key
     }
 
     public func hide() {
-        guard panel.isVisible else { return }
-        panel.orderOut(nil)
+        shell.hide()
     }
 }
 
-private final class PredictionView: NSView {
-    var paletteBox: PaletteBox!
-    var pal: ResolvedPalette { paletteBox.pal }
-    var origin: CGPoint = .zero                  // panel/screen origin (AppKit)
-    var frames: [WindowID: NSRect] = [:]
-    var dragged: WindowID?
-    var affected: Set<WindowID> = []
+/// One spotlit window of the prediction: its predicted rect in the overlay's
+/// own content space (top-left origin, y down) and whether it is the window
+/// being dragged.
+public struct DndPredictionSlot: Equatable, Sendable {
+    public let window: WindowID
+    public let rect: CGRect
+    public let isDragged: Bool
+}
 
-    override var isFlipped: Bool { false }       // AppKit bottom-left
-
-    private func local(_ f: NSRect) -> NSRect {
-        NSRect(x: f.minX - origin.x, y: f.minY - origin.y,
-               width: f.width, height: f.height)
+/// The windows the drop moves — `dragged` and every `affected` window that has
+/// a predicted frame — with their frames (AppKit screen space) re-expressed in
+/// the content space of an overlay whose frame is `overlayFrame`. Every other
+/// window in `frames` stays under the veil and is not returned.
+///
+/// The order is the draw order: the reshaped windows by window id, then the
+/// dragged one, so its solid outline lands on top wherever two outlines meet.
+public func dndPredictionSlots(frames: [WindowID: CGRect], dragged: WindowID,
+                               affected: Set<WindowID>,
+                               overlayFrame: CGRect) -> [DndPredictionSlot] {
+    let others = affected.subtracting([dragged])
+        .compactMap { id in frames[id].map { (id, $0) } }
+        .sorted { $0.0.serverID < $1.0.serverID }
+        .map { DndPredictionSlot(window: $0.0, rect: overlayLocalRect($0.1, in: overlayFrame),
+                                 isDragged: false) }
+    let top = frames[dragged].map {
+        DndPredictionSlot(window: dragged, rect: overlayLocalRect($0, in: overlayFrame),
+                          isDragged: true)
     }
+    return others + (top.map { [$0] } ?? [])
+}
 
-    override func draw(_ dirtyRect: NSRect) {
-        // The windows the drop moves are the spotlight; everything else
-        // is dimmed.
-        let moving = frames.filter { $0.key == dragged || affected.contains($0.key) }
-        guard !moving.isEmpty else { return }
+/// The veil: black at 50 % over the whole overlay with each slot cut out
+/// (even-odd), then the outlines — solid 2 pt `primary` for the dragged
+/// window, dashed 1.5 pt `secondary` for the windows it reshapes. Draws
+/// nothing when there is no slot.
+struct DndPredictionView: View {
+    var slots: [DndPredictionSlot] = []
+    var primary: Color = .clear
+    var secondary: Color = .clear
 
-        // 1. Dark veil over the whole area, with the spotlit slots cut
-        //    out (even-odd winding turns the inner rects into holes).
-        let veil = NSBezierPath(rect: bounds)
-        for (_, f) in moving {
-            veil.append(NSBezierPath(roundedRect: local(f),
-                                     xRadius: 4, yRadius: 4))
-        }
-        veil.windingRule = .evenOdd
-        NSColor.black.withAlphaComponent(0.5).setFill()
-        veil.fill()
-
-        // 2. Outline the spotlit slots — solid accent for the dragged
-        //    window, dashed secondary for the windows it reshapes.
-        for (id, f) in moving {
-            let path = NSBezierPath(roundedRect: local(f),
-                                    xRadius: 4, yRadius: 4)
-            if id == dragged {
-                pal.primary.setStroke(); path.lineWidth = 2
-                path.stroke()
-            } else {
-                pal.secondary.setStroke(); path.lineWidth = 1.5
-                path.setLineDash([4, 3], count: 2, phase: 0)
-                path.stroke()
+    var body: some View {
+        Canvas { ctx, size in
+            guard !slots.isEmpty else { return }
+            var veil = Path(CGRect(origin: .zero, size: size))
+            for slot in slots { veil.addPath(slotPath(slot.rect)) }
+            ctx.fill(veil, with: .color(.black.opacity(0.5)), style: FillStyle(eoFill: true))
+            for slot in slots {
+                if slot.isDragged {
+                    ctx.stroke(slotPath(slot.rect), with: .color(primary), lineWidth: 2)
+                } else {
+                    ctx.stroke(slotPath(slot.rect), with: .color(secondary),
+                               style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
+                }
             }
         }
+    }
+
+    private func slotPath(_ rect: CGRect) -> Path {
+        Path(roundedRect: rect, cornerRadius: 4, style: .circular)
     }
 }

@@ -88,6 +88,11 @@ let package = Package(
         //   10.2.0 (minor) ThemeKitUI `GridCellState.isGhost`, which the
         //          grid's geometry report skips (sill#248, t-67hz ⑤); 10.1.0
         //          added the ThemeKit / ThemeKitUI overlay shell (sill#247)
+        //   10.3.0 (minor) DaemonKit (not linked here; sill#249)
+        //   10.4.0 (minor) ThemeKit `WindowShellSpec.resizable` (the tree
+        //          panel's shell) and ThemeKitUI `LinePetsView(lapSeconds:)`
+        //          (the tree's pets), with Effects `linePetSpeed`
+        //          (sill#250, t-yv9m)
         // So there is no module facet can assume is insulated, and
         // ThemeKitUI is the highest-traffic one: the last two pin bumps
         // (#458 → 8.8.1, #462 → 8.8.2) both shipped to fix a ThemeKitUI
@@ -98,7 +103,7 @@ let package = Package(
         // For local, atomic sill↔facet editing, temporarily swap this for
         // `.package(path: "../sill")`.
         .package(url: "https://github.com/akira-toriyama/sill.git",
-                 .upToNextMinor(from: "10.2.0")),
+                 .upToNextMinor(from: "10.4.0")),
         // swift-toml-edit — the family's ONE TOML implementation. It was
         // sill's in-tree `Toml` until sill 0.11.0 moved it into its own repo;
         // FacetCore takes `Toml` (pure, Foundation-only) from here now. The
@@ -192,10 +197,14 @@ let package = Package(
                 // ConfigSchema: `facet config --validate` surfaces sill's
                 // ValidationError values from FacetConfig.validate (t-0029).
                 .product(name: "ConfigSchema", package: "sill"),
-                // ThemeKit: the window shell the grid and rail overlays are
-                // built on (`makeWindowShell`, `ShellPanel`, `ShellFade`) and
-                // the tree's search field (`ThemedTextField`).
+                // ThemeKit: the window shell the tree panel and the grid and
+                // rail overlays are built on (`makeWindowShell`, `ShellPanel`,
+                // `ShellFade`, `ChildOverlayGlue`) and the tree's search field
+                // (`ThemedTextField`).
                 .product(name: "ThemeKit", package: "sill"),
+                // ThemeKitUI: the tree's line-pets overlay (`OverlayShell` +
+                // `LinePetsView`, t-yv9m).
+                .product(name: "ThemeKitUI", package: "sill"),
                 // ListCore: DragContext/DropTarget in the tree's drop route
                 // (Controller.treeDrop — facet-2).
                 .product(name: "ListCore", package: "sill"),
@@ -215,7 +224,11 @@ let package = Package(
         .testTarget(name: "FacetAccessibilityTests",
                     dependencies: ["FacetAccessibility", "FacetCore"]),
         .testTarget(name: "FacetViewTests",
-                    dependencies: ["FacetView"]),
+                    dependencies: [
+                        "FacetView",
+                        // FacetCore: WindowID in the DnD prediction tests (t-yv9m).
+                        "FacetCore",
+                    ]),
         .testTarget(name: "FacetViewGridTests",
                     dependencies: [
                         "FacetViewGrid",

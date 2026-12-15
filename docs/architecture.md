@@ -67,8 +67,10 @@ views render in **SwiftUI on [sill](https://github.com/akira-toriyama/sill)'s
 `ThemeKitUI`** widget layer, hosted inside AppKit panels the app layer
 owns. The per-view wiring:
 
-- **tree** — `PanelHost` (`FacetApp`) owns the `NSPanel` + chrome
-  (search band, `HandleBar`, border, skeleton overlay) and hosts
+- **tree** — `PanelHost` (`FacetApp`) owns the panel (sill's window
+  shell, `ShellPanel`) + chrome (search band, the "Desktop N" band
+  `DesktopBandView`, border, skeleton overlay, the line-pets
+  `OverlayShell`) and hosts
   `TreeContentView` (`FacetViewTree`) via an `NSHostingView`
   (`TreeHostingView`). `TreeContentView` renders on sill's
   `ThemedListView`; `TreeViewModel` (`@Observable`) is fed by the

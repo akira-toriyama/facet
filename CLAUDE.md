@@ -426,7 +426,8 @@ FACET_DEBUG=1 .build/release/facet 2>&1 | tee /tmp/facet-bug-$(date +%H%M%S).log
   both land in ``Controller.activateTreeRow``, the one routing
   helper) calls ``exitActive(restore: false)`` FIRST, so
   facet relinquishes key and a same-app window focuses via public
-  AX (``KeyablePanel.canBecomeKey`` is still gated to ``wantsKey``;
+  AX (the panel's ``canBecomeKey`` is gated by sill's
+  ``ShellPanel.keyMode`` — ``.never`` until ``PanelHost.makeKey``;
   a click never leaves the panel holding key *while* focusing).
   The panel settles back to passive — the resting state — after
   any interaction. The ``Desktop N`` header right-click (Search →

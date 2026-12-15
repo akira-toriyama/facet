@@ -45,7 +45,7 @@ struct GridHeaderView: View {
         HStack(spacing: 5) {
             // Grip dots = the drag affordance: every header is a swap /
             // reorder source.
-            GripDotsView(
+            GripDots(
                 tallForm: bandH >= 28,
                 color: headerHot ? Color(nsColor: pal.primary) : labelColor,
                 alpha: headerHot ? 0.85 : 0.5)
@@ -91,35 +91,6 @@ struct GridHeaderView: View {
         .onHover { inside in
             hovering = inside
             (inside ? NSCursor.openHand : NSCursor.arrow).set()
-        }
-    }
-}
-
-/// The 2-column dot grid — the universal drag-handle texture (tree / grid /
-/// rail, M9-5 #4). Height-aware like the AppKit `drawGripDots` (the tree's
-/// `HandleBar`): the 2-line band (≥ 28 pt) stretches to a vertical strip
-/// (±18 pt around the midline); shorter bands fall back to the compact
-/// 3-row form.
-struct GripDotsView: View {
-    let tallForm: Bool
-    let color: Color
-    let alpha: CGFloat
-
-    var body: some View {
-        Canvas { ctx, size in
-            let dotR: CGFloat = 1.15
-            let xs: [CGFloat] = [dotR + 1, dotR + 5]
-            let midY = size.height / 2
-            let ys: [CGFloat] = tallForm
-                ? stride(from: -18.0, through: 18.0, by: 4.0).map { midY + $0 }
-                : [midY - 4, midY, midY + 4]
-            for x in xs {
-                for y in ys {
-                    let r = CGRect(x: x - dotR, y: y - dotR,
-                                   width: dotR * 2, height: dotR * 2)
-                    ctx.fill(Path(ellipseIn: r), with: .color(color.opacity(alpha)))
-                }
-            }
         }
     }
 }
