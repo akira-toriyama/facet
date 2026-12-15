@@ -53,6 +53,14 @@ struct GridViewModelTests {
         }
     }
 
+    /// Arm the commit zoom (②) on `cellID` — motion on, a capturable cell —
+    /// with a no-op switch, so `zoom` holds until `finishZoom`.
+    private func armZoom(_ vm: GridViewModel, on cellID: String) {
+        vm.reduceMotionCheck = { false }
+        vm.snapshotProvider = { _ in NSImage(size: NSSize(width: 8, height: 8)) }
+        vm.commitSwitch(target: cellID) {}
+    }
+
     // MARK: - Cells derivation
 
     @Test func degradePathMirrorsWorkspaces() {
@@ -285,6 +293,108 @@ struct GridViewModelTests {
         #expect(!moved)
         #expect(vm.hiddenThumbID == nil)
         #expect(vm.kitPreview == nil)
+    }
+
+    // MARK: - Pointer picks (t-4tjz — the grid's main click paths)
+
+    /// A cell click picks its workspace only while neither a drag nor the
+    /// commit zoom owns the pointer. The drag fence includes the landing-gate
+    /// phase: a committed drop keeps `drag` armed until the backend acks.
+    @Test func tapCellPicksOnlyWithoutDragOrZoom() {
+        let a = win(1)
+        let vm = makeVM(workspaces: [ws(0, active: true, windows: [a]), ws(1)])
+        seedFrames(vm)
+        var picks: [GridPick] = []
+        vm.onPick = { picks.append($0) }
+        vm.onMoveWindow = { _, _, _, _ in }
+
+        vm.tapCell("ws:1")
+        #expect(picks == [.workspace(workspaceIndex: 1)])
+
+        // A keyboard lift is live → a click is refused until it ends.
+        vm.kbSeedToActiveCell()
+        vm.kbSpaceLift()
+        #expect(vm.drag != nil)
+        vm.tapCell("ws:1")
+        #expect(picks.count == 1)
+        vm.kbEscape()
+
+        // A committed drop (a → ws:1) holds the gate: still refused, and the
+        // thumb path shares the fence.
+        let src = vm.cells[0]
+        vm.thumbDragChanged(cellID: src.id, thumb: src.thumbs[0], thumbIndex: 0,
+                            location: CGPoint(x: 160, y: 50))
+        vm.thumbDragEnded()
+        #expect(vm.drag != nil)
+        vm.tapCell("ws:1")
+        vm.tapThumb(cellID: src.id, thumb: src.thumbs[0])
+        #expect(picks.count == 1)
+
+        // The backend acks (a now in ws1) → the gate clears → clicks pick.
+        vm.apply(workspaces: [ws(0, active: true), ws(1, windows: [a])], sections: [])
+        #expect(vm.drag == nil)
+        vm.tapCell("ws:0")
+        #expect(picks == [.workspace(workspaceIndex: 1), .workspace(workspaceIndex: 0)])
+
+        // The commit zoom owns the screen until it finishes.
+        armZoom(vm, on: "ws:0")
+        #expect(vm.zoom != nil)
+        vm.tapCell("ws:1")
+        #expect(picks.count == 2)
+        vm.finishZoom()
+        vm.tapCell("ws:1")
+        #expect(picks.count == 3)
+
+        vm.tapCell("ws:9")                   // no such cell → no pick
+        #expect(picks.count == 3)
+    }
+
+    /// A thumb click picks THAT window with its home workspace's WIRE index,
+    /// never the cell's display position: the session-only section reorder
+    /// makes the two differ (shown as ws:2, ws:0, ws:1). The cell click
+    /// resolves the same way.
+    @Test func tapThumbPicksWindowWithItsHomeWorkspace() {
+        let a = win(1), b = win(2)
+        let wss = [ws(0), ws(1, windows: [a]), ws(2, active: true, windows: [b])]
+        let secs = [2, 0, 1].map { i in
+            ProjectedSection(id: "ws:\(i)", label: "", windows: wss[i].windows,
+                             sourceWorkspaceIndex: i)
+        }
+        let vm = makeVM(workspaces: wss, sections: secs)
+        #expect(vm.cells.map(\.id) == ["ws:2", "ws:0", "ws:1"])
+        var picks: [GridPick] = []
+        vm.onPick = { picks.append($0) }
+
+        vm.tapThumb(cellID: "ws:1", thumb: vm.cells[2].thumbs[0])
+        vm.tapThumb(cellID: "ws:2", thumb: vm.cells[0].thumbs[0])
+        vm.tapCell("ws:2")
+        #expect(picks == [
+            .window(homeWorkspaceIndex: 1, pid: a.pid, windowID: a.id),
+            .window(homeWorkspaceIndex: 2, pid: b.pid, windowID: b.id),
+            .workspace(workspaceIndex: 2),
+        ])
+    }
+
+    /// A backdrop click dismisses the grid, except while the commit zoom
+    /// plays: the zoom's completion fires the switch and closes the grid
+    /// itself, so the click is swallowed until then.
+    @Test func tapBackdropDismissesOnlyOutsideZoom() {
+        let vm = makeVM(workspaces: [ws(0, active: true)])
+        seedFrames(vm)
+        var dismissals = 0
+        vm.onDismiss = { dismissals += 1 }
+
+        vm.tapBackdrop()
+        #expect(dismissals == 1)
+
+        armZoom(vm, on: "ws:0")
+        #expect(vm.zoom != nil)
+        vm.tapBackdrop()
+        #expect(dismissals == 1)
+
+        vm.finishZoom()
+        vm.tapBackdrop()
+        #expect(dismissals == 2)
     }
 
     // MARK: - Refresh suppression (the old layoutSuppressed)
