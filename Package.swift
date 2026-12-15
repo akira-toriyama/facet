@@ -177,7 +177,13 @@ let package = Package(
                 // (Controller.treeDrop — facet-2).
                 .product(name: "ListCore", package: "sill"),
             ]),
-        .testTarget(name: "FacetCoreTests", dependencies: ["FacetCore"]),
+        .testTarget(name: "FacetCoreTests",
+                    dependencies: [
+                        "FacetCore",
+                        // Palette: CLIHelpTests holds --help's theme list to
+                        // sill's live `canonicalThemeNames` (t-z4p5).
+                        .product(name: "Palette", package: "sill"),
+                    ]),
         .testTarget(name: "FacetAdapterNativeTests",
                     dependencies: ["FacetAdapterNative", "FacetCore"]),
         .testTarget(name: "FacetAccessibilityTests",
