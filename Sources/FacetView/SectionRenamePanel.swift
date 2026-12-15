@@ -80,8 +80,8 @@ public final class SectionRenamePanel {
         shownText = initialText
         let view = SectionEditView(model: model, actions: SectionEditActions(
             typed: { [weak self] in self?.typed($0) },
-            returnKey: { [weak self] in self?.apply { $0.returnKey() } },
-            escape: { [weak self] in self?.apply { $0.escape() } },
+            returnKey: { [weak self] in self?.apply("return") { $0.returnKey() } },
+            escape: { [weak self] in self?.apply("escape") { $0.escape() } },
             move: { [weak self] d in self?.model?.state.move(d) ?? false },
             hover: { [weak self] in self?.model?.state.hover($0) },
             click: { [weak self] i in self?.click(i) },
@@ -91,7 +91,8 @@ public final class SectionRenamePanel {
                               onOutsideClick: { SectionRenamePanel.shared.close() })
         popover = pop
         pop.show()
-        model.field.focus(selectingAll: true)
+        let focused = model.field.focus(selectingAll: true)
+        Log.debug("sectionEdit open (field focused: \(focused))")
     }
 
     /// Close on any path. Idempotent; fires `onClose` exactly once so the
@@ -119,14 +120,17 @@ public final class SectionRenamePanel {
     /// focus either way.
     private func click(_ index: Int) {
         guard let model, !model.field.isComposing else { return }
-        apply { $0.click(index) }
+        apply("click") { $0.click(index) }
         model.field.focus()
     }
 
-    /// Run a gesture on the state, then carry out its effect.
-    private func apply(_ gesture: (inout SectionEditState) -> SectionEditEffect) {
+    /// Run a gesture on the state, then carry out its effect. `name` is only
+    /// for the FACET_DEBUG trace.
+    private func apply(_ name: String, _ gesture: (inout SectionEditState) -> SectionEditEffect) {
         guard let model else { return }
+        let typed = model.state.fieldText
         let effect = gesture(&model.state)
+        Log.debug("sectionEdit \(name) on \"\(typed)\" → \(effect)")
         syncField()
         switch effect {
         case .none:

@@ -116,12 +116,12 @@ public final class TagEditPanel {
         shownText = model.state.fieldText
         let view = TagEditView(model: model, actions: TagEditActions(
             typed: { [weak self] in self?.typed($0) },
-            returnKey: { [weak self] in self?.apply { $0.returnKey() } },
-            escape: { [weak self] in self?.apply { $0.escape() } },
+            returnKey: { [weak self] in self?.apply("return") { $0.returnKey() } },
+            escape: { [weak self] in self?.apply("escape") { $0.escape() } },
             move: { [weak self] d in self?.move(d) ?? false },
             hover: { [weak self] in self?.model?.state.hover($0) },
             click: { [weak self] i in self?.click(i) },
-            secondaryClick: { [weak self] id in self?.apply { $0.secondaryClick(rowID: id) } },
+            secondaryClick: { [weak self] id in self?.apply("secondary click") { $0.secondaryClick(rowID: id) } },
             height: { [weak self] in self?.popover?.contentHeightChanged($0) }))
         let pop = EditPopover(
             content: view, anchor: anchor,
@@ -130,7 +130,8 @@ public final class TagEditPanel {
             onOutsideClick: { TagEditPanel.shared.close() })
         popover = pop
         pop.show()
-        model.field.focus()
+        let focused = model.field.focus()
+        Log.debug("tagEdit open (field focused: \(focused))")
     }
 
     // MARK: - Gestures
@@ -152,14 +153,18 @@ public final class TagEditPanel {
     /// filter. The field keeps focus either way.
     private func click(_ index: Int) {
         guard let model, !model.field.isComposing else { return }
-        apply { $0.activate(index) }
+        apply("click") { $0.activate(index) }
         model.field.focus()
     }
 
-    /// Run a gesture on the state, then carry out its effect.
-    private func apply(_ gesture: (inout TagEditState) -> TagEditEffect) {
+    /// Run a gesture on the state, then carry out its effect. `name` is only
+    /// for the FACET_DEBUG trace.
+    private func apply(_ name: String, _ gesture: (inout TagEditState) -> TagEditEffect) {
         guard let model else { return }
+        let typed = model.state.fieldText
         let effect = gesture(&model.state)
+        Log.debug("tagEdit \(name) on \"\(typed)\" → \(effect)"
+                  + (model.state.renaming.map { " (renaming \($0))" } ?? ""))
         syncField()
         switch effect {
         case .none: break
@@ -201,7 +206,7 @@ public final class TagEditPanel {
                               rowTints: [p.secondary, p.secondary],
                               headerTint: p.secondary) { [weak self] idx in
             guard let self else { return }
-            if idx == 0 { self.beginRename(name) } else { self.apply { $0.delete(name) } }
+            if idx == 0 { self.beginRename(name) } else { self.apply("menu delete") { $0.delete(name) } }
         }
     }
 
@@ -211,7 +216,8 @@ public final class TagEditPanel {
         guard let model else { return }
         model.state.beginRename(old)
         syncField()
-        model.field.focus(selectingAll: true)
+        let focused = model.field.focus(selectingAll: true)
+        Log.debug("tagEdit menu rename → editing \(old) (field focused: \(focused))")
     }
 }
 

@@ -20,6 +20,7 @@
 // bottom-left first).
 
 import AppKit
+import FacetCore
 import Observation
 import SwiftUI
 import ThemeKit
@@ -31,6 +32,11 @@ final class EditPopover {
     private let host: NSViewController
     private let dismiss = ShellDismissMonitor()
     private var globalClick: Any?
+    // FACET_DEBUG trace: the panel's key edges, and where each key lands while
+    // it is up. An editor whose keys go nowhere shows here as a keyDown routed
+    // to another window, or no keyDown at all.
+    private var keyEdges: [NSObjectProtocol] = []
+    private var keyTrace: Any?
 
     /// Build the shell around `content` (which fixes its own width), its
     /// top-left at the popup placement for `anchor` (flipped up at the screen
@@ -60,6 +66,7 @@ final class EditPopover {
         dismiss.start(panel: panel, onEscape: false, onOutsideClick: true) {
             if outsideClickCloses() { onOutsideClick() }
         }
+        if debugMode { startTrace() }
         // A click in ANOTHER app: the local monitor never sees it.
         globalClick = NSEvent.addGlobalMonitorForEvents(
             matching: [.leftMouseDown, .rightMouseDown]) { _ in
@@ -93,7 +100,32 @@ final class EditPopover {
         dismiss.stop()
         if let g = globalClick { NSEvent.removeMonitor(g) }
         globalClick = nil
+        stopTrace()
         panel.orderOut(nil)
+    }
+
+    private func startTrace() {
+        let nc = NotificationCenter.default
+        keyEdges = [
+            nc.addObserver(forName: NSWindow.didBecomeKeyNotification, object: panel,
+                           queue: .main) { _ in Log.debug("editPopover key gained") },
+            nc.addObserver(forName: NSWindow.didResignKeyNotification, object: panel,
+                           queue: .main) { _ in Log.debug("editPopover key lost") },
+        ]
+        keyTrace = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] e in
+            let target = e.window == nil ? "no window"
+                : e.window === self?.panel ? "the editor" : "\(type(of: e.window!))"
+            let responder = e.window?.firstResponder.map { "\(type(of: $0))" } ?? "none"
+            Log.debug("editPopover keyDown \(e.keyCode) → \(target), first responder \(responder)")
+            return e
+        }
+    }
+
+    private func stopTrace() {
+        for edge in keyEdges { NotificationCenter.default.removeObserver(edge) }
+        keyEdges = []
+        if let t = keyTrace { NSEvent.removeMonitor(t) }
+        keyTrace = nil
     }
 }
 
