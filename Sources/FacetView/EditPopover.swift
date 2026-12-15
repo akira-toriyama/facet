@@ -167,7 +167,8 @@ final class EditPopover {
                 : e.window === self?.panel ? "the editor" : "\(type(of: e.window!))"
             let screen = e.window.map { $0.convertPoint(toScreen: e.locationInWindow) } ?? NSEvent.mouseLocation
             let button = e.type == .rightMouseDown ? "rightMouseDown" : "leftMouseDown"
-            Log.debug("editPopover \(button) at \(screen) → \(target), facet active \(NSApp.isActive)")
+            Log.debug("editPopover \(button) at \(screen) → \(target), facet active \(NSApp.isActive) "
+                      + "t=\(String(format: "%.3f", e.timestamp))")
             return e
         }
     }
