@@ -38,7 +38,7 @@ struct GridGeometryRenderTests {
                       windows: [win(1)]),
             Workspace(index: 1, name: "ws1", isActive: false, layoutMode: "bsp",
                       windows: [win(2)]),
-        ], sections: [])
+        ])
         return vm
     }
 

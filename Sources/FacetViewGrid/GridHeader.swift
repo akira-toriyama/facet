@@ -43,20 +43,13 @@ struct GridHeaderView: View {
         let nameColor = cell.isActive ? Color(nsColor: pal.primary) : labelColor
 
         HStack(spacing: 5) {
-            // Grip dots = the drag affordance. Only a WORKSPACE header is a
-            // swap/reorder source with a home of its own; a lens header keeps
-            // the click without advertising a grab.
-            if cell.sectionType == .workspace {
-                GripDotsView(
-                    tallForm: bandH >= 28,
-                    color: headerHot ? Color(nsColor: pal.primary) : labelColor,
-                    alpha: headerHot ? 0.85 : 0.5)
-                    .frame(width: gridHeaderGripW, height: bandH)
-            } else {
-                // Reserve the grip's box even without dots (old parity: the
-                // caption x-offset was unconditional, so lens captions align).
-                Color.clear.frame(width: gridHeaderGripW, height: bandH)
-            }
+            // Grip dots = the drag affordance: every header is a swap /
+            // reorder source.
+            GripDotsView(
+                tallForm: bandH >= 28,
+                color: headerHot ? Color(nsColor: pal.primary) : labelColor,
+                alpha: headerHot ? 0.85 : 0.5)
+                .frame(width: gridHeaderGripW, height: bandH)
             VStack(alignment: .leading, spacing: 3) {
                 Text(cell.caption)
                     .font(Font(uiFont(nameFont, .semibold)))
@@ -97,10 +90,7 @@ struct GridHeaderView: View {
         }
         .onHover { inside in
             hovering = inside
-            // The open-hand cursor only over a grabbable (workspace) header.
-            if cell.sectionType == .workspace {
-                (inside ? NSCursor.openHand : NSCursor.arrow).set()
-            }
+            (inside ? NSCursor.openHand : NSCursor.arrow).set()
         }
     }
 }

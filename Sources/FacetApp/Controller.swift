@@ -53,16 +53,21 @@ final class Controller: NSObject {
     /// adapter's drives the catalog swap; this one is view-only).
     private var spaceChangeToken: NSObjectProtocol?
 
-    /// Latest workspaces snapshot — held so the grid view can render
-    /// immediately on first show without round-tripping the backend.
-    /// (Setter is internal — the grid / rail cold-start fetch in
-    /// Controller+Grid.swift / Controller+Rail.swift re-seeds it.)
+    /// Latest workspaces snapshot, index-ascending (the backend's order — the
+    /// one routing reads). Written only by ``apply``.
     var lastWorkspaces: [Workspace] = []
-    /// EX-2: the last projected sections, refreshed every ``apply`` (hoisted
-    /// above the grid/rail feed) and fed to the overview surfaces — the same
-    /// ordered `[ProjectedSection]` the tree renders, so all three views agree.
-    /// Empty ⇒ section model off here ⇒ the overview degrades to
-    /// `lastWorkspaces`. Snapshot-on-show seeds from this.
+    /// `lastWorkspaces` in this mac desktop's session display order
+    /// (`SectionOrder.applyWorkspaces`) — the grid's and the rail's input,
+    /// one workspace cell each; the snapshot-on-show seed. The overview takes
+    /// `[Workspace]`, not `[ProjectedSection]`: an isolate desktop's
+    /// synthesized sections are tree-only, and on a workspace desktop
+    /// `FilterProjection.project` maps the workspaces 1:1, so this list and
+    /// `lastSections` keep the same order (t-rxke).
+    private(set) var lastDisplayWorkspaces: [Workspace] = []
+    /// EX-2: the last projected sections, refreshed every ``apply`` — the
+    /// ordered `[ProjectedSection]` the tree renders and `facet section`
+    /// addresses. Empty ⇒ section model off here ⇒ the tree degrades to the
+    /// workspaces.
     var lastSections: [ProjectedSection] = []
     /// Whether the tree's last feed rendered config sections (vs the
     /// by-workspace degrade) — `treeDrop` gates the section-only commits
@@ -1176,9 +1181,9 @@ final class Controller: NSObject {
             railVM?.flashBorder()
         }
         // Mac desktop ordinal (read-only SkyLight): the tree's top handle
-        // band, the section-model routing below, AND the PR7 grid/rail
-        // active-lens narrow all key off it — read ONCE here so they agree
-        // within this main-actor turn. 0 = SkyLight unavailable → no name.
+        // band, the display order and the section-model routing below all
+        // key off it — read ONCE here so they agree within this main-actor
+        // turn. 0 = SkyLight unavailable → no name.
         let macDesktopOrdinal = currentMacDesktopOrdinal()
         // Session-only display-order override for this mac desktop (drag-to-
         // reorder). `displaySectionOrder` permutes the PROJECTED section list
@@ -1189,6 +1194,7 @@ final class Controller: NSObject {
         // copies handed to the views are reordered. Empty override ⇒ identity.
         let displaySectionOrder = macDesktopSectionOrder[macDesktopOrdinal ?? -1]
         let displayWss = SectionOrder.applyWorkspaces(displaySectionOrder, to: wss)
+        lastDisplayWorkspaces = displayWss
         // A mac-desktop swap resets the swap baseline + is logged below. Since
         // the section-lens ACTIVATE concept was retired (t-ec9s), there is no
         // active-section mirror to re-read here — the active workspace comes
@@ -1208,10 +1214,8 @@ final class Controller: NSObject {
         // Advance the baseline only on a real reading so a transient nil can't
         // register as the new baseline (and fire a false swap on recovery).
         if macDesktopOrdinal != nil { lastRenderedMacDesktopOrdinal = macDesktopOrdinal }
-        // EX-2: project ONCE here (hoisted above the grid/rail feed AND the
-        // tree render) so all three views share one ordered section list.
-        // Section model off ⇒ empty sections ⇒ the overview degrades to `wss`
-        // (byte-identical).
+        // EX-2: project ONCE here, for the tree render. Section model off ⇒
+        // empty sections ⇒ the tree degrades to `wss` (byte-identical).
         // An ISOLATE DESKTOP is tree-only and synthesizes its own 1|2 sections
         // (matched + optional non-matching holding).
         let renderMode = config.desktopRenderMode(ordinal: macDesktopOrdinal)
@@ -1287,28 +1291,27 @@ final class Controller: NSObject {
                 projected.sections,
                 label: isolateLabelOverride[ordinal] ?? inheritedLabel)
             // Apply the session-only reorder to the PROJECTED result (never
-            // the config input — see `SectionOrder`). Flows for free into
-            // tree/grid/rail since all three read `lastSections`.
+            // the config input — see `SectionOrder`). The same override
+            // ordered `displayWss` above, so the tree and the overview agree.
             lastSections = SectionOrder.apply(displaySectionOrder,
                                               to: relabeled)
         } else {
             lastSections = []
         }
-        // The open grid/rail show whatever `FilterProjection` projects; `wss`
-        // stays the full set. The active WORKSPACE cell lights via `activeIndex`
-        // — the only thing that is ever active (t-ec9s).
-        // The open grid shows whatever the projection yields; `displayWss`
-        // stays the reorder-applied degrade list and `lastSections` the
-        // section list (empty = degrade). The VM owns the landing gates +
-        // mid-gesture suppression the old view kept in `layoutCells`.
-        gridVM?.apply(workspaces: displayWss, sections: lastSections)
+        // The open grid/rail show one cell per workspace in display order
+        // (`displayWss` — the same order as `lastSections` on a workspace
+        // desktop; an isolate desktop tore them down above). The active
+        // WORKSPACE cell lights — the only thing that is ever active
+        // (t-ec9s). The VM owns the landing gates + mid-gesture suppression
+        // the old view kept in `layoutCells`.
+        gridVM?.apply(workspaces: displayWss)
         // The rail is a *persistent* bar (unlike the snapshot-on-show
         // grid), so keep it live with every reconcile — the active-WS
         // highlight + window counts track switches and add/close. The VM
         // owns the landing gates, the mid-gesture suppression, AND the
         // external-activate re-centre rule (cursor-on-active follows a CLI
         // switch; a mid-browse cursor is never yanked).
-        railVM?.apply(workspaces: displayWss, sections: lastSections)
+        railVM?.apply(workspaces: displayWss)
         if firstRealApply {
             refreshThumbnailCache()
         }
@@ -1413,10 +1416,10 @@ final class Controller: NSObject {
         // sections. Otherwise the by-workspace path (degrade → 1:1 workspace
         // sections, the same shape the section path feeds, minus config
         // sections).
-        // EX-2: the projection is HOISTED above the grid/rail feed (see
-        // `lastSections`), so the tree consumes the SAME ordered list all
-        // three views share — no second diagnostics log (logged once under
-        // "overview: ").
+        // EX-2: the projection is HOISTED into `apply()` (see
+        // `lastSections`), so the tree consumes it without a second
+        // diagnostics log (logged once under "overview: "). Its order is the
+        // overview's `displayWss` order (one override orders both).
         let sections = renderMode.rendersSections
             ? lastSections
             : FilterProjection.project(workspaces: displayWss, sections: []).sections

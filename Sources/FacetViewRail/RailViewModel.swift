@@ -33,13 +33,14 @@ public struct RailThumbVM: Identifiable, Equatable {
     public let mark: String?
 }
 
-/// One carousel section (workspace / lens) — the §D caption, the baked
-/// single-highlight, and the thumbs. `kbOrder` maps reading-order slots
-/// (Tab cycling) to `thumbs` indices; `thumbs` stays in z-order.
+/// One carousel cell — one workspace: the §D caption, the baked
+/// single-highlight, and the thumbs. Every cell is a workspace: an isolate
+/// desktop's synthesized sections are tree-only, and the rail's input
+/// (`apply(workspaces:)`) cannot carry one. `kbOrder` maps reading-order
+/// slots (Tab cycling) to `thumbs` indices; `thumbs` stays in z-order.
 public struct RailCellVM: Identifiable {
-    public let id: String            // sectionID ("ws:<i>" / "section:…")
-    public let wsIndex: Int          // 0-based source WS; -1 for a lens cell
-    public let sectionType: ProjectedSectionType
+    public let id: String            // "ws:<wsIndex>" — the section-order id
+    public let wsIndex: Int          // 0-based WIRE index (≠ display position)
     public let caption: String       // §D `index (label)`
     public let mode: String          // layout engine ("" = none)
     public let isActive: Bool
@@ -97,10 +98,9 @@ public final class RailViewModel {
     /// (arrows rotate it, Return commits). Decoupled from the active
     /// section so browsing doesn't activate until commit.
     public private(set) var selectedSectionID: String?
+    /// The snapshot in DISPLAY order (the session reorder applied) — one
+    /// cell each. A thumb's home workspace is its cell's `wsIndex`.
     private var workspaces: [Workspace] = []
-    private var sections: [ProjectedSection] = []
-    /// Window id → home workspace index, from the UNFILTERED snapshot.
-    public private(set) var windowHomeWS: [WindowID: Int] = [:]
 
     // MARK: Thumbnails (Controller-fed, progressive; captures only)
 
@@ -112,9 +112,9 @@ public final class RailViewModel {
     public private(set) var hoverID: String?
     /// The strip cell whose HEADER is under the pointer — its band brightens.
     public private(set) var hoverHeaderID: String?
-    /// The open-hand cursor is up: the pointer is over a WORKSPACE header (a
-    /// matched header reorders but never swaps — the old cursor rule). Mirrors
-    /// the cursor this VM last set, so it changes it only on a transition.
+    /// The open-hand cursor is up: the pointer is over a header (every header
+    /// is a reorder source). Mirrors the cursor this VM last set, so it
+    /// changes it only on a transition.
     public private(set) var hoverOpenHand = false
 
     // MARK: Keyboard window cursor
@@ -168,7 +168,7 @@ public final class RailViewModel {
             if pointerBusy { settleSlide() } else { hoverOpenHand = false; flushPending() }
         }
     }
-    private var pendingApply: (wss: [Workspace], secs: [ProjectedSection])?
+    private var pendingApply: [Workspace]?
 
     // MARK: Carousel slide (2-b v2) + hero crossfade
 
@@ -251,9 +251,10 @@ public final class RailViewModel {
         return false
     }
 
-    public func apply(workspaces wss: [Workspace],
-                      sections secs: [ProjectedSection]) {
-        if suppressed { pendingApply = (wss, secs); return }
+    /// Feed a snapshot. `wss` is in DISPLAY order — the Controller applies
+    /// the session section reorder before it gets here.
+    public func apply(workspaces wss: [Workspace]) {
+        if suppressed { pendingApply = wss; return }
         var droppedLanded = false
         if let ld = lastDrop {
             if ld.landed(in: wss) {
@@ -261,7 +262,7 @@ public final class RailViewModel {
             } else if Date().timeIntervalSince(ld.committedAt) > overviewDropAckTimeout {
                 lastDrop = nil; drag = nil; hiddenThumbID = nil   // give up, reveal
             } else {
-                pendingApply = (wss, secs); return
+                pendingApply = wss; return
             }
         }
         var swapLanded = false
@@ -271,7 +272,7 @@ public final class RailViewModel {
             } else if Date().timeIntervalSince(ls.committedAt) > overviewDropAckTimeout {
                 lastSwap = nil; drag = nil
             } else {
-                pendingApply = (wss, secs); return
+                pendingApply = wss; return
             }
         }
         pendingApply = nil
@@ -282,7 +283,6 @@ public final class RailViewModel {
         let oldActiveID = cells.first(where: { $0.isActive })?.id
         let followActive = selectedSectionID != nil && selectedSectionID == oldActiveID
         workspaces = wss
-        sections = secs
         rebuild()
         if followActive, let newActive = cells.first(where: { $0.isActive })?.id {
             selectedSectionID = newActive
@@ -298,62 +298,17 @@ public final class RailViewModel {
     private func flushPending() {
         guard let p = pendingApply, !suppressed else { return }
         pendingApply = nil
-        apply(workspaces: p.wss, sections: p.secs)
+        apply(workspaces: p)
     }
 
-    /// EX-2b: one cell per projected section (workspace + lens) when the
-    /// section model is active, else one per workspace (byte-identical
-    /// degrade). The §D caption composes here.
+    /// One cell per workspace, in display order. The §D caption composes
+    /// here: its index is the DISPLAY position, never the wire index.
     private func rebuild() {
-        windowHomeWS = [:]
-        for ws in workspaces { for w in ws.windows { windowHomeWS[w.id] = ws.index } }
-
-        struct Source {
-            let wsIndex: Int
-            let sectionType: ProjectedSectionType
-            let sectionID: String
-            let label: String
-            let mode: String
-            let windows: [Window]
-            let isActive: Bool
-        }
-        let sources: [Source]
-        if sections.isEmpty {
-            sources = workspaces.enumerated().map { (i, ws) in
-                Source(wsIndex: ws.index, sectionType: .workspace,
-                       sectionID: "ws:\(ws.index)",
-                       label: sectionDisplayLabel(index: i + 1, label: ws.name),
-                       mode: ws.layoutMode, windows: ws.windows,
-                       isActive: ws.isActive)
-            }
-        } else {
-            sources = sections.enumerated().map { (i, sec) in
-                let srcWS = sec.sourceWorkspaceIndex.flatMap { src in
-                    workspaces.first { $0.index == src } }
-                let mode: String
-                let active: Bool
-                switch sec.sectionType {
-                case .workspace:
-                    mode = srcWS?.layoutMode ?? ""
-                    active = srcWS?.isActive == true
-                case .matched, .holding:
-                    // An isolate desktop is TREE-ONLY; nothing mints these
-                    // for the rail — but the switch stays exhaustive.
-                    mode = ""
-                    active = false
-                }
-                return Source(wsIndex: sec.sourceWorkspaceIndex ?? -1,
-                              sectionType: sec.sectionType, sectionID: sec.id,
-                              label: sectionDisplayLabel(index: i + 1, label: sec.label),
-                              mode: mode, windows: sec.windows, isActive: active)
-            }
-        }
-
         let unit = CGRect(x: 0, y: 0, width: 1, height: 1)
-        cells = sources.map { src in
+        cells = workspaces.enumerated().map { (i, ws) in
             var thumbs: [RailThumbVM] = []
             if screenFrame.width > 0 {
-                for win in src.windows {
+                for win in ws.windows {
                     guard let f = win.frame else { continue }
                     let n = scaledWindowRect(windowFrame: f,
                                              screenFrame: screenFrame,
@@ -381,9 +336,10 @@ public final class RailViewModel {
             }
             let ordered = readingOrder(hits)
             let kbOrder = ordered.compactMap { o in thumbs.firstIndex { $0.id == o.id } }
-            return RailCellVM(id: src.sectionID, wsIndex: src.wsIndex,
-                              sectionType: src.sectionType, caption: src.label,
-                              mode: src.mode, isActive: src.isActive,
+            return RailCellVM(id: SectionOrder.workspaceID(ws.index),
+                              wsIndex: ws.index,
+                              caption: sectionDisplayLabel(index: i + 1, label: ws.name),
+                              mode: ws.layoutMode, isActive: ws.isActive,
                               thumbs: thumbs, kbOrder: kbOrder)
         }
 
@@ -488,7 +444,7 @@ public final class RailViewModel {
     }
 
     /// Browse arrow along the strip axis: rotate the carousel one section
-    /// (circular, lenses included). Lifted → the new centre is the aim.
+    /// (circular). Lifted → the new centre is the aim.
     public func kbMoveSelection(dx: Int) {
         guard zoom == nil, !cells.isEmpty else { return }
         let order = sectionOrder
@@ -531,10 +487,7 @@ public final class RailViewModel {
     }
 
     private func kbLiftWindow() {
-        // A window inside a non-workspace hero is not move-liftable (no
-        // source WS, Decision 6).
-        guard drag == nil, !pointerBusy, let s = kbSelectedThumb,
-              s.cell.sectionType == .workspace else { return }
+        guard drag == nil, !pointerBusy, let s = kbSelectedThumb else { return }
         // Ghost at the BOTTOM cell's thumb size (small), the old lift feel;
         // hero-rect fallback when the strip thumb culled away.
         let size = stripThumbRect(cellID: s.cell.id, thumbIndex: s.thumbIndex)?.size
@@ -551,8 +504,7 @@ public final class RailViewModel {
     }
 
     private func kbLiftWorkspace() {
-        guard drag == nil, !pointerBusy, let cell = selectedCell,
-              cell.sectionType == .workspace else { return }
+        guard drag == nil, !pointerBusy, let cell = selectedCell else { return }
         drag = HostDrag(
             kind: .workspaceSwap(sourceCellID: cell.id, sourceWS: cell.wsIndex),
             location: cellAnchor(cell.id), targetCellID: nil,
@@ -560,7 +512,7 @@ public final class RailViewModel {
     }
 
     /// While lifted via keyboard, the carousel CENTRE is the drop target —
-    /// valid only on a workspace cell that isn't the source.
+    /// valid only on a cell that isn't the source.
     private func syncKbDragToSelection() {
         guard var d = drag, let cell = selectedCell else { return }
         let srcWS: Int
@@ -569,8 +521,7 @@ public final class RailViewModel {
         case .workspaceSwap(_, let s):    srcWS = s
         case .reorder:                    return   // mouse-only, never keyboard
         }
-        d.targetCellID = (cell.sectionType != .workspace || cell.wsIndex == srcWS)
-            ? nil : cell.id
+        d.targetCellID = cell.wsIndex == srcWS ? nil : cell.id
         d.location = cellAnchor(cell.id)
         drag = d
     }
@@ -600,9 +551,8 @@ public final class RailViewModel {
         }
         guard let cell = selectedCell else { return }
         if let s = kbSelectedThumb {
-            let home = windowHomeWS[s.thumb.id] ?? cell.wsIndex
             commitSwitch(targetSectionID: cell.id) { [weak self] in
-                self?.onPick?(.window(homeWorkspaceIndex: home,
+                self?.onPick?(.window(homeWorkspaceIndex: cell.wsIndex,
                                       pid: s.thumb.pid, windowID: s.thumb.id))
             }
         } else {
@@ -658,7 +608,7 @@ public final class RailViewModel {
         // write invalidates every cell that reads the hover.
         if hoverHeaderID != header?.id { hoverHeaderID = header?.id }
         if hoverID != cellID { hoverID = cellID }
-        let hand = header?.sectionType == .workspace
+        let hand = header != nil
         guard hand != hoverOpenHand else { return }
         hoverOpenHand = hand
         (hand ? NSCursor.openHand : NSCursor.arrow).set()
@@ -706,9 +656,8 @@ public final class RailViewModel {
     public func tapThumb(cellID: String, thumb: RailThumbVM) {
         guard zoom == nil, drag == nil else { return }
         guard let cell = cells.first(where: { $0.id == cellID }) else { return }
-        let home = windowHomeWS[thumb.id] ?? cell.wsIndex
         commitSwitch(targetSectionID: cellID) { [weak self] in
-            self?.onPick?(.window(homeWorkspaceIndex: home,
+            self?.onPick?(.window(homeWorkspaceIndex: cell.wsIndex,
                                   pid: thumb.pid, windowID: thumb.id))
         }
     }
@@ -726,14 +675,11 @@ public final class RailViewModel {
         // gate made this inert; the migration lost it). Refuse arm AND mutate.
         guard lastDrop == nil, lastSwap == nil else { return }
         if drag == nil {
-            // Only a WORKSPACE cell's thumb is move-draggable (Decision 6 —
-            // the old rail refused lens thumbs, unlike the grid), and the
-            // press must land on the thumb's VISIBLE part: a cell rotated
+            // The press must land on the thumb's VISIBLE part: a cell rotated
             // past the carousel clip stays hit-testable in SwiftUI, so the
             // viewport-gated `thumbAt` re-checks the start point.
             guard thumbAt(startLocation)?.thumb.id == thumb.id else { return }
-            guard let cell = cells.first(where: { $0.id == cellID }),
-                  cell.sectionType == .workspace else { return }
+            guard let cell = cells.first(where: { $0.id == cellID }) else { return }
             let size = stripThumbRect(cellID: cellID, thumbIndex: thumbIndex)?.size
                 ?? heroThumbRect(thumbIndex: thumbIndex)?.size
                 ?? CGSize(width: 96, height: 64)
@@ -773,12 +719,11 @@ public final class RailViewModel {
         }
     }
 
-    /// The workspace strip cell (≠ source) under `point` — a window move's
-    /// only valid landing (never the hero, never a lens cell), gated by the
-    /// carousel viewport like every strip hit.
+    /// The strip cell (≠ source) under `point` — a window move's only valid
+    /// landing (never the hero), gated by the carousel viewport like every
+    /// strip hit.
     private func moveTarget(at point: CGPoint, excludingWS: Int) -> String? {
-        guard let cell = stripCellAt(point),
-              cell.sectionType == .workspace, cell.wsIndex != excludingWS
+        guard let cell = stripCellAt(point), cell.wsIndex != excludingWS
         else { return nil }
         return cell.id
     }
@@ -790,10 +735,10 @@ public final class RailViewModel {
                                   startLocation: CGPoint) {
         guard zoom == nil else { return }
         if drag == nil {
-            // BOTH workspace + lens headers arm a reorder (the old rule); a
-            // keyboard lift in flight blocks the mouse (isKeyboard guard),
-            // and the press must land on the header's VISIBLE part (the
-            // viewport gate — same rule as the thumb drag).
+            // Any header arms a reorder; a keyboard lift in flight blocks
+            // the mouse (isKeyboard guard), and the press must land on the
+            // header's VISIBLE part (the viewport gate — same rule as the
+            // thumb drag).
             guard headerCellAt(startLocation)?.id == cellID else { return }
             drag = HostDrag(kind: .reorder(sourceCellID: cellID),
                             location: location, targetCellID: nil,
@@ -897,9 +842,9 @@ public final class RailViewModel {
             // gate defers reconciles into `pendingApply`, so re-applying
             // `self.workspaces` verbatim would resurrect stale data and
             // discard the newest snapshot.
-            let p = self.pendingApply ?? (self.workspaces, self.sections)
+            let p = self.pendingApply ?? self.workspaces
             self.pendingApply = nil
-            self.apply(workspaces: p.wss, sections: p.secs)
+            self.apply(workspaces: p)
         }
     }
 
