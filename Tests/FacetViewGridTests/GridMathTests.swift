@@ -129,8 +129,9 @@ struct GridMathTests {
 /// that it passes `available = size − 2·pad` with the kit's private
 /// `pad`/`gap` (= `Space.md`, which `GridContentView` mirrors), and the cell
 /// frames the layout then reports through the `GridGeomKey` preference into
-/// `GridViewModel.cellFrames`. Those come only from a live SwiftUI layout
-/// pass, so they stay with the VM gate.
+/// `GridViewModel.cellFrames`. Those come only from a SwiftUI layout pass:
+/// `GridGeometryRenderTests` hosts the real view for the drag-ghost case
+/// (t-67hz ⑤), and the fit itself stays with the VM gate.
 struct GridFitMetricsTests {
 
     /// The kit's spacing token, exactly as `GridContentView` passes it.
