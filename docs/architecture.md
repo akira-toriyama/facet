@@ -93,9 +93,15 @@ owns. The per-view wiring:
 
 The tree's search field is sill's AppKit `ThemedTextField`
 (`ThemeKit`); palettes come from sill's `Palette` / `PaletteKit`
-(the `pal` var), and every `[border]` frame is sill's
-`AnimatedBorderView`. Which sill product each target links is
-declared (with the bump-risk record) in `Package.swift`.
+(the `pal` var), and the grid's and the rail's `[border]` frames are
+sill's `AnimatedBorderView` — the tree's border is still a `CALayer`
+driven by facet's own `BorderFX`. Which sill product each target links
+is declared (with the bump-risk record) in `Package.swift`.
+
+What each surface can do today, and which of them still render through
+facet's own AppKit classes, is listed in
+[capabilities.md](capabilities.md) — the baseline the rest of the sill
+migration is measured against.
 
 ## Milestones
 
