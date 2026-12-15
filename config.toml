@@ -86,6 +86,9 @@ auto-promote = true
 # keyboard-nav outline) with a complementary secondary accent
 # (status badges).
 #
+# A selection follows; `facet --help` lists every name, and editor
+# completion (config.schema.json) offers them all.
+#
 # Dark, monospace (editor-style):
 #   "terminal"         — classic green-on-black; emerald text + amber
 #                        accent. The default.
