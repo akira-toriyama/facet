@@ -120,9 +120,26 @@ final class EditPopover {
                 let id = ObjectIdentifier(obj), kind = "\(type(of: obj))"
                 MainActor.assumeIsolated {
                     guard let panel = self?.panel, id != ObjectIdentifier(panel) else { return }
-                    let frame = NSApp.windows.first { ObjectIdentifier($0) == id }?.frame
-                    Log.debug("editPopover: \(kind) at \(frame.map { "\($0)" } ?? "?") took key")
+                    let w = NSApp.windows.first { ObjectIdentifier($0) == id }
+                    Log.debug("editPopover: \(kind) took key — \(w.map { Self.describe($0) } ?? "not in NSApp.windows")")
                 }
+            },
+            // When a window that took key lets it go, or closes.
+            nc.addObserver(forName: NSWindow.didResignKeyNotification, object: nil,
+                           queue: .main) { [weak self] n in
+                guard let object = n.object else { return }
+                let obj = object as AnyObject
+                let id = ObjectIdentifier(obj), kind = "\(type(of: obj))"
+                MainActor.assumeIsolated {
+                    guard let panel = self?.panel, id != ObjectIdentifier(panel) else { return }
+                    Log.debug("editPopover: \(kind) let key go")
+                }
+            },
+            nc.addObserver(forName: NSWindow.willCloseNotification, object: nil,
+                           queue: .main) { n in
+                guard let object = n.object else { return }
+                let kind = "\(type(of: object as AnyObject))"
+                Log.debug("editPopover: \(kind) closes")
             },
             nc.addObserver(forName: NSApplication.didResignActiveNotification, object: nil,
                            queue: .main) { _ in Log.debug("editPopover: facet went inactive") },
@@ -136,6 +153,20 @@ final class EditPopover {
             Log.debug("editPopover keyDown \(e.keyCode) → \(target), first responder \(responder)")
             return e
         }
+    }
+
+    /// Enough about a foreign window to name its owner: the framework its
+    /// class ships in, where it sits, whether it takes the mouse, and what
+    /// it holds.
+    private static func describe(_ w: NSWindow) -> String {
+        let cls: AnyClass = type(of: w)
+        let content = w.contentView.map { v in
+            "\(type(of: v))[" + v.subviews.prefix(4).map { "\(type(of: $0))" }.joined(separator: ",") + "]"
+        } ?? "none"
+        return "from \(Bundle(for: cls).bundlePath), frame \(w.frame), level \(w.level.rawValue), "
+            + "visible \(w.isVisible), ignoresMouse \(w.ignoresMouseEvents), alpha \(w.alphaValue), "
+            + "style \(w.styleMask.rawValue), title \"\(w.title)\", content \(content), "
+            + "first responder \(w.firstResponder.map { "\(type(of: $0))" } ?? "none")"
     }
 
     private func stopTrace() {
