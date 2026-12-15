@@ -1,0 +1,147 @@
+// The window both inline editors live in — the tag editor (`TagEditPanel`)
+// and the section editor (`SectionRenamePanel`).
+//
+// AppKit stops at the window shell (sill floor 2): a `makeWindowShell` panel
+// with SwiftUI inside. What the shell is asked for, and why:
+//
+//   • keyMode `.always` — the field takes key + IME. The Controller makes the
+//     app regular + active around show / close (the activation dance), so the
+//     panel can take key without stealing it from another app.
+//   • level `.popUpMenu` — above the tree panel it was opened from.
+//   • hidesOnDeactivate — a key-taking editor makes no sense behind another
+//     app: Cmd-Tab away hides it, coming back shows it again (AppKit does
+//     both). A click in another app closes it outright (the global monitor).
+//
+// The content's height follows the SwiftUI layout: the card reports its
+// height (`EditPopoverCard`) and the window resizes with its TOP edge pinned
+// (the anchor), clamped on screen. Width is fixed per show by the caller. The
+// host is an `NSHostingController` with no sizing options, so the window's
+// frame is only ever set here (a self-sizing host would grow it from the
+// bottom-left first).
+
+import AppKit
+import Observation
+import SwiftUI
+import ThemeKit
+import ThemeKitUI
+
+@MainActor
+final class EditPopover {
+    let panel: ShellPanel
+    private let host: NSViewController
+    private let dismiss = ShellDismissMonitor()
+    private var globalClick: Any?
+
+    /// Build the shell around `content` (which fixes its own width), its
+    /// top-left at the popup placement for `anchor` (flipped up at the screen
+    /// bottom). `outsideClickCloses` is consulted on every outside click:
+    /// false keeps the panel (a child menu of the panel is up and owns the
+    /// click).
+    init<Content: View>(content: Content, anchor: NSPoint,
+                        outsideClickCloses: @escaping @MainActor @Sendable () -> Bool,
+                        onOutsideClick: @escaping @MainActor @Sendable () -> Void) {
+        var spec = WindowShellSpec(keyMode: .always, level: .popUpMenu)
+        spec.hidesOnDeactivate = true
+        panel = makeWindowShell(spec)
+        let hc = NSHostingController(rootView: content)
+        hc.sizingOptions = []            // the popover sizes the window, not the host
+        host = hc
+        // The first frame is the content's real size, so the panel never shows
+        // at a guess and the placement flips on the true height.
+        let fit = hc.sizeThatFits(in: CGSize(width: CGFloat.greatestFiniteMagnitude,
+                                             height: CGFloat.greatestFiniteMagnitude))
+        let size = NSSize(width: max(fit.width, 1), height: max(fit.height, 1))
+        panel.contentViewController = hc
+        panel.setFrame(NSRect(origin: placePopupOrigin(anchor: anchor, size: size), size: size),
+                       display: false)
+        // Lay out now so the SwiftUI field exists (its handle attaches) before show.
+        hc.view.layoutSubtreeIfNeeded()
+
+        dismiss.start(panel: panel, onEscape: false, onOutsideClick: true) {
+            if outsideClickCloses() { onOutsideClick() }
+        }
+        // A click in ANOTHER app: the local monitor never sees it.
+        globalClick = NSEvent.addGlobalMonitorForEvents(
+            matching: [.leftMouseDown, .rightMouseDown]) { _ in
+                MainActor.assumeIsolated {
+                    if outsideClickCloses() { onOutsideClick() }
+                }
+            }
+    }
+
+    func show() {
+        panel.makeKeyAndOrderFront(nil)
+    }
+
+    /// The content's laid-out height changed: resize with the top edge pinned.
+    func contentHeightChanged(_ height: CGFloat) {
+        guard height > 0, abs(height - panel.frame.height) > 0.5 else { return }
+        var f = panel.frame
+        let top = f.maxY
+        f.size.height = height
+        f.origin.y = clampTopPinnedY(top: top, height: height)
+        panel.setFrame(f, display: true)
+        panel.invalidateShadow()
+    }
+
+    /// A point in the content's coordinates (top-left origin, y down) on screen.
+    func screenPoint(fromContent p: CGPoint) -> NSPoint {
+        NSPoint(x: panel.frame.minX + p.x, y: panel.frame.maxY - p.y)
+    }
+
+    func close() {
+        dismiss.stop()
+        if let g = globalClick { NSEvent.removeMonitor(g) }
+        globalClick = nil
+        panel.orderOut(nil)
+    }
+}
+
+/// The card both editors draw: the theme's surface, a 1.5pt `primary` frame
+/// (the panel chrome — the tree panel's frame colour), the content padded
+/// inside. Reports its laid-out height so the window can follow it.
+struct EditPopoverCard<Content: View>: View {
+    let palette: ResolvedPalette
+    let width: CGFloat
+    let onHeight: (CGFloat) -> Void
+    @ViewBuilder let content: () -> Content
+
+    static var padX: CGFloat { 12 }
+    static var padV: CGFloat { 10 }
+    static var radius: CGFloat { 9 }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) { content() }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, Self.padX)
+            .padding(.vertical, Self.padV)
+            .background {
+                ThemedBackdropView(palette: palette,
+                                   in: RoundedRectangle(cornerRadius: Self.radius, style: .continuous),
+                                   fill: .solid)
+            }
+            .overlay {
+                RoundedRectangle(cornerRadius: Self.radius, style: .continuous)
+                    .inset(by: 0.75)
+                    .stroke(Color(nsColor: palette.primary), lineWidth: 1.5)
+            }
+            .frame(width: width)
+            .fixedSize(horizontal: false, vertical: true)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { onHeight($0) }
+            .coordinateSpace(.named(EditPopoverSpace.name))
+    }
+}
+
+/// The content coordinate space both editors measure their lists in, so a
+/// row can anchor a menu on screen (`EditPopover.screenPoint(fromContent:)`).
+enum EditPopoverSpace {
+    static let name = "facet.editPopover"
+}
+
+extension ResolvedPalette {
+    /// A SwiftUI font from the theme's font factory (keeps `FontKind`).
+    /// Named apart from the stored `font` (the theme's `FontKind`).
+    func swiftUIFont(_ size: CGFloat, _ weight: NSFont.Weight = .regular) -> Font {
+        Font(uiFont(size, weight) as CTFont)
+    }
+}

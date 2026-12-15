@@ -205,10 +205,18 @@ FACET_DEBUG=1 .build/release/facet 2>&1 | tee /tmp/facet-bug-$(date +%H%M%S).log
   `kAXTitle` directly, short-TTL cached, only off-main. Don't
   assume `Window.title` is populated by the backend alone.
   (Memory: [[window-titles-ax-resolved]].)
-- **`FlippedClipView` is used for every scroll view from day
-  one**. Non-flipped `NSClipView` causes intermittent grip-drag
-  failures (memory [[grid-branch-grip-intermittent]]). Don't wait
-  to "hit the bug" before adopting it.
+- **No `NSScrollView` is left in facet** — every list scrolls inside
+  sill's `ThemedListView` (the tree since #448 / t-67th, the tag and
+  section editors since t-2d89), so `FlippedClipView` and facet's own
+  `ThemedScroller` are gone. A list that seems to need an AppKit scroll
+  view is a sill gap, not a facet class.
+- **The tag editor and the section editor are a state machine under a
+  SwiftUI skin** (t-2d89). What a gesture does lives in the pure
+  `TagEditState` / `SectionEditState` (`FacetView`, pinned by their
+  tests); `TagEditPanel` / `SectionRenamePanel` render it on sill parts
+  in an `EditPopover` shell and carry out the returned effect. A field
+  rewrite goes through the field's `ThemedTextFieldHandle`, which
+  refuses while the IME composes — so does a row click.
 - **The drag-state lifecycle is a backend round-trip flag**, not a
   mouse-event flag. Don't clear it on `mouseUp` — clear it when the
   backend confirms the move. Memory:

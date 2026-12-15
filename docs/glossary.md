@@ -960,13 +960,6 @@ EventSource hot paths.
   `FACET_DEBUG`
 - **Don't call it:** verbose log, trace log
 
-### `FlippedClipView`
-The `NSClipView` subclass used since day one. A non-flipped clip view
-makes grip-drags fail sporadically (memory
-`[[grid-branch-grip-intermittent]]`). **Installed in every scroll view
-from day one.**
-- **Don't call it:** custom clip view, fixed clip view
-
 ### drag-state lifecycle
 Drag state **clears on backend round-trip completion** (never on
 `mouseUp`).
