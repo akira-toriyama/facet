@@ -242,7 +242,7 @@ content; writing only sections implies this type) or `isolate`.
 Was the concept of **a window belonging to NO [[facet workspace]]**
 (`WindowSlot.workspace == nil`). **A dead word.** **facet could never
 create an orphan** — the only producer `setOrphan`'s only caller
-`orphanWindow` had had **zero callers** since t-qtpx removed ws→lens DnD.
+`orphanWindow` was left with **zero callers** once t-qtpx removed ws→lens DnD.
 So the orphan set was **provably empty for two releases**, six modules
 carried plumbing for it, and the tree kept drawing a **permanently empty
 section** (the [[unassigned]] receptacle) — the same defect class as
