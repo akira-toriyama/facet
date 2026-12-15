@@ -88,7 +88,8 @@ let package = Package(
         //   10.2.0 (minor) ThemeKitUI `GridCellState.isGhost`, which the
         //          grid's geometry report skips (sill#248, t-67hz ⑤); 10.1.0
         //          added the ThemeKit / ThemeKitUI overlay shell (sill#247)
-        //   10.3.0 (minor) ThemeKit `WindowShellSpec.resizable` (the tree
+        //   10.3.0 (minor) DaemonKit (not linked here; sill#249)
+        //   10.4.0 (minor) ThemeKit `WindowShellSpec.resizable` (the tree
         //          panel's shell) and ThemeKitUI `LinePetsView(lapSeconds:)`
         //          (the tree's pets), with Effects `linePetSpeed`
         //          (sill#250, t-yv9m)
@@ -102,7 +103,7 @@ let package = Package(
         // For local, atomic sill↔facet editing, temporarily swap this for
         // `.package(path: "../sill")`.
         .package(url: "https://github.com/akira-toriyama/sill.git",
-                 .upToNextMinor(from: "10.3.0")),
+                 .upToNextMinor(from: "10.4.0")),
         // swift-toml-edit — the family's ONE TOML implementation. It was
         // sill's in-tree `Toml` until sill 0.11.0 moved it into its own repo;
         // FacetCore takes `Toml` (pure, Foundation-only) from here now. The
