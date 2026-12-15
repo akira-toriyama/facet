@@ -32,11 +32,14 @@ final class EditPopover {
     private let host: NSViewController
     private let dismiss = ShellDismissMonitor()
     private var globalClick: Any?
-    // FACET_DEBUG trace: the panel's key edges, and where each key lands while
-    // it is up. An editor whose keys go nowhere shows here as a keyDown routed
-    // to another window, or no keyDown at all.
+    // FACET_DEBUG trace: the panel's key edges, and where each key and each
+    // mouse-down lands while it is up. An editor whose keys go nowhere shows
+    // here as a keyDown routed to another window, or no keyDown at all; a row
+    // right-click that opens nothing, as a mouse-down on another window, or
+    // one taken while facet is not the active app.
     private var keyEdges: [NSObjectProtocol] = []
     private var keyTrace: Any?
+    private var pointerTrace: Any?
 
     /// Build the shell around `content` (which fixes its own width), its
     /// top-left at the popup placement for `anchor` (flipped up at the screen
@@ -78,6 +81,11 @@ final class EditPopover {
 
     func show() {
         panel.makeKeyAndOrderFront(nil)
+        if debugMode {
+            let pointer = NSEvent.mouseLocation
+            Log.debug("editPopover shown at \(panel.frame), pointer \(pointer) "
+                      + "\(panel.frame.contains(pointer) ? "inside" : "outside"), facet active \(NSApp.isActive)")
+        }
     }
 
     /// The content's laid-out height changed: resize with the top edge pinned.
@@ -153,6 +161,16 @@ final class EditPopover {
             Log.debug("editPopover keyDown \(e.keyCode) → \(target), first responder \(responder)")
             return e
         }
+        pointerTrace = NSEvent.addLocalMonitorForEvents(
+            matching: [.leftMouseDown, .rightMouseDown]) { [weak self] e in
+            let target = e.window == nil ? "no window"
+                : e.window === self?.panel ? "the editor" : "\(type(of: e.window!))"
+            let screen = e.window.map { $0.convertPoint(toScreen: e.locationInWindow) } ?? NSEvent.mouseLocation
+            let button = e.type == .rightMouseDown ? "rightMouseDown" : "leftMouseDown"
+            Log.debug("editPopover \(button) at \(screen) → \(target), facet active \(NSApp.isActive) "
+                      + "t=\(String(format: "%.3f", e.timestamp))")
+            return e
+        }
     }
 
     /// Enough about a foreign window to name its owner: the framework its
@@ -174,6 +192,8 @@ final class EditPopover {
         keyEdges = []
         if let t = keyTrace { NSEvent.removeMonitor(t) }
         keyTrace = nil
+        if let t = pointerTrace { NSEvent.removeMonitor(t) }
+        pointerTrace = nil
     }
 }
 
