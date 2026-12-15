@@ -200,7 +200,9 @@ Layout modes: `bsp`, `stack`, `master-left`, `master-right`, `master-top`,
 `master-bottom`, `master-center`, `grid`, `spiral`, `float`.
 
 Known drift at this baseline: `--help` lists 13 themes, one of them retired
-(`catppuccin-latte`), while sill 9.0.0 ships 35 plus `random`.
+(`catppuccin-latte`), while sill 9.0.0 ships 35 plus `random`. Fixed by t-z4p5:
+`--help` now builds the list from sill's `canonicalThemeNames`
+(`Sources/FacetCore/CLIHelp.swift`, held by `CLIHelpTests`).
 
 ## 7. Configuration keys
 

@@ -67,9 +67,9 @@ workspace header to swap the two workspaces' contents (the workspace
 slots themselves don't move, so hotkey numbering is preserved). No
 modifier keys.
 
-All views share the same backend and the same theme
-(35 built-in themes — terminal, chomp, rainbow, dracula, github-dark,
-catppuccin-mocha, … plus `random` — live toggleable).
+All views share the same backend and the same theme, switchable live:
+any of sill's built-in themes, or `random` (`facet --help` lists every
+name).
 
 ## Layouts
 
@@ -352,10 +352,8 @@ edits for you.
 
 Frequently-touched keys:
 
-- `[theme] name` — 35 themes, including: `terminal` (default) / `chomp` /
-  `rainbow` / `cobalt2` / `shades-of-purple` / `tokyo-hack` /
-  `github-dark` / `dracula` / `catppuccin-mocha` / `gruvbox` /
-  `github-light` / `system`, plus `random`
+- `[theme] name` — any name `facet --help` lists under `--theme`
+  (`terminal` is the default), or `random`
   (picks one at each launch / `--reload`, excluding `system`)
 - `[tree]` table — `preview-mode` (`popover` / `mirror`), plus the
   panel geometry seed `pos-x` / `pos-y` / `width` / `height` (screen
@@ -625,7 +623,7 @@ facet query --tags                # every tag currently in use, as a sorted
 facet config --validate           # lint the config file
 
 # Server controls
-facet --theme NAME                # 35 themes + random (terminal, chomp, …; see config.toml)
+facet --theme NAME                # session-only theme (--help lists every NAME)
 facet --reload                    # re-read config.toml + apply
                                   # (theme / preview-mode)
 facet --quit                      # terminate the running server
