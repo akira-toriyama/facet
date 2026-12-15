@@ -1,13 +1,5 @@
 // Tag-edit panel — per-window checklist (R10) + tag-manage mode (`t`, R11/C1).
 //
-// The twin of `PopupMenu`: a singleton (`TagEditPanel.shared`) drawn purely
-// with `pal`, flipped at the screen edge, and closed on Esc / outside-click /
-// a click on any other row. Unlike `PopupMenu` it hosts a real `NSTextField`
-// (the filter / new-tag-name box) so it must be able to take key + IME — it
-// is a `KeyablePanel` (`wantsKey = true`) and the Controller flips the app to
-// a regular, active app around show()/close() (the activation-policy dance the
-// tree panel already uses for keyboard nav).
-//
 // Two modes share this one UI:
 //
 //   • WINDOW mode (`show`, R10) — the per-window checklist opened from the
@@ -17,339 +9,51 @@
 //
 //   • MANAGE mode (`showManage`, the `t` key, R11/C1) — tag-VOCABULARY editing
 //     not tied to a window. Header = "Tags"; rows are tag names (no checkbox);
-//     a selected row → Enter / right-click → a themed `PopupMenu` [Rename,
+//     Return / click / right-click on a row → a themed `PopupMenu` [Rename,
 //     Delete]. Rename turns the filter field into an inline editor; Delete is
 //     immediate (no confirm). NO "+ Create": under the free-form `Set<String>`
 //     model a tag exists only while a window carries it, so creating a tag is
 //     the WINDOW mode's job (tagging a window) — an orphan vocabulary entry
 //     would just vanish on the next reconcile.
 //
-// Restored from the pre-pivot panel (deleted in #319) and adapted to the
-// `Set<String>` model. v1 is NAME ONLY (no colour / description).
+// Built from sill parts (t-2d89): the window is a `makeWindowShell` panel
+// (`EditPopover`), the content SwiftUI — `ThemedTextFieldView` (the IME edit
+// core, driven through its `ThemedTextFieldHandle` when the panel rewrites the
+// field) over a `ThemedListView`. What every gesture does lives in the pure
+// `TagEditState`; this file renders it and carries out its effects.
+//
+// The panel takes key + IME, so the Controller flips the app to a regular,
+// active app around show() / close() (the activation-policy dance the tree
+// panel already uses for keyboard nav). `onClose` fires exactly once on any
+// close path so the Controller can undo it.
 
 import AppKit
+import Observation
+import SwiftUI
 import FacetCore
-
-/// One rendered row of the list.
-enum TagEditRow {
-    case tag(name: String, checked: Bool)
-    case create(name: String)
-}
-
-// MARK: - List view (the scrollable rows)
-
-/// Draws the rows with `pal`, mirroring `PopupMenuView`'s row / selection
-/// look. Hover and keyboard selection are one highlight (the pick-one-menu
-/// model). In WINDOW mode each row carries a checkbox; in MANAGE mode rows are
-/// name-only and right-click reports a context request.
-final class TagEditListView: NSView {
-    var rows: [TagEditRow] = []
-    var sel: Int = 0
-    var palette: ResolvedPalette = resolve(.terminal)
-    var manage = false                          // name-only rows (no checkbox)
-    var onPick: ((Int) -> Void)?
-    var onContext: ((Int) -> Void)?             // right-click a row (manage)
-    var onHover: ((Int) -> Void)?
-
-    static let rowH: CGFloat = 28
-    static let padX: CGFloat = 12
-
-    override var isFlipped: Bool { true }
-
-    func contentHeight() -> CGFloat {
-        CGFloat(max(rows.count, 1)) * Self.rowH
-    }
-
-    private func rowIndex(at p: NSPoint) -> Int? {
-        let i = Int(p.y / Self.rowH)
-        return (i >= 0 && i < rows.count) ? i : nil
-    }
-
-    override func draw(_ dirty: NSRect) {
-        let para = NSMutableParagraphStyle()
-        para.lineBreakMode = .byTruncatingTail
-
-        guard !rows.isEmpty else {
-            // Empty + empty filter: a quiet hint, not a blank box.
-            let a: [NSAttributedString.Key: Any] = [
-                .font: uiFont(12, .regular),
-                .foregroundColor: palette.muted,
-                .paragraphStyle: para,
-            ]
-            (manage ? "No tags" as NSString : "Type to create a tag" as NSString).draw(
-                in: NSRect(x: Self.padX, y: 6,
-                           width: bounds.width - Self.padX * 2,
-                           height: Self.rowH - 6),
-                withAttributes: a)
-            return
-        }
-
-        let boxSide: CGFloat = 14
-        for (i, row) in rows.enumerated() {
-            let r = NSRect(x: 0, y: CGFloat(i) * Self.rowH,
-                           width: bounds.width, height: Self.rowH)
-            if i == sel {
-                // Tag UI uses the `secondary` accent throughout (selection
-                // outline, checked box / text, the Create row), matching the
-                // tree's tag chips + the menus' TAGS section. Layout stays
-                // `primary`.
-                let pill = r.insetBy(dx: 4, dy: 2)
-                palette.secondary.withAlphaComponent(0.16).setFill()
-                NSBezierPath(roundedRect: pill, xRadius: 6, yRadius: 6).fill()
-                palette.secondary.setStroke()
-                let o = NSBezierPath(roundedRect: pill.insetBy(dx: 1, dy: 1),
-                                     xRadius: 6, yRadius: 6)
-                o.lineWidth = 1.5; o.stroke()
-            }
-            let boxY = r.minY + (Self.rowH - boxSide) / 2
-            let boxRect = NSRect(x: Self.padX, y: boxY,
-                                 width: boxSide, height: boxSide)
-            // Text after the checkbox / `+` gutter, EXCEPT a manage-mode tag
-            // row (no checkbox) sits flush left at `padX`.
-            func textRect(from x: CGFloat) -> NSRect {
-                NSRect(x: x, y: r.minY + 5,
-                       width: r.width - x - Self.padX, height: Self.rowH - 6)
-            }
-            let gutterX = Self.padX + boxSide + 8
-            switch row {
-            case let .tag(name, checked):
-                let textRect = textRect(from: manage ? Self.padX : gutterX)
-                if !manage {
-                    let box = NSBezierPath(roundedRect: boxRect,
-                                           xRadius: 3, yRadius: 3)
-                    if checked {
-                        palette.secondary.setFill(); box.fill()
-                        ("✓" as NSString).draw(
-                            in: boxRect.offsetBy(dx: 2.5, dy: 0.5),
-                            withAttributes: [.font: uiFont(11, .bold),
-                                             .foregroundColor: palette.background ?? .white])
-                    } else {
-                        palette.muted.setStroke(); box.lineWidth = 1; box.stroke()
-                    }
-                }
-                // A `tag` glyph stands in for the `#` prefix, then the bare
-                // name. Always `secondary` (tags); checked adds weight.
-                let emph = !manage && checked
-                var nameX = textRect.minX
-                if let tagIcon = IconResolver.resolve(
-                    "SF:tag", pointSize: 12, color: palette.secondary,
-                    scale: .medium) {
-                    let ih = min(tagIcon.size.height, 13)
-                    let iw = tagIcon.size.width * (ih / max(tagIcon.size.height, 1))
-                    tagIcon.draw(in: NSRect(
-                        x: textRect.minX,
-                        y: textRect.minY + (textRect.height - ih) / 2,
-                        width: iw, height: ih))
-                    nameX = textRect.minX + iw + 5
-                }
-                (name as NSString).draw(
-                    in: NSRect(x: nameX, y: textRect.minY,
-                               width: textRect.maxX - nameX, height: textRect.height),
-                    withAttributes: [
-                        .font: uiFont(13, emph ? .semibold : .regular),
-                        .foregroundColor: palette.secondary,
-                        .paragraphStyle: para,
-                    ])
-            case let .create(name):
-                ("+" as NSString).draw(
-                    in: boxRect.offsetBy(dx: 2, dy: -1),
-                    withAttributes: [.font: uiFont(15, .bold),
-                                     .foregroundColor: palette.secondary])
-                ("Create \"#\(name)\"" as NSString).draw(
-                    in: textRect(from: gutterX),
-                    withAttributes: [
-                        .font: uiFont(13, .semibold),
-                        .foregroundColor: palette.secondary,
-                        .paragraphStyle: para,
-                    ])
-            }
-        }
-    }
-
-    override func updateTrackingAreas() {
-        super.updateTrackingAreas()
-        trackingAreas.forEach(removeTrackingArea)
-        addTrackingArea(NSTrackingArea(
-            rect: .zero,
-            options: [.activeAlways, .inVisibleRect, .mouseMoved],
-            owner: self))
-    }
-
-    override func mouseMoved(with e: NSEvent) {
-        if let i = rowIndex(at: convert(e.locationInWindow, from: nil)),
-           i != sel { onHover?(i) }
-    }
-
-    override func mouseUp(with e: NSEvent) {
-        if let i = rowIndex(at: convert(e.locationInWindow, from: nil)) {
-            onPick?(i)
-        }
-    }
-
-    override func rightMouseDown(with e: NSEvent) {
-        if let i = rowIndex(at: convert(e.locationInWindow, from: nil)) {
-            onContext?(i)
-        }
-    }
-}
-
-// MARK: - Container (card background + header, hosts field & list)
-
-/// The panel's content view: draws the rounded card, the header, the
-/// filter-box outline and the divider. The filter `NSTextField` and the list
-/// scroll view are subviews. WINDOW header = app icon + app name / title;
-/// MANAGE header = a single "Tags" line. During an inline rename the filter
-/// glyph turns into a pencil.
-final class TagEditContainerView: NSView {
-    var appName = ""
-    var title = ""
-    var icon: NSImage?
-    var palette: ResolvedPalette = resolve(.terminal)
-    var manage = false
-    var renaming = false                        // pencil glyph instead of ⌕
-    var hint: String?                           // brief validation hint
-
-    static let padX: CGFloat = 12
-    static let padV: CGFloat = 10
-    static let iconSize: CGFloat = 28           // matches the tree's app icon
-    static let fieldH: CGFloat = 30
-    static let fieldGap: CGFloat = 8
-
-    /// Header band height: a single compact title line when there's no app
-    /// icon (manage "Tags"), the taller icon + two-line block in window mode.
-    var headerH: CGFloat { icon == nil ? 24 : 40 }
-
-    override var isFlipped: Bool { true }
-
-    /// Top of the filter box (below the header band).
-    var fieldTop: CGFloat { Self.padV + headerH + Self.fieldGap }
-    /// Top of the list area (below the filter box + divider).
-    var listTop: CGFloat { fieldTop + Self.fieldH + Self.fieldGap }
-
-    override func draw(_ dirty: NSRect) {
-        // Card. Accent border (1.5pt) like the main panel — always `primary`
-        // (the frame is panel chrome; only the contents are secondary).
-        let bg = palette.background ?? NSColor.windowBackgroundColor
-        let card = NSBezierPath(
-            roundedRect: bounds.insetBy(dx: 0.75, dy: 0.75),
-            xRadius: 9, yRadius: 9)
-        bg.setFill(); card.fill()
-        palette.primary.setStroke(); card.lineWidth = 1.5; card.stroke()
-
-        let para = NSMutableParagraphStyle()
-        para.lineBreakMode = .byTruncatingTail
-
-        if manage || icon == nil {
-            // Compact panel TITLE — manage "Tags" (secondary, names the tag
-            // vocabulary) or the window app name when no icon resolved.
-            let titleText = manage ? "Tags" : appName
-            (titleText as NSString).draw(
-                in: NSRect(x: Self.padX, y: Self.padV + (headerH - 18) / 2,
-                           width: bounds.width - Self.padX * 2, height: 18),
-                withAttributes: [.font: uiFont(13, manage ? .bold : .semibold),
-                                 .foregroundColor: manage ? palette.secondary
-                                                          : palette.foreground,
-                                 .paragraphStyle: para])
-        } else {
-            // Mirror the tree window row: app icon + app name / title.
-            let iconY = Self.padV + (headerH - Self.iconSize) / 2
-            icon?.draw(in: NSRect(x: Self.padX, y: iconY,
-                                  width: Self.iconSize, height: Self.iconSize))
-            let tx = Self.padX + Self.iconSize + 8
-            let textW = max(bounds.width - tx - Self.padX, 0)
-            let hasTitle = !title.isEmpty
-            let appY = hasTitle ? Self.padV + 3
-                                : Self.padV + (headerH - 18) / 2
-            (appName as NSString).draw(
-                in: NSRect(x: tx, y: appY, width: textW, height: 18),
-                withAttributes: [.font: uiFont(13, .semibold),
-                                 .foregroundColor: palette.foreground,
-                                 .paragraphStyle: para])
-            if hasTitle {
-                (title as NSString).draw(
-                    in: NSRect(x: tx, y: Self.padV + 21, width: textW, height: 15),
-                    withAttributes: [.font: uiFont(11, .regular),
-                                     .foregroundColor: palette.muted,
-                                     .paragraphStyle: para])
-            }
-        }
-
-        // Filter box
-        let fieldBox = NSRect(x: Self.padX, y: fieldTop,
-                              width: bounds.width - Self.padX * 2,
-                              height: Self.fieldH)
-        let fb = NSBezierPath(roundedRect: fieldBox, xRadius: 7, yRadius: 7)
-        (bg.blended(withFraction: 0.06, of: .white) ?? bg).setFill(); fb.fill()
-        palette.border.setStroke(); fb.lineWidth = 1; fb.stroke()
-        // SF `pencil` during an inline rename, else `magnifyingglass` — the
-        // search/filter affordance (matches the tree's SearchBar + PopupMenu).
-        if let icon = IconResolver.resolve(
-            renaming ? "SF:pencil" : "SF:magnifyingglass",
-            pointSize: 13, color: palette.muted) {
-            let isz = icon.size
-            icon.draw(in: NSRect(x: Self.padX + 8,
-                                 y: fieldTop + (Self.fieldH - isz.height) / 2,
-                                 width: isz.width, height: isz.height))
-        }
-        if let hint, !hint.isEmpty {
-            let hp = NSMutableParagraphStyle()
-            hp.alignment = .right
-            hp.lineBreakMode = .byTruncatingTail
-            (hint as NSString).draw(
-                in: NSRect(x: Self.padX + 10, y: fieldTop + 9,
-                           width: fieldBox.width - 20, height: 14),
-                withAttributes: [.font: uiFont(10, .regular),
-                                 .foregroundColor: palette.secondary,
-                                 .paragraphStyle: hp])
-        }
-        // Divider above the list
-        let sy = listTop - Self.fieldGap / 2
-        palette.border.setStroke()
-        let sp = NSBezierPath()
-        sp.move(to: NSPoint(x: Self.padX, y: sy))
-        sp.line(to: NSPoint(x: bounds.width - Self.padX, y: sy))
-        sp.stroke()
-    }
-}
+import ThemeKit
+import ThemeKitUI
 
 @MainActor
-public final class TagEditPanel: NSObject, NSTextFieldDelegate {
+public final class TagEditPanel {
     public static let shared = TagEditPanel()
 
-    private var panel: KeyablePanel?
-    private weak var container: TagEditContainerView?
-    private var field: NSTextField?
-    private weak var listView: TagEditListView?
-    private weak var scroll: NSScrollView?
-    private var monitors: [Any] = []
+    private var popover: EditPopover?
+    private var model: TagEditModel?
+    /// The text the field is known to hold — what the user typed last, or what
+    /// the panel last wrote. A gesture that changes `state.fieldText` rewrites
+    /// the field only when the two differ.
+    private var shownText = ""
 
-    // Shared list state.
-    private var manage = false
-    /// Whether the filter field offers a "+ Create" row. On for window mode;
-    /// OFF for manage (creating an orphan vocabulary tag is meaningless under
-    /// the `Set<String>` model — see the header note).
-    private var allowCreate = true
-    private var allTags: [String] = []
-    private var checked: Set<String> = []       // window mode only
-    private var palette: ResolvedPalette = resolve(.terminal)
-
-    // Window-mode callbacks (R10).
     private var onToggle: ((String, Bool) -> Void)?
     private var onCreate: ((String) -> Void)?
-    // Manage-mode callbacks (R11/C1).
     private var onRename: ((String, String) -> Void)?
     private var onDelete: ((String) -> Void)?
     private var onCloseCB: (() -> Void)?
 
-    // Manage-mode sub-state.
-    private var renaming: String?               // tag being renamed (old name)
-    private var closing = false
+    public var isOpen: Bool { popover != nil }
 
-    private static let maxVisibleRows = 10
-
-    public var isOpen: Bool { panel != nil }
-
-    private override init() { super.init() }
+    private init() {}
 
     /// WINDOW mode (R10): the per-window checklist anchored at `screenPt`.
     /// `allTags` is the union of tags currently in use; `checkedTags` is the
@@ -365,22 +69,18 @@ public final class TagEditPanel: NSObject, NSTextFieldDelegate {
                      onCreate: @escaping (String) -> Void,
                      onClose: @escaping () -> Void) {
         close()
-        manage = false
-        allowCreate = true
-        self.allTags = allTags
-        self.checked = checkedTags
-        self.palette = palette
         self.onToggle = onToggle
         self.onCreate = onCreate
-        self.onRename = nil
-        self.onDelete = nil
         self.onCloseCB = onClose
-        present(at: screenPt, appName: appName, title: title, pid: pid)
+        let icon = pid == 0 ? nil : AppIcons.icon(forPID: pid)
+        present(TagEditModel(
+            state: TagEditState(mode: .window, allTags: allTags, checked: checkedTags),
+            palette: palette, appName: appName, title: title, icon: icon), at: screenPt)
     }
 
     /// MANAGE mode (`t`, R11/C1): tag-vocabulary editing, no window target.
-    /// Rows are the tags currently in use; Enter / right-click a row →
-    /// [Rename, Delete]. No "+ Create" (allowCreate = false).
+    /// Rows are the tags currently in use; Return / click / right-click a row →
+    /// [Rename, Delete]. No "+ Create".
     public func showManage(at screenPt: NSPoint,
                            allTags: [String],
                            palette: ResolvedPalette,
@@ -388,388 +88,347 @@ public final class TagEditPanel: NSObject, NSTextFieldDelegate {
                            onDelete: @escaping (String) -> Void,
                            onClose: @escaping () -> Void) {
         close()
-        manage = true
-        allowCreate = false
-        self.allTags = allTags
-        self.checked = []
-        self.palette = palette
-        self.onToggle = nil
-        self.onCreate = nil
         self.onRename = onRename
         self.onDelete = onDelete
         self.onCloseCB = onClose
-        present(at: screenPt, appName: "", title: "", pid: 0)
-    }
-
-    /// Build + present the panel from the already-set instance state. `onClose`
-    /// fires exactly once on any close path.
-    private func present(at screenPt: NSPoint,
-                         appName: String, title: String, pid: Int) {
-        closing = false
-        renaming = nil
-
-        let width = panelWidth(appName: appName, title: title)
-        let listW = width - TagEditContainerView.padX * 2
-        // Reserve one extra row so a "+ Create" row stays visible (window mode).
-        let extra = allowCreate ? 1 : 0
-        let visibleRows = min(max(allTags.count, 1) + extra, Self.maxVisibleRows)
-        let listH = CGFloat(visibleRows) * TagEditListView.rowH
-        // Resolve the icon once: the container derives its headerH from
-        // `icon == nil`, so the panel-level layout must use the SAME value.
-        let icon: NSImage? = (manage || pid == 0)
-            ? nil : AppIcons.icon(forPID: pid)
-        let headerH: CGFloat = icon == nil ? 24 : 40
-        let listTop = TagEditContainerView.padV + headerH
-            + TagEditContainerView.fieldGap + TagEditContainerView.fieldH
-            + TagEditContainerView.fieldGap
-        let height = listTop + listH + TagEditContainerView.padV
-
-        let origin = placePopupOrigin(anchor: screenPt,
-                                      size: NSSize(width: width, height: height))
-
-        let pnl = KeyablePanel(
-            contentRect: NSRect(origin: origin,
-                                size: NSSize(width: width, height: height)),
-            styleMask: [.borderless, .nonactivatingPanel],
-            backing: .buffered, defer: false)
-        pnl.wantsKey = true
-        pnl.isFloatingPanel = true
-        pnl.level = .popUpMenu
-        pnl.backgroundColor = .clear
-        pnl.isOpaque = false
-        pnl.hasShadow = true
-        pnl.collectionBehavior = [.canJoinAllSpaces, .stationary,
-                                  .fullScreenAuxiliary]
-
-        let cont = TagEditContainerView(
-            frame: NSRect(x: 0, y: 0, width: width, height: height))
-        cont.manage = manage
-        cont.appName = appName
-        cont.title = title
-        cont.icon = icon
-        cont.palette = palette
-
-        let f = NSTextField(frame: NSRect(
-            x: TagEditContainerView.padX + 24,
-            y: cont.fieldTop + 6,
-            width: width - TagEditContainerView.padX * 2 - 32,
-            height: TagEditContainerView.fieldH - 12))
-        f.isBordered = false
-        f.drawsBackground = false
-        f.focusRingType = .none
-        f.usesSingleLineMode = true
-        f.lineBreakMode = .byTruncatingTail
-        f.cell?.isScrollable = true
-        f.font = uiFont(13, .regular)
-        f.textColor = palette.foreground
-        f.placeholderAttributedString = NSAttributedString(
-            string: allowCreate ? "Filter or create…" : "Filter…",
-            attributes: [.foregroundColor: palette.muted,
-                         .font: uiFont(13, .regular)])
-        f.delegate = self
-        cont.addSubview(f)
-
-        let list = TagEditListView(frame: NSRect(
-            x: 0, y: 0, width: listW, height: listH))
-        list.palette = palette
-        list.manage = manage
-        list.onPick = { [weak self] i in self?.activate(i) }
-        list.onContext = { [weak self] i in
-            guard let self, self.manage else { return }
-            self.listView?.sel = i
-            self.listView?.needsDisplay = true
-            self.openContextMenu(forRow: i)
-        }
-        list.onHover = { [weak self] i in
-            self?.listView?.sel = i
-            self?.listView?.needsDisplay = true
-        }
-        let scroll = NSScrollView(frame: NSRect(
-            x: TagEditContainerView.padX, y: cont.listTop,
-            width: listW, height: listH))
-        scroll.drawsBackground = false
-        scroll.hasVerticalScroller = true
-        scroll.scrollerStyle = .overlay
-        scroll.autohidesScrollers = true
-        let scroller = ThemedScroller()
-        scroller.paletteBox = PaletteBox(palette)
-        scroll.verticalScroller = scroller
-        let clip = FlippedClipView()
-        clip.drawsBackground = false
-        scroll.contentView = clip
-        scroll.documentView = list
-        cont.addSubview(scroll)
-
-        pnl.contentView = cont
-        self.panel = pnl
-        self.container = cont
-        self.field = f
-        self.listView = list
-        self.scroll = scroll
-
-        recompute()
-        pnl.makeKeyAndOrderFront(nil)
-        pnl.makeFirstResponder(f)
-        installMonitors()
+        present(TagEditModel(
+            state: TagEditState(mode: .manage, allTags: allTags),
+            palette: palette, appName: "", title: "", icon: nil), at: screenPt)
     }
 
     /// Close on any path. Idempotent; fires `onClose` exactly once so the
     /// Controller can revert the activation policy on EVERY close path.
     public func close() {
-        for m in monitors { NSEvent.removeMonitor(m) }
-        monitors.removeAll()
-        panel?.orderOut(nil)
-        panel = nil
-        container = nil
-        field = nil
-        listView = nil
+        popover?.close()
+        popover = nil
+        model = nil
+        shownText = ""
+        onToggle = nil; onCreate = nil; onRename = nil; onDelete = nil
         let cb = onCloseCB
         onCloseCB = nil
-        onToggle = nil; onCreate = nil; onRename = nil; onDelete = nil
-        allTags = []; checked = []
-        renaming = nil
-        if !closing { closing = true; cb?() }
+        cb?()
     }
 
-    private var isComposing: Bool {
-        (field?.currentEditor() as? NSTextView)?.hasMarkedText() == true
+    // MARK: - Presenting
+
+    private func present(_ model: TagEditModel, at anchor: NSPoint) {
+        self.model = model
+        shownText = model.state.fieldText
+        let view = TagEditView(model: model, actions: TagEditActions(
+            typed: { [weak self] in self?.typed($0) },
+            returnKey: { [weak self] in self?.apply("return") { $0.returnKey() } },
+            escape: { [weak self] in self?.apply("escape") { $0.escape() } },
+            move: { [weak self] d in self?.move(d) ?? false },
+            hover: { [weak self] in self?.model?.state.hover($0) },
+            click: { [weak self] i in self?.click(i) },
+            secondaryClick: { [weak self] id in self?.apply("secondary click") { $0.secondaryClick(rowID: id) } },
+            height: { [weak self] in self?.popover?.contentHeightChanged($0) }))
+        let pop = EditPopover(
+            content: view, anchor: anchor,
+            // A [Rename, Delete] menu is up: its own monitors own the click.
+            outsideClickCloses: { !PopupMenu.shared.isOpen },
+            onOutsideClick: { TagEditPanel.shared.close() })
+        popover = pop
+        pop.show()
+        let focused = model.field.focus()
+        Log.debug("tagEdit open (field focused: \(focused))")
     }
 
-    /// Rebuild the visible rows from the current filter text. Frozen while an
-    /// inline rename is up (the field text isn't a filter then).
-    private func recompute() {
-        guard renaming == nil else { return }
-        let raw = field?.stringValue ?? ""
-        let trimmed = raw.trimmingCharacters(in: .whitespaces)
-        let visible = trimmed.isEmpty
-            ? allTags
-            : allTags.filter { $0.localizedCaseInsensitiveContains(trimmed) }
-        var rows: [TagEditRow] = visible.map {
-            .tag(name: $0, checked: checked.contains($0))
-        }
-        if allowCreate, !trimmed.isEmpty, let norm = TagName.normalized(raw),
-           !allTags.contains(norm) {
-            rows.append(.create(name: norm))
-        }
-        guard let list = listView else { return }
-        list.rows = rows
-        list.sel = rows.isEmpty ? 0 : min(max(list.sel, 0), rows.count - 1)
-        list.frame = NSRect(x: 0, y: 0,
-                            width: list.frame.width,
-                            height: list.contentHeight())
-        list.needsDisplay = true
-        resizeToFit()
+    // MARK: - Gestures
+
+    private func typed(_ text: String) {
+        shownText = text
+        model?.state.setFieldText(text)
     }
 
-    /// Grow / shrink the panel so the list fits (capped at `maxVisibleRows`,
-    /// scrolling beyond). Keyed on `allTags` (not the filtered rows), so
-    /// add / delete resize the panel while plain filtering leaves the height
-    /// steady. The top edge stays pinned; growth extends downward.
-    private func resizeToFit() {
-        guard let panel = panel, let cont = container, let scroll = scroll
-        else { return }
-        let extra = allowCreate ? 1 : 0
-        let visibleRows = min(max(allTags.count, 1) + extra, Self.maxVisibleRows)
-        let listH = CGFloat(visibleRows) * TagEditListView.rowH
-        let newHeight = cont.listTop + listH + TagEditContainerView.padV
-        if abs(newHeight - panel.frame.height) > 0.5 {
-            let top = panel.frame.maxY
-            var f = panel.frame
-            f.size.height = newHeight
-            f.origin.y = clampTopPinnedY(top: top, height: newHeight)
-            panel.setFrame(f, display: true)
-        }
-        scroll.frame = NSRect(x: TagEditContainerView.padX, y: cont.listTop,
-                              width: scroll.frame.width, height: listH)
+    /// ↑↓ / Ctrl-N/P. During a rename they belong to the field.
+    private func move(_ delta: Int) -> Bool {
+        guard let model, model.state.renaming == nil else { return false }
+        model.state.move(delta)
+        return true
     }
 
-    private func move(_ d: Int) {
-        guard let list = listView, !list.rows.isEmpty else { return }
-        list.sel = min(max(list.sel + d, 0), list.rows.count - 1)
-        list.needsDisplay = true
-        let r = NSRect(x: 0, y: CGFloat(list.sel) * TagEditListView.rowH,
-                       width: list.frame.width, height: TagEditListView.rowH)
-        list.scrollToVisible(r)
+    /// A click on a row. While the IME holds marked text the conversion owns
+    /// the input — the click does nothing rather than act on a half-typed
+    /// filter. The field keeps focus either way.
+    private func click(_ index: Int) {
+        guard let model, !model.field.isComposing else { return }
+        apply("click") { $0.activate(index) }
+        model.field.focus()
     }
 
-    private func activateSelected() {
-        if let s = listView?.sel { activate(s) }
-    }
-
-    /// Activate row `i`. WINDOW: toggle a tag / create + check. MANAGE: open
-    /// the [Rename, Delete] menu on a tag.
-    private func activate(_ i: Int) {
-        guard let list = listView, i >= 0, i < list.rows.count else { return }
-        switch list.rows[i] {
-        case let .tag(name, _):
-            if manage {
-                openContextMenu(forRow: i)
-            } else {
-                let now = !checked.contains(name)
-                if now { checked.insert(name) } else { checked.remove(name) }
-                onToggle?(name, now)
-                recompute()
-            }
-        case let .create(name):
-            checked.insert(name)
-            if !allTags.contains(name) { allTags.append(name) }
-            onCreate?(name)
-            field?.stringValue = ""
-            recompute()
-            selectLast()              // reveal the freshly-created tag
+    /// Run a gesture on the state, then carry out its effect. `name` is only
+    /// for the FACET_DEBUG trace.
+    private func apply(_ name: String, _ gesture: (inout TagEditState) -> TagEditEffect) {
+        guard let model else { return }
+        let typed = model.state.fieldText
+        let effect = gesture(&model.state)
+        Log.debug("tagEdit \(name) on \"\(typed)\" → \(effect)"
+                  + (model.state.renaming.map { " (renaming \($0))" } ?? ""))
+        syncField()
+        switch effect {
+        case .none: break
+        case let .toggle(name, on): onToggle?(name, on)
+        case let .create(name): onCreate?(name)
+        case let .openMenu(name): openMenu(for: name)
+        case let .rename(old, new): onRename?(old, new)
+        case let .delete(name): onDelete?(name)
+        case .close: close()
         }
     }
 
-    /// Select + scroll to the last row (the just-created tag, appended to the
-    /// end after the filter clears).
-    private func selectLast() {
-        guard let list = listView, !list.rows.isEmpty else { return }
-        list.sel = list.rows.count - 1
-        list.needsDisplay = true
-        list.scrollToVisible(NSRect(
-            x: 0, y: CGFloat(list.sel) * TagEditListView.rowH,
-            width: list.frame.width, height: TagEditListView.rowH))
+    /// Write the state's field text into the field when a gesture changed it
+    /// (create clears the filter; a rename fills and clears the editor).
+    private func syncField() {
+        guard let model, model.state.fieldText != shownText else { return }
+        if model.field.setText(model.state.fieldText, notifying: false) {
+            shownText = model.state.fieldText
+        }
     }
 
-    // MARK: - Manage: context menu / rename / delete
+    // MARK: - Manage: context menu / rename
 
-    /// Open the themed [Rename, Delete] menu for the tag at row `i`, anchored
-    /// at that row. While it is up the panel's own key / mouse monitors yield
-    /// to `PopupMenu`'s (the `isOpen` guards in `installMonitors`).
-    private func openContextMenu(forRow i: Int) {
-        guard manage, let list = listView, i >= 0, i < list.rows.count,
-              case let .tag(name, _) = list.rows[i] else { return }
-        let rowTop = NSPoint(x: 24, y: CGFloat(i) * TagEditListView.rowH)
-        let inWindow = list.convert(rowTop, to: nil)
-        let scr = list.window?.convertPoint(toScreen: inWindow) ?? inWindow
-        PopupMenu.shared.show(at: scr,
+    /// Open the themed [Rename, Delete] menu for `name`, anchored at its row.
+    /// While it is up, its monitors own keys and clicks (the outside-click
+    /// guard above, and the menu swallowing every key).
+    private func openMenu(for name: String) {
+        guard let model, let popover else { return }
+        let row = model.rowRects[name] ?? .zero
+        let anchor = popover.screenPoint(fromContent: CGPoint(
+            x: model.listFrame.minX + row.minX + 24,
+            y: model.listFrame.minY + row.minY))
+        let p = model.palette
+        PopupMenu.shared.show(at: anchor,
                               header: "#\(name)",
                               items: ["Rename", "Delete"],
                               checkedIndex: nil,
-                              palette: palette,
-                              rowTints: [palette.secondary, palette.secondary],
-                              headerTint: palette.secondary) { [weak self] idx in
+                              palette: p,
+                              rowTints: [p.secondary, p.secondary],
+                              headerTint: p.secondary) { [weak self] idx in
             guard let self else { return }
-            if idx == 0 { self.beginRename(name) } else { self.deleteTag(name) }
+            if idx == 0 { self.beginRename(name) } else { self.apply("menu delete") { $0.delete(name) } }
         }
     }
 
-    /// Delete a tag from every window immediately — no confirmation (the
-    /// "Delete" pick is the deliberate action). The backend strips it from all.
-    private func deleteTag(_ name: String) {
-        onDelete?(name)
-        allTags.removeAll { $0 == name }
-        checked.remove(name)
-        recompute()
-    }
-
+    /// The field becomes the rename editor, holding the old name all selected
+    /// so typing replaces it.
     private func beginRename(_ old: String) {
-        renaming = old
-        container?.renaming = true
-        container?.hint = nil
-        container?.needsDisplay = true
-        field?.stringValue = old
-        if let f = field { panel?.makeFirstResponder(f); f.currentEditor()?.selectAll(nil) }
+        guard let model else { return }
+        model.state.beginRename(old)
+        syncField()
+        let focused = model.field.focus(selectingAll: true)
+        Log.debug("tagEdit menu rename → editing \(old) (field focused: \(focused))")
+    }
+}
+
+// MARK: - Model
+
+/// What the view renders. `state` is the only thing that changes after show.
+@Observable
+@MainActor
+final class TagEditModel {
+    var state: TagEditState
+    let palette: ResolvedPalette
+    let appName: String
+    let title: String
+    let icon: NSImage?
+    let width: CGFloat
+
+    /// The imperative seam into the field (rewrite, select-all, IME state).
+    @ObservationIgnored let field = ThemedTextFieldHandle()
+    /// Row frames in the list's viewport, and the list's frame in the card —
+    /// where a row's menu anchors. Written by the view, never rendered.
+    @ObservationIgnored var rowRects: [String: CGRect] = [:]
+    @ObservationIgnored var listFrame: CGRect = .zero
+
+    @ObservationIgnored let checkedGlyph = IconResolver.phosphorImage("check-square", pt: 18)
+    @ObservationIgnored let uncheckedGlyph = IconResolver.phosphorImage("square", pt: 18)
+    @ObservationIgnored let tagGlyph = IconResolver.phosphorImage("tag", pt: 18)
+    @ObservationIgnored let createGlyph = IconResolver.phosphorImage("plus", pt: 18)
+
+    init(state: TagEditState, palette: ResolvedPalette,
+         appName: String, title: String, icon: NSImage?) {
+        self.state = state
+        self.palette = palette
+        self.appName = appName
+        self.title = title
+        self.icon = icon
+        self.width = Self.width(state: state, appName: appName, title: title,
+                                hasIcon: icon != nil, palette: palette)
     }
 
-    private func commitRename() {
-        guard let old = renaming else { return }
-        let raw = field?.stringValue ?? ""
-        guard let new = TagName.normalized(raw) else {
-            container?.hint = "invalid"; container?.needsDisplay = true; return
+    /// The list rows for the current state.
+    var items: [ListItem<String>] {
+        state.rows.map { row in
+            switch row {
+            case let .tag(name, checked) where state.mode == .window:
+                return ListItem(id: row.id, image: checked ? checkedGlyph : uncheckedGlyph,
+                                primary: name, tint: checked ? .secondary : .none,
+                                axChecked: checked)
+            case let .tag(name, _):
+                return ListItem(id: row.id, image: tagGlyph, primary: name)
+            case let .create(name):
+                return ListItem(id: row.id, image: createGlyph,
+                                primary: "Create \"#\(name)\"", tint: .secondary)
+            }
         }
-        if new == old { cancelRename(); return }
-        if allTags.contains(new) {
-            container?.hint = "already exists"; container?.needsDisplay = true; return
+    }
+
+    /// Fit the header and the longest tag, between 240 and 420.
+    static func width(state: TagEditState, appName: String, title: String,
+                      hasIcon: Bool, palette: ResolvedPalette) -> CGFloat {
+        func w(_ s: String, _ f: NSFont) -> CGFloat {
+            (s as NSString).size(withAttributes: [.font: f]).width
         }
-        onRename?(old, new)
-        if let idx = allTags.firstIndex(of: old) { allTags[idx] = new }
-        finishRename()
-    }
-
-    private func cancelRename() { finishRename() }
-
-    private func finishRename() {
-        renaming = nil
-        container?.renaming = false
-        container?.hint = nil
-        field?.stringValue = ""
-        container?.needsDisplay = true
-        recompute()
-    }
-
-    private func panelWidth(appName: String, title: String) -> CGFloat {
-        let headerLead = manage ? 0 : TagEditContainerView.iconSize + 8
-        var w: CGFloat
-        if manage {
-            w = ("Tags" as NSString)
-                .size(withAttributes: [.font: uiFont(13, .bold)]).width
+        var width: CGFloat
+        if state.mode == .manage {
+            width = w("Tags", palette.uiFont(13, .bold))
         } else {
-            w = max(
-                (appName as NSString).size(withAttributes: [.font: uiFont(13, .semibold)]).width,
-                (title as NSString).size(withAttributes: [.font: uiFont(11, .regular)]).width)
-                + headerLead
+            width = max(w(appName, palette.uiFont(13, .semibold)),
+                        w(title, palette.uiFont(11, .regular)))
+                + (hasIcon ? TagEditView.iconSize + 8 : 0)
         }
-        let rf = uiFont(13, .regular)
-        for t in allTags {
-            w = max(w, ("#\(t)" as NSString)
-                .size(withAttributes: [.font: rf]).width + 44)
+        let rowFont = palette.uiFont(13, .regular)
+        let rowLead = ListMetrics.forDensity(TagEditView.density).textXOrigin
+        for t in state.allTags {
+            width = max(width, w(t, rowFont) + rowLead + 12)
         }
-        return min(max(w + TagEditContainerView.padX * 2, 240), 420)
+        return min(max(width + EditPopoverCard<EmptyView>.padX * 2, 240), 420)
+    }
+}
+
+// MARK: - View
+
+struct TagEditActions {
+    let typed: (String) -> Void
+    let returnKey: () -> Void
+    let escape: () -> Void
+    let move: (Int) -> Bool
+    let hover: (Int) -> Void
+    let click: (Int) -> Void
+    let secondaryClick: (String) -> Void
+    let height: (CGFloat) -> Void
+}
+
+struct TagEditView: View {
+    let model: TagEditModel
+    let actions: TagEditActions
+
+    static let iconSize: CGFloat = 28
+    static let density: Density = .comfortable
+
+    private var p: ResolvedPalette { model.palette }
+    private var rowHeight: CGFloat { ListMetrics.forDensity(Self.density).singleRow }
+
+    var body: some View {
+        EditPopoverCard(palette: p, width: model.width, onHeight: actions.height) {
+            header
+            field.padding(.top, 8)
+            ThemedDividerView(palette: p).padding(.vertical, 4)
+            list
+        }
     }
 
-    private func installMonitors() {
-        // Click in another app closes the panel — unless a context menu is up
-        // (then PopupMenu's own monitor handles the outside click).
-        monitors.append(NSEvent.addGlobalMonitorForEvents(
-            matching: [.leftMouseDown, .rightMouseDown],
-            handler: { _ in
-                MainActor.assumeIsolated {
-                    guard !PopupMenu.shared.isOpen else { return }
-                    TagEditPanel.shared.close()
+    // MARK: header
+
+    @ViewBuilder private var header: some View {
+        if model.state.mode == .manage || model.icon == nil {
+            // Compact title — manage "Tags" (secondary, names the vocabulary)
+            // or the window's app name when no icon resolved.
+            let manage = model.state.mode == .manage
+            Text(manage ? "Tags" : model.appName)
+                .font(p.swiftUIFont(13, manage ? .bold : .semibold))
+                .foregroundStyle(Color(nsColor: manage ? p.secondary : p.foreground))
+                .lineLimit(1).truncationMode(.tail)
+                .frame(height: 24)
+        } else {
+            // Mirror the tree window row: app icon + app name / title.
+            HStack(spacing: 8) {
+                if let icon = model.icon {
+                    Image(nsImage: icon).resizable().interpolation(.high)
+                        .frame(width: Self.iconSize, height: Self.iconSize)
                 }
-            }) as Any)
-        // Keys + clicks inside facet.
-        monitors.append(NSEvent.addLocalMonitorForEvents(
-            matching: [.keyDown, .leftMouseDown, .rightMouseDown]
-        ) { [weak self] ev in
-            guard let self, let panel = self.panel else { return ev }
-            // A context menu is up: let its monitor own everything.
-            if PopupMenu.shared.isOpen { return ev }
-            if ev.type == .keyDown {
-                // IME composing: let the field handle everything.
-                if self.isComposing { return ev }
-                // Inline rename: Enter commits, Esc cancels, typing edits.
-                if self.renaming != nil {
-                    switch ev.keyCode {
-                    case 36, 76: self.commitRename(); return nil
-                    case 53:     self.cancelRename();  return nil
-                    default:     return ev
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(model.appName)
+                        .font(p.swiftUIFont(13, .semibold))
+                        .foregroundStyle(Color(nsColor: p.foreground))
+                    if !model.title.isEmpty {
+                        Text(model.title)
+                            .font(p.swiftUIFont(11))
+                            .foregroundStyle(Color(nsColor: p.muted))
                     }
                 }
-                let c = ev.charactersIgnoringModifiers?.lowercased()
-                let ctrl = ev.modifierFlags.contains(.control)
-                switch ev.keyCode {
-                case 53:      self.close();              return nil  // Esc
-                case 36, 76:  self.activateSelected();   return nil  // Return
-                case 125:     self.move(1);              return nil  // ↓
-                case 126:     self.move(-1);             return nil  // ↑
-                default:
-                    if ctrl, c == "n" { self.move(1);  return nil }
-                    if ctrl, c == "p" { self.move(-1); return nil }
-                    return ev                           // typing → filter
-                }
+                .lineLimit(1).truncationMode(.tail)
             }
-            // A click anywhere but our own panel closes it. The click still
-            // falls through (monitors observe, don't swallow) so the row's
-            // normal action runs — closing without retargeting, per spec.
-            if ev.window !== panel { self.close() }
-            return ev
-        } as Any)
+            .frame(height: 40)
+        }
     }
 
-    public func controlTextDidChange(_ note: Notification) {
-        container?.hint = nil
-        if renaming == nil { recompute() } else { container?.needsDisplay = true }
+    // MARK: field
+
+    private var field: some View {
+        let state = model.state
+        let text = Binding<String>(get: { model.state.fieldText }, set: { actions.typed($0) })
+        return ThemedTextFieldView(
+            palette: p, variant: .outlined,
+            placeholder: state.placeholder,
+            text: text,
+            // `pencil` while the field is the rename editor, else the filter glass.
+            leading: state.renaming == nil ? "magnifying-glass" : "pencil",
+            error: state.hint,
+            onReturn: { actions.returnKey(); return true },
+            onEscape: { actions.escape(); return true },
+            onMoveUp: { actions.move(-1) },
+            onMoveDown: { actions.move(1) })
+            .handle(model.field)
+    }
+
+    // MARK: list
+
+    @ViewBuilder private var list: some View {
+        let state = model.state
+        let height = CGFloat(state.visibleRowCount) * rowHeight
+        if state.rows.isEmpty {
+            // An empty list says why, instead of a blank box.
+            Text(state.emptyText)
+                .font(p.swiftUIFont(12))
+                .foregroundStyle(Color(nsColor: p.muted))
+                .padding(.leading, ListMetrics.forDensity(Self.density).leadingInset)
+                .padding(.top, 6)
+                .frame(maxWidth: .infinity, minHeight: height, maxHeight: height, alignment: .topLeading)
+        } else {
+            rows
+                .frame(height: height)
+                .onGeometryChange(for: CGRect.self) {
+                    $0.frame(in: .named(EditPopoverSpace.name))
+                } action: { model.listFrame = $0 }
+        }
+    }
+
+    private var rows: ThemedListView<String> {
+        let state = model.state
+        let ids = state.rows.map(\.id)
+        let highlight = Binding<String?>(
+            get: { model.state.selectedRowID },
+            set: { id in
+                if let id, let i = ids.firstIndex(of: id) { actions.hover(i) }
+            })
+        var style = ThemedListStyle()
+        style.density = Self.density
+        style.selectionMode = .none              // rows act; nothing stays selected
+        style.highlightFollowsHover = true       // hover and keys share one highlight
+        style.takesKeyboardFocus = false         // the field keeps the keys
+        style.roundedSelection = true
+        style.showsSelectionAccentBar = false
+        style.vendsRowAXElements = true
+        let view = ThemedListView<String>(
+            items: model.items,
+            highlight: highlight,
+            style: style,
+            palette: p,
+            onActivate: { id in if let i = ids.firstIndex(of: id) { actions.click(i) } },
+            onRowRects: { model.rowRects = $0 })
+        // Manage only: right-click a tag row opens its Rename / Delete menu.
+        return state.mode == .manage ? view.onSecondaryClick { id, _ in actions.secondaryClick(id) } : view
     }
 }

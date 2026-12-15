@@ -1,0 +1,227 @@
+// The window both inline editors live in — the tag editor (`TagEditPanel`)
+// and the section editor (`SectionRenamePanel`).
+//
+// AppKit stops at the window shell (sill floor 2): a `makeWindowShell` panel
+// with SwiftUI inside. What the shell is asked for, and why:
+//
+//   • keyMode `.always` — the field takes key + IME. The Controller makes the
+//     app regular + active around show / close (the activation dance), so the
+//     panel can take key without stealing it from another app.
+//   • level `.popUpMenu` — above the tree panel it was opened from.
+//   • hidesOnDeactivate — a key-taking editor makes no sense behind another
+//     app: Cmd-Tab away hides it, coming back shows it again (AppKit does
+//     both). A click in another app closes it outright (the global monitor).
+//
+// The content's height follows the SwiftUI layout: the card reports its
+// height (`EditPopoverCard`) and the window resizes with its TOP edge pinned
+// (the anchor), clamped on screen. Width is fixed per show by the caller. The
+// host is an `NSHostingController` with no sizing options, so the window's
+// frame is only ever set here (a self-sizing host would grow it from the
+// bottom-left first).
+
+import AppKit
+import FacetCore
+import Observation
+import SwiftUI
+import ThemeKit
+import ThemeKitUI
+
+@MainActor
+final class EditPopover {
+    let panel: ShellPanel
+    private let host: NSViewController
+    private let dismiss = ShellDismissMonitor()
+    private var globalClick: Any?
+    // FACET_DEBUG trace: the panel's key edges, and where each key lands while
+    // it is up. An editor whose keys go nowhere shows here as a keyDown routed
+    // to another window, or no keyDown at all.
+    private var keyEdges: [NSObjectProtocol] = []
+    private var keyTrace: Any?
+
+    /// Build the shell around `content` (which fixes its own width), its
+    /// top-left at the popup placement for `anchor` (flipped up at the screen
+    /// bottom). `outsideClickCloses` is consulted on every outside click:
+    /// false keeps the panel (a child menu of the panel is up and owns the
+    /// click).
+    init<Content: View>(content: Content, anchor: NSPoint,
+                        outsideClickCloses: @escaping @MainActor @Sendable () -> Bool,
+                        onOutsideClick: @escaping @MainActor @Sendable () -> Void) {
+        var spec = WindowShellSpec(keyMode: .always, level: .popUpMenu)
+        spec.hidesOnDeactivate = true
+        panel = makeWindowShell(spec)
+        let hc = NSHostingController(rootView: content)
+        hc.sizingOptions = []            // the popover sizes the window, not the host
+        host = hc
+        // The first frame is the content's real size, so the panel never shows
+        // at a guess and the placement flips on the true height.
+        let fit = hc.sizeThatFits(in: CGSize(width: CGFloat.greatestFiniteMagnitude,
+                                             height: CGFloat.greatestFiniteMagnitude))
+        let size = NSSize(width: max(fit.width, 1), height: max(fit.height, 1))
+        panel.contentViewController = hc
+        panel.setFrame(NSRect(origin: placePopupOrigin(anchor: anchor, size: size), size: size),
+                       display: false)
+        // Lay out now so the SwiftUI field exists (its handle attaches) before show.
+        hc.view.layoutSubtreeIfNeeded()
+
+        dismiss.start(panel: panel, onEscape: false, onOutsideClick: true) {
+            if outsideClickCloses() { onOutsideClick() }
+        }
+        if debugMode { startTrace() }
+        // A click in ANOTHER app: the local monitor never sees it.
+        globalClick = NSEvent.addGlobalMonitorForEvents(
+            matching: [.leftMouseDown, .rightMouseDown]) { _ in
+                MainActor.assumeIsolated {
+                    if outsideClickCloses() { onOutsideClick() }
+                }
+            }
+    }
+
+    func show() {
+        panel.makeKeyAndOrderFront(nil)
+    }
+
+    /// The content's laid-out height changed: resize with the top edge pinned.
+    func contentHeightChanged(_ height: CGFloat) {
+        guard height > 0, abs(height - panel.frame.height) > 0.5 else { return }
+        var f = panel.frame
+        let top = f.maxY
+        f.size.height = height
+        f.origin.y = clampTopPinnedY(top: top, height: height)
+        panel.setFrame(f, display: true)
+        panel.invalidateShadow()
+    }
+
+    /// A point in the content's coordinates (top-left origin, y down) on screen.
+    func screenPoint(fromContent p: CGPoint) -> NSPoint {
+        NSPoint(x: panel.frame.minX + p.x, y: panel.frame.maxY - p.y)
+    }
+
+    func close() {
+        dismiss.stop()
+        if let g = globalClick { NSEvent.removeMonitor(g) }
+        globalClick = nil
+        stopTrace()
+        panel.orderOut(nil)
+    }
+
+    private func startTrace() {
+        let nc = NotificationCenter.default
+        keyEdges = [
+            nc.addObserver(forName: NSWindow.didBecomeKeyNotification, object: panel,
+                           queue: .main) { _ in Log.debug("editPopover key gained") },
+            nc.addObserver(forName: NSWindow.didResignKeyNotification, object: panel,
+                           queue: .main) { _ in Log.debug("editPopover key lost") },
+            // Who took it: another facet window, or nobody (facet went inactive).
+            nc.addObserver(forName: NSWindow.didBecomeKeyNotification, object: nil,
+                           queue: .main) { [weak self] n in
+                // Only Sendable values cross into the main-actor block.
+                guard let object = n.object else { return }
+                let obj = object as AnyObject
+                let id = ObjectIdentifier(obj), kind = "\(type(of: obj))"
+                MainActor.assumeIsolated {
+                    guard let panel = self?.panel, id != ObjectIdentifier(panel) else { return }
+                    let w = NSApp.windows.first { ObjectIdentifier($0) == id }
+                    Log.debug("editPopover: \(kind) took key — \(w.map { Self.describe($0) } ?? "not in NSApp.windows")")
+                }
+            },
+            // When a window that took key lets it go, or closes.
+            nc.addObserver(forName: NSWindow.didResignKeyNotification, object: nil,
+                           queue: .main) { [weak self] n in
+                guard let object = n.object else { return }
+                let obj = object as AnyObject
+                let id = ObjectIdentifier(obj), kind = "\(type(of: obj))"
+                MainActor.assumeIsolated {
+                    guard let panel = self?.panel, id != ObjectIdentifier(panel) else { return }
+                    Log.debug("editPopover: \(kind) let key go")
+                }
+            },
+            nc.addObserver(forName: NSWindow.willCloseNotification, object: nil,
+                           queue: .main) { n in
+                guard let object = n.object else { return }
+                let kind = "\(type(of: object as AnyObject))"
+                Log.debug("editPopover: \(kind) closes")
+            },
+            nc.addObserver(forName: NSApplication.didResignActiveNotification, object: nil,
+                           queue: .main) { _ in Log.debug("editPopover: facet went inactive") },
+            nc.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil,
+                           queue: .main) { _ in Log.debug("editPopover: facet became active") },
+        ]
+        keyTrace = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] e in
+            let target = e.window == nil ? "no window"
+                : e.window === self?.panel ? "the editor" : "\(type(of: e.window!))"
+            let responder = e.window?.firstResponder.map { "\(type(of: $0))" } ?? "none"
+            Log.debug("editPopover keyDown \(e.keyCode) → \(target), first responder \(responder)")
+            return e
+        }
+    }
+
+    /// Enough about a foreign window to name its owner: the framework its
+    /// class ships in, where it sits, whether it takes the mouse, and what
+    /// it holds.
+    private static func describe(_ w: NSWindow) -> String {
+        let cls: AnyClass = type(of: w)
+        let content = w.contentView.map { v in
+            "\(type(of: v))[" + v.subviews.prefix(4).map { "\(type(of: $0))" }.joined(separator: ",") + "]"
+        } ?? "none"
+        return "from \(Bundle(for: cls).bundlePath), frame \(w.frame), level \(w.level.rawValue), "
+            + "visible \(w.isVisible), ignoresMouse \(w.ignoresMouseEvents), alpha \(w.alphaValue), "
+            + "style \(w.styleMask.rawValue), title \"\(w.title)\", content \(content), "
+            + "first responder \(w.firstResponder.map { "\(type(of: $0))" } ?? "none")"
+    }
+
+    private func stopTrace() {
+        for edge in keyEdges { NotificationCenter.default.removeObserver(edge) }
+        keyEdges = []
+        if let t = keyTrace { NSEvent.removeMonitor(t) }
+        keyTrace = nil
+    }
+}
+
+/// The card both editors draw: the theme's surface, a 1.5pt `primary` frame
+/// (the panel chrome — the tree panel's frame colour), the content padded
+/// inside. Reports its laid-out height so the window can follow it.
+struct EditPopoverCard<Content: View>: View {
+    let palette: ResolvedPalette
+    let width: CGFloat
+    let onHeight: (CGFloat) -> Void
+    @ViewBuilder let content: () -> Content
+
+    static var padX: CGFloat { 12 }
+    static var padV: CGFloat { 10 }
+    static var radius: CGFloat { 9 }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) { content() }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, Self.padX)
+            .padding(.vertical, Self.padV)
+            .background {
+                ThemedBackdropView(palette: palette,
+                                   in: RoundedRectangle(cornerRadius: Self.radius, style: .continuous),
+                                   fill: .solid)
+            }
+            .overlay {
+                RoundedRectangle(cornerRadius: Self.radius, style: .continuous)
+                    .inset(by: 0.75)
+                    .stroke(Color(nsColor: palette.primary), lineWidth: 1.5)
+            }
+            .frame(width: width)
+            .fixedSize(horizontal: false, vertical: true)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { onHeight($0) }
+            .coordinateSpace(.named(EditPopoverSpace.name))
+    }
+}
+
+/// The content coordinate space both editors measure their lists in, so a
+/// row can anchor a menu on screen (`EditPopover.screenPoint(fromContent:)`).
+enum EditPopoverSpace {
+    static let name = "facet.editPopover"
+}
+
+extension ResolvedPalette {
+    /// A SwiftUI font from the theme's font factory (keeps `FontKind`).
+    /// Named apart from the stored `font` (the theme's `FontKind`).
+    func swiftUIFont(_ size: CGFloat, _ weight: NSFont.Weight = .regular) -> Font {
+        Font(uiFont(size, weight) as CTFont)
+    }
+}
