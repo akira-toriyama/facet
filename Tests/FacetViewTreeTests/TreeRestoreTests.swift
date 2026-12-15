@@ -192,9 +192,8 @@ final class TreeRestoreTests: XCTestCase {
         let m = vm(ladder, active: 0)
         m.setOptimistic(nil, activeWorkspace: 1)    // empty ws — no row to fill
         let hdr = m.rows.first { $0.id == .header("ws:1") }
-        XCTAssertEqual(hdr?.primary.hasSuffix("●"), true,
+        XCTAssertEqual(hdr?.emphasized, true,
                        "the clicked workspace's header paints active NOW")
-        XCTAssertEqual(hdr?.emphasized, true)
         XCTAssertEqual(m.rows.first { $0.id == .header("ws:0") }?.emphasized,
                        false, "the previous active header stands down")
         // A racing projection that still says ws0 arrives inside the hold —

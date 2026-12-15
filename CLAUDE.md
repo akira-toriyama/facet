@@ -216,7 +216,10 @@ FACET_DEBUG=1 .build/release/facet 2>&1 | tee /tmp/facet-bug-$(date +%H%M%S).log
   tests); `TagEditPanel` / `SectionRenamePanel` render it on sill parts
   in an `EditPopover` shell and carry out the returned effect. A field
   rewrite goes through the field's `ThemedTextFieldHandle`, which
-  refuses while the IME composes — so does a row click.
+  refuses while the IME composes — so does a row click. The two editors
+  share ONE slot (`EditorSlot`, opened only through
+  `Controller.presentEditor`): opening either closes the other, and the
+  activation the first one set carries over (t-67hz ⑩).
 - **The drag-state lifecycle is a backend round-trip flag**, not a
   mouse-event flag. Don't clear it on `mouseUp` — clear it when the
   backend confirms the move. Memory:

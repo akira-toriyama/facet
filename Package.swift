@@ -112,6 +112,9 @@ let package = Package(
         .package(url: "https://github.com/akira-toriyama/swift-toml-edit.git",
                  .upToNextMajor(from: "3.0.0")),
     ],
+    // Each target declares every module its sources import, even one another
+    // dependency already brings in: `scripts/check-target-deps.sh` holds that
+    // in CI (t-67hz).
     targets: [
         // FacetCore links sill's PURE `Palette` module (AppKit-free, so it
         // doesn't break FacetCore's no-AppKit rule) for `canonical(_:)` —
@@ -150,6 +153,9 @@ let package = Package(
         ]),
         .target(name: "FacetViewGrid", dependencies: [
             "FacetView", "FacetCore",
+            .product(name: "Palette", package: "sill"),
+            .product(name: "PaletteKit", package: "sill"),
+            .product(name: "Effects", package: "sill"),
             .product(name: "ThemeKitUI", package: "sill"),
             // GridCore: the pure grid math (nextGridIndex / fit sizing) behind
             // the host-driven keyboard nav, mirroring the tree's ListCore role.
@@ -157,6 +163,9 @@ let package = Package(
         ]),
         .target(name: "FacetViewRail", dependencies: [
             "FacetView", "FacetCore",
+            .product(name: "Palette", package: "sill"),
+            .product(name: "PaletteKit", package: "sill"),
+            .product(name: "Effects", package: "sill"),
             // ThemeKitUI: AnimatedBorderView renders the `[border]` neon
             // frame; the carousel itself is host-side (t-n3be: no sill
             // grid kit under the rail — rule-of-three fails).
@@ -180,6 +189,10 @@ let package = Package(
                 // ConfigSchema: `facet config --validate` surfaces sill's
                 // ValidationError values from FacetConfig.validate (t-0029).
                 .product(name: "ConfigSchema", package: "sill"),
+                // ThemeKit: the window shell the grid and rail overlays are
+                // built on (`makeWindowShell`, `ShellPanel`, `ShellFade`) and
+                // the tree's search field (`ThemedTextField`).
+                .product(name: "ThemeKit", package: "sill"),
                 // ListCore: DragContext/DropTarget in the tree's drop route
                 // (Controller.treeDrop — facet-2).
                 .product(name: "ListCore", package: "sill"),
@@ -190,6 +203,9 @@ let package = Package(
                         // Palette: CLIHelpTests holds --help's theme list to
                         // sill's live `canonicalThemeNames` (t-z4p5).
                         .product(name: "Palette", package: "sill"),
+                        // Toml: ConfigSnapshotTests reads the written snapshot
+                        // back through the lossless `Toml.Annotated` DOM.
+                        .product(name: "Toml", package: "swift-toml-edit"),
                     ]),
         .testTarget(name: "FacetAdapterNativeTests",
                     dependencies: ["FacetAdapterNative", "FacetCore"]),
@@ -200,6 +216,7 @@ let package = Package(
         .testTarget(name: "FacetViewGridTests",
                     dependencies: [
                         "FacetViewGrid",
+                        "FacetCore",
                         "FacetView",          // overviewDropAckTimeout (t-88qt)
                         .product(name: "Palette", package: "sill"),
                         .product(name: "PaletteKit", package: "sill"),
@@ -211,10 +228,15 @@ let package = Package(
         .testTarget(name: "FacetViewRailTests",
                     dependencies: [
                         "FacetViewRail",
+                        "FacetCore",
                         .product(name: "Palette", package: "sill"),
                         .product(name: "PaletteKit", package: "sill"),
                     ]),
         .testTarget(name: "FacetViewTreeTests",
-                    dependencies: ["FacetViewTree"]),
+                    dependencies: [
+                        "FacetViewTree", "FacetCore", "FacetView",
+                        .product(name: "ListCore", package: "sill"),
+                        .product(name: "ThemeKitUI", package: "sill"),
+                    ]),
     ]
 )

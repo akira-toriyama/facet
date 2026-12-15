@@ -65,33 +65,36 @@ extension BuildTreeRowsTests {
     }
 
     /// t-eedb HIGH: the header caption carries the 1-based DISPLAY index (the
-    /// address `--focus index:N` and the `m`-menu caption speak), an unnamed
-    /// workspace stays distinguishable by it, and "●" marks the ACTIVE
-    /// workspace — the accent-bold cue of the old tree, kept textual.
-    func testWorkspaceHeaderIndexUnnamedAndActiveDot() {
+    /// address `--focus index:N` and the `m`-menu caption speak) and an unnamed
+    /// workspace stays distinguishable by it. The ACTIVE workspace is the row's
+    /// emphasis (sill `isEmphasized`), never a glyph in the title (t-67hz ③).
+    func testWorkspaceHeaderIndexUnnamedAndActiveEmphasis() {
         let rows = buildTreeRows(sections: [
             sec("ws:0", "Web", .workspace, [], src: 0),
             sec("ws:1", "", .workspace, [], src: 1),
         ], query: "", isActive: { $0.id == "ws:0" })
-        XCTAssertEqual(rows[0].primary, "workspace · 1 (Web) ●",
-                       "named + active: index, name, active dot")
+        XCTAssertEqual(rows[0].primary, "workspace · 1 (Web)",
+                       "named: index, name — and no active glyph")
+        XCTAssertTrue(rows[0].emphasized, "the active workspace is emphasized")
         XCTAssertEqual(rows[1].primary, "workspace · 2",
                        "unnamed: the index alone keeps it addressable")
+        XCTAssertFalse(rows[1].emphasized)
     }
 
-    /// The four kind words each answer ONE question — "what IS this section"
-    /// (t-mqqw). `lens ·` is gone (a DESKTOP type had been leaking onto a
-    /// section), and an isolate desktop's non-matching bucket says `holding ·`,
-    /// not `unassigned ·` — those windows ARE assigned to workspaces, they just
-    /// failed the `match`. `unassigned ·` survives only on a workspace desktop,
-    /// where it is honest.
+    /// The kind words each answer ONE question — "what IS this section"
+    /// (t-mqqw): an isolate desktop's non-matching bucket says `holding ·`
+    /// (those windows ARE assigned to workspaces, they just failed the
+    /// `match`). Every kind carries the §D caption, index included — the
+    /// holding section's label is always empty, so without the index its
+    /// header read a cut-off "holding · " and spoke a different address than
+    /// the `m` menu and `facet section --focus N` (t-67hz ③).
     func testHeaderLabelsPerKind() {
         let rows = buildTreeRows(sections: [
             sec("section:0:dev", "dev", .matched, [], src: nil),
-            sec("holding:1", "held", .holding, [win(8, "Y", "")], src: nil),
+            sec("holding:1", "", .holding, [win(8, "Y", "")], src: nil),
         ], query: "")
-        XCTAssertEqual(rows[0].primary, "matched · dev")
-        XCTAssertEqual(rows[1].primary, "holding · held")
+        XCTAssertEqual(rows[0].primary, "matched · 1 (dev)")
+        XCTAssertEqual(rows[1].primary, "holding · 2")
     }
 }
 

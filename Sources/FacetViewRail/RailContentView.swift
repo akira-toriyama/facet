@@ -61,6 +61,17 @@ public struct RailContentView: View {
 
                 zoomLayer(geo.size)
             }
+            // The one hover source: the VM resolves the location through the
+            // same viewport-gated hit tests as a tap, so a cell rotated past
+            // the carousel clip never lights up (t-67hz ②). Inside the named
+            // space, which the modifier below declares.
+            .onContinuousHover(coordinateSpace: .named(facetRailSpace)) { phase in
+                if case .active(let p) = phase {
+                    model.pointerHover(at: p)
+                } else {
+                    model.pointerHover(at: nil)
+                }
+            }
             .coordinateSpace(name: facetRailSpace)
             .onAppear { model.viewSize = geo.size }
             .onChange(of: geo.size) { _, s in model.viewSize = s }

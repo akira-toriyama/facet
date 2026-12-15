@@ -787,3 +787,7 @@ public final class GridViewModel {
         borderFlashToken += 1
     }
 }
+
+/// The overview's shared mouse monitor drives the grid through these two
+/// (`pointerBusy` above, `pointerDragEndFallback`).
+extension GridViewModel: OverviewPointerModel {}

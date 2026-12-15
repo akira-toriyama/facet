@@ -50,7 +50,7 @@ core, the non-activating window shell, selectable rich text) still has to move.
 |---|---|
 | Opens only on an explicit summon (`--view tree`, `--toggle tree`), never at launch | facet boots agent-only |
 | Opens straight into keyboard navigation (takes key, Spotlight-style) | acting on a row hands key back first, so a same-app window can be focused |
-| Sections in tree order: workspace sections (`workspace · N (label)`, `●` on the active one), or on an isolate desktop the `matched` section and, with `show-non-matching`, the `holding` section | header sub-line shows the layout mode |
+| Sections in tree order: workspace sections (`workspace · N (label)`, the active one emphasized: accent + semibold), or on an isolate desktop the `matched` section (`matched · N (label)`) and, with `show-non-matching`, the `holding` section (`holding · N`) | header sub-line shows the layout mode |
 | Window rows: app icon, AX-resolved title, badges `master` / `float` / `sticky` / `hidden` / mark / `scratchpad` / tags (capped, `+N` overflow) | a hidden (Cmd+H / minimized) window is dimmed and keeps its row |
 | Click a window row: focus it (switching workspace first when needed); a hidden window is revealed | on a passive panel the first click only wakes keyboard nav and parks the cursor on that row (the R12 wake); the next click acts |
 | Click a workspace header: switch to that workspace and auto-focus | a synthesized isolate section focuses its first window |
@@ -108,7 +108,7 @@ particular).
 | Drag a header | reorder sections (sill's pointer reorder) | reorder sections (host-drawn insertion line) |
 | Keyboard workspace swap | `Space` on the header slot lifts the whole workspace; aim; `Return` swaps contents | same |
 | Scroll wheel | — | rotates the carousel (down = next) |
-| Hover | — | highlights the cell; open-hand cursor over a workspace header |
+| Hover | — | highlights the cell; open-hand cursor over a workspace header; only inside the carousel viewport (a cell rotated past it stays dark, like a click there) |
 | Right-click | header → layout menu; thumbnail → window menu | same |
 | Neon border + entrance flash + flash on switch | yes | yes (hidden during the commit zoom) |
 | Refused on an isolate desktop (loud error) | yes | yes |
@@ -160,7 +160,8 @@ handle, so sill's own list / grid key handling never double-acts.
 | tag editor | `↑` `↓` / `Ctrl-N` `Ctrl-P` move, `Return` activates the row, `Esc` closes, typing filters; inline rename: `Return` commits, `Esc` cancels; IME composition passes through (a row click does nothing while it lasts); manage mode: right-click a tag row for Rename / Delete |
 | section rename / match editor | `Return` commits a changed field, or toggles the selected alias row when the field is unchanged; `↑` `↓` / `Ctrl-N` `Ctrl-P` move in the alias list; `Esc` closes; IME composition passes through (an alias click does nothing while it lasts) |
 
-A click outside the menu or panel closes it.
+A click outside the menu or panel closes it. The tag editor and the section
+rename / match editor are one slot: opening either closes the other.
 
 ## 5. Menus
 

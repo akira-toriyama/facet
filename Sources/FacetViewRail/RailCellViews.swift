@@ -10,7 +10,7 @@ import FacetCore
 import FacetView
 import PaletteKit
 
-/// One workspace/lens mini-screen: background, scaled window thumbs, and
+/// One section's mini-screen: background, scaled window thumbs, and
 /// the priority-ordered chrome ring (drop target → lifted source → hero →
 /// active → browse selection → hover → border). The hero passes
 /// `isHero: true` — same painter, thicker focal ring, no header.
@@ -58,9 +58,8 @@ struct RailMiniScreen: View {
         // hit-testable in SwiftUI — resolves as the backdrop it looks like.
         .gesture(SpatialTapGesture(coordinateSpace: .named(facetRailSpace))
             .onEnded { model.pointerTap(at: $0.location) })
-        .onHover { inside in
-            if !isHero { model.hoverID = inside ? cell.id : nil }
-        }
+        // Hover is resolved by the VM from the pointer's location
+        // (`RailContentView` → `pointerHover(at:)`), gated like the tap.
     }
 
     /// The old `drawCell` fill arm of the priority chain (ring colours
@@ -73,7 +72,7 @@ struct RailMiniScreen: View {
             }
         }
         if model.isDragSource(cell) {
-            return Color(nsColor: pal.foreground).opacity(0.06)
+            return Color(nsColor: pal.surface(.raised))
         }
         return nil
     }
