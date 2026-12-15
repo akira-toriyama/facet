@@ -77,7 +77,9 @@ reimplemented**. The exact module → target wiring:
   - `ThemeKitUI` (SwiftUI widgets) — the render surface of all three
     views since the SwiftUI migration (#448 tree / #456 grid / #457
     rail): `ThemedListView` under the tree, `ThemedGrid` under the
-    grid, `AnimatedBorderView` for every `[border]` frame. Linked by
+    grid, `AnimatedBorderView` for the grid's and the rail's
+    `[border]` frame (the tree's border is still facet's own
+    `BorderFX` on a `CALayer`). Linked by
     all three view targets — the highest-traffic module on a sill
     bump (see the Package.swift pin comment).
   - `ListCore` (pure) — the tree's DnD math (`DragContext` /
@@ -415,9 +417,9 @@ FACET_DEBUG=1 .build/release/facet 2>&1 | tee /tmp/facet-bug-$(date +%H%M%S).log
   AX (``KeyablePanel.canBecomeKey`` is still gated to ``wantsKey``;
   a click never leaves the panel holding key *while* focusing).
   The panel settles back to passive — the resting state — after
-  any interaction. The ``Desktop N`` header right-click (Search /
-  Manage tags → ``enterSearchFromMenu`` / ``enterTagManage``)
-  still self-activates. **facet boots agent-only** — no panel at
+  any interaction. The ``Desktop N`` header right-click (Search →
+  ``enterSearchFromMenu``) still self-activates. **facet boots
+  agent-only** — no panel at
   launch (the ``default-view`` config key was removed): a tree
   appears only via an explicit summon (``--view tree`` / a chord
   hotkey), which always ``enterActive``s, so facet never steals
