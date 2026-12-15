@@ -703,16 +703,20 @@ tiling runs the per-workspace machinery on **both** desktop types:
 | Member set | the active workspace's own windows | the windows matching the desktop's `match`, aggregated across the desktop |
 | Effect | tiles + moves the active workspace's OS windows | tiles the matched OS windows + anchor-parks the rest |
 
-On a workspace desktop all **three views render this one ordered section list**
-(`FilterProjection.project` → `[ProjectedSection]`): the tree's section headers,
-the grid's cells, and the rail's carousel cells (with the active section as the
-centre **hero**). Each lights **exactly one** section, the active one —
+On a workspace desktop all **three views render the same ordered list**: the
+tree's section headers (`FilterProjection.project` → `[ProjectedSection]`), the
+grid's cells, and the rail's carousel cells (with the active section as the
+centre **hero**). The grid and the rail take the workspaces themselves, in the
+same session display order (`Controller.lastDisplayWorkspaces`), one cell per
+workspace: `project` maps a workspace desktop's workspaces 1:1, so the two
+inputs cannot disagree, and an isolate desktop's synthesized `matched` /
+`holding` sections have no way into the overview — it is tree-only (t-rxke).
+Each view lights **exactly one** section, the active one —
 **3-view unified highlight**, completed across tree (EX-1), grid (EX-2a), and
 rail (EX-2b). `GridCellVM.isActive` / `RailCellVM.isActive` bake the
 single-highlight at cell-build time, so the accent draw is identical across
 surfaces; cell/window picks funnel through `Controller.activateSection` (the
-same throughline the CLI + tree use). An isolate desktop is tree-only, so the grid/rail cell path applies only to
-workspace desktops.
+same throughline the CLI + tree use).
 
 ## Non-goals
 

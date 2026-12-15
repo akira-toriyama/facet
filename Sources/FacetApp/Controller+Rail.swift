@@ -54,13 +54,8 @@ extension Controller {
             case .workspace(let ws):
                 self.activateSection(.workspace(ws + 1), autoFocus: true)
             case .window(let home, let pid, let id):
-                // `home` is the WINDOW's home WS (0-based), resolved via
-                // the VM's windowHomeWS rather than the cell it was drawn
-                // in. Guard home >= 0 so an unresolvable window focuses
-                // without a bogus `.workspace(0)`.
-                if home >= 0 {
-                    self.activateSection(.workspace(home + 1), autoFocus: false)
-                }
+                // `home` is the WINDOW's home WS (0-based wire index).
+                self.activateSection(.workspace(home + 1), autoFocus: false)
                 cliQueue.async {
                     let win = Window(id: id, pid: pid, appName: "",
                                      title: "", isFocused: false,
@@ -79,7 +74,7 @@ extension Controller {
         vm.onReorder = { [weak self] sectionID, boundary in
             self?.reorderSection(move: sectionID, toBoundary: boundary)
         }
-        vm.apply(workspaces: lastWorkspaces, sections: lastSections)
+        vm.apply(workspaces: lastDisplayWorkspaces)
 
         // -- Shell (sill floor-2: the window is AppKit, the content SwiftUI) --
         let host = NSHostingView(rootView: RailContentView(model: vm))
@@ -195,7 +190,7 @@ extension Controller {
     // grid show; the host catches what SwiftUI cannot)
 
     /// Right-click: WS header → layout-engine picker; window thumb (hero
-    /// or strip) → window-ops menu. Lens headers stay click-only.
+    /// or strip) → window-ops menu.
     func railRightClick(_ e: NSEvent) {
         guard let vm = railVM, let host = railHosting,
               let win = railOverlay, !vm.isDragging else { return }
@@ -203,7 +198,6 @@ extension Controller {
         let p = host.convert(e.locationInWindow, from: nil)
         let scr = win.convertPoint(toScreen: e.locationInWindow)
         if let cell = vm.headerCellAt(p) {
-            guard cell.sectionType == .workspace else { return }
             ViewContextMenu.showLayout(at: scr, backend: backend,
                                        workspaceIndex: cell.wsIndex,
                                        workspaces: lastWorkspaces,
@@ -212,12 +206,8 @@ extension Controller {
             return
         }
         if let (cell, thumb, _) = vm.thumbAt(p) {
-            // Window ops target the window's HOME WS (resolved), never the
-            // cell's `wsIndex` — a lens cell reports −1, no menu then.
-            let home = vm.windowHomeWS[thumb.id] ?? cell.wsIndex
-            guard home >= 0 else { return }
             ViewContextMenu.showWindow(
-                at: scr, backend: backend, workspaceIndex: home,
+                at: scr, backend: backend, workspaceIndex: cell.wsIndex,
                 workspaces: lastWorkspaces, pid: thumb.pid, windowID: thumb.id,
                 title: "", palette: railPaletteBox.pal
             ) { [weak self] ops, w, ws in
@@ -236,8 +226,7 @@ extension Controller {
                 host.convert(NSPoint(x: r.minX + 12, y: r.minY), to: nil))
         }
         if vm.kbWindowIdx == -1 {
-            guard cell.sectionType == .workspace,
-                  let hr = vm.placement(of: cell.id)?.headerRect else { return }
+            guard let hr = vm.placement(of: cell.id)?.headerRect else { return }
             ViewContextMenu.showLayout(at: screenPt(hr), backend: backend,
                                        workspaceIndex: cell.wsIndex,
                                        workspaces: lastWorkspaces,
@@ -247,10 +236,8 @@ extension Controller {
                   let tr = vm.heroThumbRect(thumbIndex: s.thumbIndex)
                     ?? vm.stripThumbRect(cellID: s.cell.id,
                                          thumbIndex: s.thumbIndex) {
-            let home = vm.windowHomeWS[s.thumb.id] ?? cell.wsIndex
-            guard home >= 0 else { return }
             ViewContextMenu.showWindow(
-                at: screenPt(tr), backend: backend, workspaceIndex: home,
+                at: screenPt(tr), backend: backend, workspaceIndex: cell.wsIndex,
                 workspaces: lastWorkspaces, pid: s.thumb.pid,
                 windowID: s.thumb.id, title: "", palette: railPaletteBox.pal
             ) { [weak self] ops, w, ws in

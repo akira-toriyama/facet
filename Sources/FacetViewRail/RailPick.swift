@@ -5,8 +5,8 @@
 //
 //   • workspace  : a workspace cell's empty area / header / browse commit
 //   • window     : a specific window thumb — `homeWorkspaceIndex` is the
-//                  WINDOW's home WS (0-based), resolved from the live snapshot
-//                  (`windowHomeWS`), NOT the cell's `wsIndex`.
+//                  WINDOW's home WS (0-based wire index): the workspace of
+//                  the cell it was drawn in.
 
 import FacetCore
 
