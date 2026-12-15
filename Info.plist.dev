@@ -2,7 +2,7 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
  "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!--
-  Info.plist for the LOCAL dev build only. Selected by `package.sh --dev`
+  Info.plist for the LOCAL dev build only. Selected by `package.sh` in its dev mode
   (called from run.sh). Keeps a separate CFBundleIdentifier so the dev
   build and a co-installed Homebrew release can each hold their own
   Accessibility / Screen Recording grants — no re-prompts when switching
