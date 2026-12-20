@@ -1,0 +1,31 @@
+# Canonical standard file managed by fleet-sync (.github/workflows/fleet-sync.yml).
+# Do NOT edit per-repo copies — edit THIS file; fleet-sync propagates it to every
+# owned, non-fork, non-archived repo. Synced to: .github/workflows/review-gate.yml
+#
+# Review gate: a pull request that changes more than 10 lines (additions +
+# deletions) fails until an agent other than its author has reviewed it and
+# put the `reviewed` label on it. A failing run says what to do in a comment
+# on the pull request. The rules, the reasons and what was measured:
+# docs/review-gate.md in akira-toriyama/.github.
+name: review-gate
+
+on:
+  pull_request:
+    # labeled and unlabeled are not in the default types. Putting the label
+    # on is what starts the run that passes, and taking it off starts a run
+    # that fails again.
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+# A reusable can only downgrade the caller's token, never raise it, so what
+# the gate writes is granted here. pull-requests: write is the gate's comment
+# and the label. actions: write lets the run that the label starts re-run the
+# run that failed on the same commit before it: GitHub keeps both, the red
+# one too.
+permissions:
+  contents: read
+  pull-requests: write
+  actions: write
+
+jobs:
+  review-gate:
+    uses: akira-toriyama/.github/.github/workflows/review-gate.yml@v2
