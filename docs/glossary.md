@@ -735,7 +735,6 @@ Folds a long predicate's duplication into one name.
   destroy the point of the indirection).
 - Defined by **hand-editing config only (v1)**; hot-reload applies
   immediately. CLI/GUI only "use" aliases (save-as-alias is v2 = t-4xxz).
-  Family precedent = furrow's `[alias]`.
 - Code: `FacetFilter.aliasRef` + `resolvingAliases` (`FilterAlias.swift`)
   / `FacetConfig.decodeFilterAliases` / `effectiveFilterAliases` /
   `isolateAliasInheritedLabel`.
