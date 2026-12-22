@@ -25,7 +25,7 @@ extension Controller {
             let cmd = (note.object as? String) ?? ""
             MainActor.assumeIsolated {
                 guard let self else { return }
-                Log.debug("dnc cmd=\(cmd)")
+                log.debug("dnc cmd=\(cmd)")
                 // The two-world gate, in ONE place (`IsolateDesktopGate` carries
                 // the rationale). Ordered so the pure classification runs first
                 // — the desktop type is only read for a payload that could be
@@ -90,7 +90,7 @@ extension Controller {
                     // The GUI header Rename still relabels the desktop's display
                     // via its own path (`renameSection(sectionID:)`).
                     guard let (n, label) = decodeSectionRename(s) else {
-                        Log.debug("section-rename: malformed \"\(s)\"")
+                        log.debug("section-rename: malformed \"\(s)\"")
                         self.setError("section --rename: malformed")
                         self.scheduleReconcile(after: 0.05)
                         break
@@ -104,7 +104,7 @@ extension Controller {
                 // keeps it verbatim (an empty predicate is a valid revert).
                 case let s where s.hasPrefix("section-match:"):
                     guard let (n, predicate) = decodeSectionMatch(s) else {
-                        Log.debug("section-match: malformed \"\(s)\"")
+                        log.debug("section-match: malformed \"\(s)\"")
                         self.setError("section --match: malformed")
                         self.scheduleReconcile(after: 0.05)
                         break
@@ -316,7 +316,7 @@ extension Controller {
                     }
 
                 default:
-                    Log.debug("dnc unknown cmd=\(cmd) — ignored")
+                    log.debug("dnc unknown cmd=\(cmd) — ignored")
                 }
             }
         }
@@ -346,7 +346,7 @@ extension Controller {
     private func showLoading(durationMs: Int) {
         if userHidden || isGridVisible { return }
         let ms = max(0, durationMs)
-        Log.debug("controller: showLoading \(ms)ms (skeleton)")
+        log.debug("controller: showLoading \(ms)ms (skeleton)")
         // The chord `--view tree --loading` path opens the tree to mask a
         // mac-desktop switch and used to leave it passive forever (the
         // `--loading` early-return in `dispatchView` skips `enterActive`).
@@ -440,7 +440,7 @@ extension Controller {
             // ``[rail] edge`` config default.
             showRail(edge: edge ?? config.effectiveRailEdge)
         default:
-            Log.debug("dispatchView unknown=\(name) — ignored")
+            log.debug("dispatchView unknown=\(name) — ignored")
         }
     }
 
@@ -449,7 +449,7 @@ extension Controller {
         case "tree": setHidden(true)
         case "grid": hideGrid()
         case "rail": hideRail()
-        default:     Log.debug("dispatchHide unknown=\(name) — ignored")
+        default:     log.debug("dispatchHide unknown=\(name) — ignored")
         }
     }
 
@@ -618,7 +618,7 @@ extension Controller {
         //     whole-app `unhide()`s an already-visible window.
         //   • on-screen: just focus (`postSwitch: false` → `Focus.withRetry`).
         // No workspace switch in any branch — ActiveSection unchanged (plan §4).
-        Log.debug("focusFirstWindow: section=\(id) → window \(w.id.serverID)")
+        log.debug("focusFirstWindow: section=\(id) → window \(w.id.serverID)")
         if w.isOnscreen == false {
             let bk = backend
             cliQueue.async { bk.revealWindow(w.id) }
@@ -702,7 +702,7 @@ extension Controller {
                 return
             }
             let pos1 = wss[n - 1].index + 1     // 1-based wire position
-            Log.debug("renameSection: degrade n=\(n) → workspace \(pos1) "
+            log.debug("renameSection: degrade n=\(n) → workspace \(pos1) "
                 + "→ \"\(trimmed)\"")
             runBackendCommand { bk in
                 bk.renameWorkspace(at: pos1, to: trimmed); return nil
@@ -728,7 +728,7 @@ extension Controller {
                 return
             }
             let pos1 = src + 1
-            Log.debug("renameSection: n=\(n) workspace \(pos1) → \"\(trimmed)\"")
+            log.debug("renameSection: n=\(n) workspace \(pos1) → \"\(trimmed)\"")
             runBackendCommand { bk in
                 bk.renameWorkspace(at: pos1, to: trimmed); return nil
             }
@@ -761,12 +761,12 @@ extension Controller {
                 // Empty → revert to the config label by REMOVING the override
                 // (storing "" would blank the header).
                 isolateLabelOverride.removeValue(forKey: key)
-                Log.debug("renameSection: n=\(n) isolate desktop \(key) → revert config")
+                log.debug("renameSection: n=\(n) isolate desktop \(key) → revert config")
             } else {
                 // Store the TRIMMED label so a padded label (`"  Web  "`) renders
                 // identically to a workspace rename (that branch trims too).
                 isolateLabelOverride[key] = trimmed
-                Log.debug("renameSection: n=\(n) isolate desktop \(key) → \"\(trimmed)\"")
+                log.debug("renameSection: n=\(n) isolate desktop \(key) → \"\(trimmed)\"")
             }
             // No backend call: a label moves no windows. (`--match` pushes to the
             // adapter because the PARK set depends on it; a name does not.)
@@ -876,7 +876,7 @@ extension Controller {
         // see `isolateMatchOverride`; `[desktop.N] match=` snapshot = t-sgqk).
         if predicate.isEmpty {
             isolateMatchOverride.removeValue(forKey: key)   // revert to config match
-            Log.debug("setSectionMatch: n=\(n) → revert config")
+            log.debug("setSectionMatch: n=\(n) → revert config")
         } else {
             // Classify, but store VERBATIM — `FilterProjection` compiles the same
             // string at projection time. Runtime `--match` is STRICT: a malformed
@@ -908,7 +908,7 @@ extension Controller {
                 return
             case .ok:
                 isolateMatchOverride[key] = predicate
-                Log.debug("setSectionMatch: n=\(n) → \"\(predicate)\"")
+                log.debug("setSectionMatch: n=\(n) → \"\(predicate)\"")
             }
         }
         // A match edit (set OR revert) is a session config edit with a home in
@@ -1024,7 +1024,7 @@ extension Controller {
         case "tree": if userHidden { enterActive() } else { setHidden(true) }
         case "grid": toggleGrid()
         case "rail": toggleRail()
-        default:     Log.debug("dispatchToggle unknown=\(name) — ignored")
+        default:     log.debug("dispatchToggle unknown=\(name) — ignored")
         }
     }
 
@@ -1059,7 +1059,7 @@ extension Controller {
     /// early when `focusedWindow()` is nil); we just log the
     /// dispatch here for `FACET_DEBUG` tracing.
     private func dispatchWindowAction(_ action: WindowAction) {
-        Log.debug("dispatchWindowAction \(action)")
+        log.debug("dispatchWindowAction \(action)")
         runBackendCommand { bk in bk.perform(action); return nil }
     }
 
@@ -1078,10 +1078,10 @@ extension Controller {
         // front door validates loudly; this back door ignores the bad name
         // and keeps the current theme (the old silent-fallback behaviour).
         guard paletteFor(key) != nil else {
-            Log.debug("applyThemeOverride: unknown theme '\(key)' ignored")
+            log.debug("applyThemeOverride: unknown theme '\(key)' ignored")
             return
         }
-        Log.debug("applyThemeOverride name=\(key)")
+        log.debug("applyThemeOverride name=\(key)")
         themeOverride = key
         resolveSurfacePalettes()
         reapplyThemes()

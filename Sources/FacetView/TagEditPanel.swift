@@ -131,7 +131,7 @@ public final class TagEditPanel {
         popover = pop
         pop.show()
         let focused = model.field.focus()
-        Log.debug("tagEdit open (field focused: \(focused))")
+        log.debug("tagEdit open (field focused: \(focused))")
     }
 
     // MARK: - Gestures
@@ -163,7 +163,7 @@ public final class TagEditPanel {
         guard let model else { return }
         let typed = model.state.fieldText
         let effect = gesture(&model.state)
-        Log.debug("tagEdit \(name) on \"\(typed)\" → \(effect)"
+        log.debug("tagEdit \(name) on \"\(typed)\" → \(effect)"
                   + (model.state.renaming.map { " (renaming \($0))" } ?? ""))
         syncField()
         switch effect {
@@ -217,7 +217,7 @@ public final class TagEditPanel {
         model.state.beginRename(old)
         syncField()
         let focused = model.field.focus(selectingAll: true)
-        Log.debug("tagEdit menu rename → editing \(old) (field focused: \(focused))")
+        log.debug("tagEdit menu rename → editing \(old) (field focused: \(focused))")
     }
 }
 
@@ -431,8 +431,8 @@ struct TagEditView: View {
             // over, so the trace shows which row that was when one opens nothing.
             // `t=` is seconds since boot, the clock of the mouse-down's `t=`.
             onHover: { id in
-                guard debugMode else { return }
-                Log.debug("tagEdit pointer over \(id ?? "no row") at \(NSEvent.mouseLocation) "
+                guard log.debugEnabled else { return }
+                log.debug("tagEdit pointer over \(id ?? "no row") at \(NSEvent.mouseLocation) "
                           + "t=\(String(format: "%.3f", ProcessInfo.processInfo.systemUptime))")
             },
             onRowRects: { model.rowRects = $0 })

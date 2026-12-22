@@ -263,7 +263,7 @@ extension NativeAdapter {
         DispatchQueue.main.async { [weak self] in
             self?.startSlide(anims: plan, parkSnaps: snaps, isRetile: false)
         }
-        Log.debug("native: animateSwitch \(oldActive)->\(newActive) "
+        log.debug("native: animateSwitch \(oldActive)->\(newActive) "
             + "anims=\(count) dir=\(Int(dir))")
         return true
     }
@@ -364,7 +364,7 @@ extension NativeAdapter {
         DispatchQueue.main.async { [weak self] in
             self?.startSlide(anims: plan, frameSnaps: snaps, isRetile: true)
         }
-        Log.debug("native: animateRetile WS \(n1Based) anims=\(count)"
+        log.debug("native: animateRetile WS \(n1Based) anims=\(count)"
             + (hasExtra ? " (+extra)" : ""))
         return true
     }
@@ -381,7 +381,7 @@ extension NativeAdapter {
         let active = catalog.activeIndex
         let oldTop = catalog.stackOrder(of: active).first
         let newTop = catalog.cycleStack(workspace: active, direction: direction)
-        Log.debug("native: animateStackCycle \(direction) "
+        log.debug("native: animateStackCycle \(direction) "
             + "old=\(oldTop?.serverID.description ?? "nil") "
             + "new=\(newTop?.serverID.description ?? "nil")")
         guard let newTop, let oldTop, newTop != oldTop,

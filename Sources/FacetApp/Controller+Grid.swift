@@ -24,7 +24,7 @@ extension Controller {
     }
 
     func showGrid() {
-        Log.debug("showGrid request (isVisible=\(isGridVisible))")
+        log.debug("showGrid request (isVisible=\(isGridVisible))")
         if isGridVisible { return }
         guard let scr = NSScreen.main else { return }
         // No snapshot yet (cold start): fetch, apply, then re-enter.
@@ -125,7 +125,7 @@ extension Controller {
     /// caller's panel logic runs. The caller owns what shows next, so the
     /// immediate path skips the tree-restore refresh.
     func hideGrid(immediate: Bool = false) {
-        Log.debug("hideGrid\(immediate ? " (immediate)" : "")")
+        log.debug("hideGrid\(immediate ? " (immediate)" : "")")
         guard let overlay = gridOverlay else { return }
         if let m = gridKbMonitor { NSEvent.removeMonitor(m); gridKbMonitor = nil }
         if let m = gridMouseMonitor { NSEvent.removeMonitor(m); gridMouseMonitor = nil }

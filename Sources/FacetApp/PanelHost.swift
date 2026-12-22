@@ -353,7 +353,7 @@ final class PanelHost: NSObject {
     /// monitors (menu, editors) have already seen it.
     private func bandMouseDown(_ event: NSEvent) {
         if event.clickCount == 2 { onResetGeometry?(); return }
-        Log.debug("bandMouseDown → performDrag")
+        log.debug("bandMouseDown → performDrag")
         // Closed hand for the grab; `windowDidMove` re-asserts it every tick
         // of the drag loop (which resets to arrow otherwise), and the open
         // hand returns with the release — the pointer rides the panel, so it
@@ -563,7 +563,7 @@ final class PanelHost: NSObject {
             // then the R12 wake, and a blank drag both wakes and moves.
             onBlankMouseDown?()
         }
-        Log.debug("treeMouseDown: \(isCommandDrag ? "⌘" : "blank") → performDrag")
+        log.debug("treeMouseDown: \(isCommandDrag ? "⌘" : "blank") → performDrag")
         // Grab feedback for the whole move: closed hand now (the modal drag
         // loop resets to arrow otherwise — t-xrkr), re-asserted every
         // `windowDidMove` tick, open hand when the loop returns (the pointer
@@ -707,10 +707,10 @@ final class PanelHost: NSObject {
             guard attached else { return }
             petGlue.detach()
             petShell.hide()
-            Log.debug("pets: detached")
+            log.debug("pets: detached")
         } else if !attached {
             petGlue.attach(petShell.panel, to: panel, outset: petPad)
-            Log.debug("pets: \(pets.map(\.rawValue)) attached, outset \(Int(petPad))")
+            log.debug("pets: \(pets.map(\.rawValue)) attached, outset \(Int(petPad))")
         }
     }
 

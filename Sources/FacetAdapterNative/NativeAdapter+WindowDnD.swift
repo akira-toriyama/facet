@@ -15,7 +15,7 @@ extension NativeAdapter {
         dispatchPrecondition(condition: .onQueue(cliQueue))   // P6
         guard catalog.swapWindows(a, b,
                                   workspace: catalog.activeIndex) else {
-            Log.debug("native: swap noop "
+            log.debug("native: swap noop "
                 + "a=\(a.serverID) b=\(b.serverID)")
             return
         }
@@ -27,7 +27,7 @@ extension NativeAdapter {
         dispatchPrecondition(condition: .onQueue(cliQueue))   // P6
         guard catalog.insertWindow(moved, beside: target, edge: edge,
                                    workspace: catalog.activeIndex) else {
-            Log.debug("native: insert noop "
+            log.debug("native: insert noop "
                 + "moved=\(moved.serverID) target=\(target.serverID)")
             return
         }
@@ -65,7 +65,7 @@ extension NativeAdapter {
             applyLayout(workspace: catalog.activeIndex, rect: rect,
                         skip: frozen, cached: true)
         } else {
-            Log.debug("native: resize noop id=\(id.serverID)")
+            log.debug("native: resize noop id=\(id.serverID)")
         }
     }
 

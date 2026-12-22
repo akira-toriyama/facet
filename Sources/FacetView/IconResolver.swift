@@ -59,7 +59,7 @@ public enum IconResolver {
             guard let img = NSImage(systemSymbolName: name,
                                     accessibilityDescription: nil)?
                 .withSymbolConfiguration(cfg) else {
-                Log.line("icon-resolver: unknown SF Symbol \"\(name)\" "
+                log.line("icon-resolver: unknown SF Symbol \"\(name)\" "
                          + "— drawing no icon")
                 return nil
             }

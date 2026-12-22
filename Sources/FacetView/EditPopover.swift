@@ -69,7 +69,7 @@ final class EditPopover {
         dismiss.start(panel: panel, onEscape: false, onOutsideClick: true) {
             if outsideClickCloses() { onOutsideClick() }
         }
-        if debugMode { startTrace() }
+        if log.debugEnabled { startTrace() }
         // A click in ANOTHER app: the local monitor never sees it.
         globalClick = NSEvent.addGlobalMonitorForEvents(
             matching: [.leftMouseDown, .rightMouseDown]) { _ in
@@ -81,9 +81,9 @@ final class EditPopover {
 
     func show() {
         panel.makeKeyAndOrderFront(nil)
-        if debugMode {
+        if log.debugEnabled {
             let pointer = NSEvent.mouseLocation
-            Log.debug("editPopover shown at \(panel.frame), pointer \(pointer) "
+            log.debug("editPopover shown at \(panel.frame), pointer \(pointer) "
                       + "\(panel.frame.contains(pointer) ? "inside" : "outside"), facet active \(NSApp.isActive)")
         }
     }
@@ -116,9 +116,9 @@ final class EditPopover {
         let nc = NotificationCenter.default
         keyEdges = [
             nc.addObserver(forName: NSWindow.didBecomeKeyNotification, object: panel,
-                           queue: .main) { _ in Log.debug("editPopover key gained") },
+                           queue: .main) { _ in log.debug("editPopover key gained") },
             nc.addObserver(forName: NSWindow.didResignKeyNotification, object: panel,
-                           queue: .main) { _ in Log.debug("editPopover key lost") },
+                           queue: .main) { _ in log.debug("editPopover key lost") },
             // Who took it: another facet window, or nobody (facet went inactive).
             nc.addObserver(forName: NSWindow.didBecomeKeyNotification, object: nil,
                            queue: .main) { [weak self] n in
@@ -129,7 +129,7 @@ final class EditPopover {
                 MainActor.assumeIsolated {
                     guard let panel = self?.panel, id != ObjectIdentifier(panel) else { return }
                     let w = NSApp.windows.first { ObjectIdentifier($0) == id }
-                    Log.debug("editPopover: \(kind) took key — \(w.map { Self.describe($0) } ?? "not in NSApp.windows")")
+                    log.debug("editPopover: \(kind) took key — \(w.map { Self.describe($0) } ?? "not in NSApp.windows")")
                 }
             },
             // When a window that took key lets it go, or closes.
@@ -140,25 +140,25 @@ final class EditPopover {
                 let id = ObjectIdentifier(obj), kind = "\(type(of: obj))"
                 MainActor.assumeIsolated {
                     guard let panel = self?.panel, id != ObjectIdentifier(panel) else { return }
-                    Log.debug("editPopover: \(kind) let key go")
+                    log.debug("editPopover: \(kind) let key go")
                 }
             },
             nc.addObserver(forName: NSWindow.willCloseNotification, object: nil,
                            queue: .main) { n in
                 guard let object = n.object else { return }
                 let kind = "\(type(of: object as AnyObject))"
-                Log.debug("editPopover: \(kind) closes")
+                log.debug("editPopover: \(kind) closes")
             },
             nc.addObserver(forName: NSApplication.didResignActiveNotification, object: nil,
-                           queue: .main) { _ in Log.debug("editPopover: facet went inactive") },
+                           queue: .main) { _ in log.debug("editPopover: facet went inactive") },
             nc.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil,
-                           queue: .main) { _ in Log.debug("editPopover: facet became active") },
+                           queue: .main) { _ in log.debug("editPopover: facet became active") },
         ]
         keyTrace = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] e in
             let target = e.window == nil ? "no window"
                 : e.window === self?.panel ? "the editor" : "\(type(of: e.window!))"
             let responder = e.window?.firstResponder.map { "\(type(of: $0))" } ?? "none"
-            Log.debug("editPopover keyDown \(e.keyCode) → \(target), first responder \(responder)")
+            log.debug("editPopover keyDown \(e.keyCode) → \(target), first responder \(responder)")
             return e
         }
         pointerTrace = NSEvent.addLocalMonitorForEvents(
@@ -167,7 +167,7 @@ final class EditPopover {
                 : e.window === self?.panel ? "the editor" : "\(type(of: e.window!))"
             let screen = e.window.map { $0.convertPoint(toScreen: e.locationInWindow) } ?? NSEvent.mouseLocation
             let button = e.type == .rightMouseDown ? "rightMouseDown" : "leftMouseDown"
-            Log.debug("editPopover \(button) at \(screen) → \(target), facet active \(NSApp.isActive) "
+            log.debug("editPopover \(button) at \(screen) → \(target), facet active \(NSApp.isActive) "
                       + "t=\(String(format: "%.3f", e.timestamp))")
             return e
         }

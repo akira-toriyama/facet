@@ -54,7 +54,7 @@ public struct FacetConfig: Sendable {
     /// wrote?" — as opposed to `schemaWarnings`, which is sill's STRUCTURAL
     /// "is this key spelled right?". A block can be schema-perfect and still be
     /// discarded whole (an isolate desktop with no `match`), which used to be
-    /// invisible: the drop reason went to `Log.line` and `config --validate`
+    /// invisible: the drop reason went to `log.line` and `config --validate`
     /// said "config valid" + exit 0. Recorded here, never acted on: the daemon
     /// LOGS every severity and boots regardless; only `--validate` promotes
     /// `.error` to exit 1. See `ConfigDiagnostic`.
@@ -554,7 +554,7 @@ public struct FacetConfig: Sendable {
     /// for an unset key. Numeric range-clamps (gaps, cell counts) are
     /// bounds, not typos, so they're intentionally excluded.
     ///
-    /// Call once per load (the server logs each via `Log.line` at
+    /// Call once per load (the server logs each via `log.line` at
     /// startup + hot-reload) — never from an `effective*` accessor,
     /// which runs every refresh tick.
     public func unknownValueWarnings() -> [String] {

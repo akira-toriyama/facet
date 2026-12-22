@@ -765,7 +765,7 @@ FACET_DEBUG=1 .build/release/facet 2>&1 | tee bug.log   # capture for an issue
 ```
 
 `FACET_DEBUG` is read once at server startup. Without it the app
-stays quiet on stderr and `Log.debug` calls are zero-cost — so a
+stays quiet on stderr and `log.debug` calls are zero-cost — so a
 brew-installed `facet` never pollutes your shell. (There is no
 `--debug` flag: passing one exits `2` like any unknown flag.)
 

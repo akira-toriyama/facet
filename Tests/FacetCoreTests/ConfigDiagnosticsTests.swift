@@ -7,7 +7,7 @@ import Testing
 ///
 /// The bug this pins shut: `facet config --validate` printed "config valid" +
 /// exit 0 over a config whose `[desktop.2]` had been thrown away whole. The
-/// reason existed — but it went to `Log.line`, which only reaches stderr under
+/// reason existed — but it went to `log.line`, which only reaches stderr under
 /// `FACET_DEBUG`, so the ONE tool whose job is "tell me what facet will do with
 /// this file" was answering the question wrong. Three of the drops below did not
 /// even log: they were pure silence.

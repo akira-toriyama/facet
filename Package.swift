@@ -70,11 +70,9 @@ let package = Package(
         // (t-kz0m; see FacetConfig+Spec.swift `desktop`). sill's macOS-26
         // floor (t-tbar) is what facet's `.macOS("26.0")` above tracks.
         //
-        // BUMPING THIS: facet links EIGHT sill products (see the targets
-        // below), not the four this comment used to name — ThemeKit,
-        // ThemeKitUI, ListCore and GridCore joined with the SwiftUI view
-        // migration (#448/#456/#457). Every sill major from 4.0.0 on has
-        // touched at least one of them, measured by
+        // BUMPING THIS: facet links TEN sill products (see the targets
+        // below). Every sill major from 4.0.0 on has touched at least one of
+        // them, measured by
         // `git diff --name-only <prev> <tag> -- Sources`:
         //   4.0.0  ConfigSchema, Effects
         //   5.0.0  Palette, PaletteKit, ThemeKit, ThemeKitUI
@@ -97,7 +95,7 @@ let package = Package(
         // ThemeKitUI is the highest-traffic one: the last two pin bumps
         // (#458 → 8.8.1, #462 → 8.8.2) both shipped to fix a ThemeKitUI
         // regression facet's own suite did not catch. Read sill's release
-        // notes for the linked eight and re-run the VM gate; a green
+        // notes for the linked ten and re-run the VM gate; a green
         // `swift build` proves nothing about the view layer.
         //
         // For local, atomic sill↔facet editing, temporarily swap this for
@@ -137,6 +135,10 @@ let package = Package(
             // (`facet config --emit-schema`), AND `facet config --validate`
             // (sill 1.29.0 bridge) — so all three never drift.
             .product(name: "ConfigSchema", package: "sill"),
+            // LogKit: the family's two-level logger. FacetCore owns the
+            // process-wide `log` (Logging.swift), so every layer logs
+            // through one handle.
+            .product(name: "LogKit", package: "sill"),
         ]),
         .target(name: "FacetAccessibility", dependencies: ["FacetCore"]),
         .target(name: "FacetAdapterNative",
@@ -197,6 +199,9 @@ let package = Package(
                 // ConfigSchema: `facet config --validate` surfaces sill's
                 // ValidationError values from FacetConfig.validate (t-0029).
                 .product(name: "ConfigSchema", package: "sill"),
+                // FileWatch: config.toml hot reload (Main arms it before the
+                // first load).
+                .product(name: "FileWatch", package: "sill"),
                 // ThemeKit: the window shell the tree panel and the grid and
                 // rail overlays are built on (`makeWindowShell`, `ShellPanel`,
                 // `ShellFade`, `ChildOverlayGlue`) and the tree's search field

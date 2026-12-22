@@ -92,7 +92,7 @@ public final class SectionRenamePanel {
         popover = pop
         pop.show()
         let focused = model.field.focus(selectingAll: true)
-        Log.debug("sectionEdit open (field focused: \(focused))")
+        log.debug("sectionEdit open (field focused: \(focused))")
     }
 
     /// Close on any path. Idempotent; fires `onClose` exactly once so the
@@ -130,7 +130,7 @@ public final class SectionRenamePanel {
         guard let model else { return }
         let typed = model.state.fieldText
         let effect = gesture(&model.state)
-        Log.debug("sectionEdit \(name) on \"\(typed)\" → \(effect)")
+        log.debug("sectionEdit \(name) on \"\(typed)\" → \(effect)")
         syncField()
         switch effect {
         case .none:

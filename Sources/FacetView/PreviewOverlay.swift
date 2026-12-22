@@ -30,7 +30,7 @@ public final class PreviewOverlay {
     /// sizing + positioning — see `Controller.popoverFrame`.
     public func show(_ img: NSImage, at screenFrame: NSRect, for id: WindowID) {
         shownWindow = id
-        Log.debug("previewOverlay show window=\(id.serverID) frame=\(screenFrame)")
+        log.debug("previewOverlay show window=\(id.serverID) frame=\(screenFrame)")
         shell.rootView = PreviewCard(image: img, border: Color(nsColor: paletteBox.pal.primary))
         shell.show(at: screenFrame)           // orderFrontRegardless: never key
     }

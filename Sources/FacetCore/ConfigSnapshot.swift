@@ -85,7 +85,7 @@ public enum ConfigSnapshot {
     /// the current config rather than losing the write).
     public static func render(configText: String, overrides: Overrides) -> String {
         guard var dom = try? Toml.Annotated(parsing: configText) else {
-            Log.debug("config: snapshot skipped surgery — config.toml is not "
+            log.debug("config: snapshot skipped surgery — config.toml is not "
                 + "strictly parseable; emitting an unedited copy")
             return configText
         }
@@ -118,7 +118,7 @@ public enum ConfigSnapshot {
                 let pathSafe = dom.arrayOfTablesCount(at: path)
                     == (rawGroupCounts[o.headerName] ?? 0)
                 if !pathSafe {
-                    Log.debug("config: snapshot skipped desktop \(ordinal) section "
+                    log.debug("config: snapshot skipped desktop \(ordinal) section "
                         + "\"\(o.section.label)\" — ambiguous header spelling "
                         + "\(o.headerName)")
                 }
@@ -183,13 +183,13 @@ public enum ConfigSnapshot {
                 let spellings = desktopTableSpellings(configText)
                 for ordinal in isolateOrdinals {
                     guard cfg.desktopIsolate(ordinal: ordinal) != nil else {
-                        Log.debug("config: snapshot skipped isolate edit for "
+                        log.debug("config: snapshot skipped isolate edit for "
                             + "desktop \(ordinal) — not typed isolate")
                         continue
                     }
                     guard let mids = spellings[ordinal], mids.count == 1,
                           let mid = mids.first else {
-                        Log.debug("config: snapshot skipped isolate edit for "
+                        log.debug("config: snapshot skipped isolate edit for "
                             + "desktop \(ordinal) — "
                             + "\(spellings[ordinal]?.count ?? 0) [desktop.N] "
                             + "header spellings decode to it (need exactly 1)")

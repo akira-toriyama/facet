@@ -10,7 +10,7 @@
 //     apply key, a zero-constraint `[[exclude]]`).
 //
 // The second question had no answer at all. Every drop already produced a
-// human-readable reason, but it went to `Log.line` — which mirrors to stderr
+// human-readable reason, but it went to `log.line` — which mirrors to stderr
 // only under `FACET_DEBUG` — so `facet config --validate` printed
 // "config valid" + exit 0 while a whole desktop had been thrown away. That is
 // the exact "silent fallback" CLAUDE.md forbids.

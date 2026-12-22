@@ -106,7 +106,7 @@ public struct StatusSnapshot: Codable, Sendable, Equatable {
     }
 
     /// Canonical on-disk location. Same `/tmp` neighbourhood as
-    /// `Log.path` (volatile, reboot-cleaned).
+    /// `log.path` (volatile, reboot-cleaned).
     public static let defaultPath = "/tmp/facet-status.json"
 
     /// JSON-encode and atomically replace the file at `path`.

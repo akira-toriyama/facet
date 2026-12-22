@@ -20,7 +20,7 @@ extension NativeAdapter {
         guard config.isMacDesktopManaged(ordinal: activeMacDesktopOrdinal)
         else { return }
         guard let pos = catalog.index(ofName: name) else {
-            Log.debug("native: switchWorkspace(named: \"\(name)\") → no match")
+            log.debug("native: switchWorkspace(named: \"\(name)\") → no match")
             return
         }
         switchWorkspace(toIndex: pos - 1, autoFocus: autoFocus)
@@ -33,7 +33,7 @@ extension NativeAdapter {
         // §B: a runtime-added slot stays UNNAMED (the catalog's default empty
         // name) like the seeded ones — displayed by its 1-based index. Name it
         // later with `facet workspace --rename`.
-        Log.debug("native: addWorkspace → position \(pos) "
+        log.debug("native: addWorkspace → position \(pos) "
             + "(count=\(catalog.workspaceCount))")
         eventContinuation.yield(.refreshNeeded)
     }
@@ -44,11 +44,11 @@ extension NativeAdapter {
         let target = position ?? catalog.activeIndex
         let rect = activeDisplayRect()
         guard catalog.removeWorkspace(target, in: rect) else {
-            Log.debug("native: removeWorkspace(\(target)) → rejected "
+            log.debug("native: removeWorkspace(\(target)) → rejected "
                 + "(invalid, or last workspace)")
             return
         }
-        Log.debug("native: removeWorkspace(\(target)) → "
+        log.debug("native: removeWorkspace(\(target)) → "
             + "count=\(catalog.workspaceCount) active=\(catalog.activeIndex)")
         // Windows evacuated to a neighbour and positions shifted —
         // re-establish what's visible (only the active WS) and tile.
@@ -61,7 +61,7 @@ extension NativeAdapter {
         else { return }
         let target = position ?? catalog.activeIndex
         catalog.renameWorkspace(target, to: name)
-        Log.debug("native: renameWorkspace(\(target)) → \"\(name)\"")
+        log.debug("native: renameWorkspace(\(target)) → \"\(name)\"")
         eventContinuation.yield(.refreshNeeded)
     }
 
@@ -71,10 +71,10 @@ extension NativeAdapter {
         // 1-based position; active follows the moved WS. Pure
         // renumber — windows / visibility don't change.
         guard catalog.moveActiveWorkspace(to: position) else {
-            Log.debug("native: moveActiveWorkspace(to: \(position)) → no-op")
+            log.debug("native: moveActiveWorkspace(to: \(position)) → no-op")
             return
         }
-        Log.debug("native: moveActiveWorkspace → \(position) "
+        log.debug("native: moveActiveWorkspace → \(position) "
             + "active=\(catalog.activeIndex)")
         eventContinuation.yield(.refreshNeeded)
     }
@@ -113,7 +113,7 @@ extension NativeAdapter {
         for ref in toPark { parkAnchor(ref) }
         for ref in toRestore { restoreAnchor(ref) }
         if !toPark.isEmpty || !toRestore.isEmpty {
-            Log.debug("native: anchor "
+            log.debug("native: anchor "
                 + "parked=\(toPark.count) restored=\(toRestore.count)")
         }
     }

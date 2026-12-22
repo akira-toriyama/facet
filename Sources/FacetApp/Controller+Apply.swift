@@ -47,7 +47,7 @@ extension Controller {
             fromSectionID: fromSectionID, toSectionID: toSectionID,
             destWorkspaceIndex: destWorkspaceIndex)
         if plan.isInert {
-            if let r = plan.reason { Log.debug("apply: inert — \(r)") }
+            if let r = plan.reason { log.debug("apply: inert — \(r)") }
             return nil
         }
         return plan

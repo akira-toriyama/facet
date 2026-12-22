@@ -79,7 +79,7 @@ extension NativeAdapter {
                 if AXGeom.setPosition(ax, orig) { restored += 1 }
             }
         }
-        Log.debug("native: restoreAllParked moved \(restored) window(s)")
+        log.debug("native: restoreAllParked moved \(restored) window(s)")
     }
 
     // AX helpers (window lookup, position / size, display match)

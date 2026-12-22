@@ -52,7 +52,7 @@ extension NativeAdapter {
         // user arranged them.
         guard config.isMacDesktopManaged(ordinal: activeMacDesktopOrdinal) else {
             if !workspaceList.isEmpty {
-                Log.debug("native: desktop ordinal="
+                log.debug("native: desktop ordinal="
                     + "\(activeMacDesktopOrdinal.map(String.init) ?? "-") "
                     + "unmanaged -> hands-off, panel hidden")
             }
@@ -107,11 +107,11 @@ extension NativeAdapter {
         for id in trusted where catalog.windowMap[id] != nil {
             if let t0 = trustedNew.removeValue(forKey: id) {
                 let dt = Int(Date().timeIntervalSince(t0) * 1000)
-                Log.debug("native: fast-add wid=\(id.serverID) dt=\(dt)ms")
+                log.debug("native: fast-add wid=\(id.serverID) dt=\(dt)ms")
             }
         }
         if result.added > 0 || result.removed > 0 {
-            Log.debug("native: refreshCatalog "
+            log.debug("native: refreshCatalog "
                 + "added=\(result.added) removed=\(result.removed) "
                 + "total=\(live.count)"
                 + (macDesktopSwapped ? " (desktop-swap)" : ""))
@@ -132,7 +132,7 @@ extension NativeAdapter {
         let hideResult = catalog.reconcileHidden(
             liveByID: liveByID, focused: focused, activeRect: rect)
         if !hideResult.hidden.isEmpty || !hideResult.revealed.isEmpty {
-            Log.debug("native: hide-reclaim "
+            log.debug("native: hide-reclaim "
                 + "hidden=\(hideResult.hidden.count) "
                 + "revealed=\(hideResult.revealed.count)")
         }
@@ -273,7 +273,7 @@ extension NativeAdapter {
             if AXGeom.setPosition(ax, target) { healed += 1 }
         }
         if healed > 0 {
-            Log.debug("native: auto-healed \(healed) orphan sliver(s)")
+            log.debug("native: auto-healed \(healed) orphan sliver(s)")
         }
     }
 
@@ -307,7 +307,7 @@ extension NativeAdapter {
            catalog.seededUnderNilOrdinal,
            catalog.holdsOnlyUnnamedSlots,
            config.desktopRenderMode(ordinal: ordinal).rendersSections {
-            Log.debug("native: recovering nil-ordinal seed-taint — "
+            log.debug("native: recovering nil-ordinal seed-taint — "
                 + "re-seeding desktop ordinal=\(ordinal)")
             catalog = WorkspaceCatalog()
         }
@@ -370,11 +370,11 @@ extension NativeAdapter {
             }
             for id in foreign { catalog.drop(id) }
             if !foreign.isEmpty {
-                Log.debug("native: heal evicted \(foreign.count) "
+                log.debug("native: heal evicted \(foreign.count) "
                     + "off-desktop window(s) from desktop=\(activeMacDesktopID)")
             }
         } else if !catalog.windowMap.isEmpty {
-            Log.debug("native: heal skipped "
+            log.debug("native: heal skipped "
                 + "(SLS desktop query untrustworthy, desktop=\(activeMacDesktopID))")
         }
     }
@@ -489,13 +489,13 @@ extension NativeAdapter {
             // EFFECTIVE match + who it parks — but only when the park is
             // about to CHANGE, so a settled isolate desktop stays quiet.
             if Set(desired) != catalog.isolateParked {
-                Log.debug("isolate-park: ord=\(ord.map(String.init) ?? "nil") "
+                log.debug("isolate-park: ord=\(ord.map(String.init) ?? "nil") "
                     + "match=\"\(matchStr)\" → \(iso) "
                     + "windows=[\(activeWindows.map { "\($0.id.serverID):\($0.appName)" }.joined(separator: " "))] "
                     + "desired=[\(desired.map { String($0.serverID) }.joined(separator: " "))]")
             }
         } else if let matchStr = isolateMatch {
-            Log.debug("isolate-park: ord=\(ord.map(String.init) ?? "nil") "
+            log.debug("isolate-park: ord=\(ord.map(String.init) ?? "nil") "
                 + "match=\"\(matchStr)\" did not parse/resolve — parking nothing "
                 + "(aliases=\(config.effectiveFilterAliases.keys.sorted()))")
         }
@@ -515,10 +515,10 @@ extension NativeAdapter {
         dispatchPrecondition(condition: .onQueue(cliQueue))
         if let predicate, !predicate.isEmpty {
             isolateMatchOverride[ordinal] = predicate
-            Log.debug("native: setIsolateMatch ord=\(ordinal) → \"\(predicate)\"")
+            log.debug("native: setIsolateMatch ord=\(ordinal) → \"\(predicate)\"")
         } else {
             isolateMatchOverride.removeValue(forKey: ordinal)
-            Log.debug("native: setIsolateMatch ord=\(ordinal) → revert config")
+            log.debug("native: setIsolateMatch ord=\(ordinal) → revert config")
         }
         eventContinuation.yield(.refreshNeeded)
     }
@@ -533,7 +533,7 @@ extension NativeAdapter {
         let compiled: [(rule: Rule, filter: FacetFilter)] =
             config.effectiveRules.compactMap { rule in
                 guard case .success(let parsed) = FacetFilter.parse(rule.match) else {
-                    Log.line("[[rule]] match=\"\(rule.match)\" — malformed filter; "
+                    log.line("[[rule]] match=\"\(rule.match)\" — malformed filter; "
                         + "rule skipped")
                     return nil
                 }
@@ -543,7 +543,7 @@ extension NativeAdapter {
                 // is rebuilt on hot-reload, config + aliases move together).
                 let res = parsed.resolvingAliases(config.effectiveFilterAliases)
                 guard res.isClean else {
-                    Log.line("[[rule]] match=\"\(rule.match)\" — unresolved filter "
+                    log.line("[[rule]] match=\"\(rule.match)\" — unresolved filter "
                         + "alias; rule skipped")
                     return nil
                 }
@@ -588,7 +588,7 @@ extension NativeAdapter {
                 workspace: catalog.windowMap[id]?.workspace ?? catalog.activeIndex)
         case .setWorkspace(let name):
             guard let idx = catalog.index(ofName: name) else {
-                Log.line("[[rule]] setWorkspace=\"\(name)\" — no such workspace; skipped")
+                log.line("[[rule]] setWorkspace=\"\(name)\" — no such workspace; skipped")
                 return
             }
             // Honour the MoveOutcome like the public `moveWindow(toWorkspaceIndex:)`:
@@ -634,12 +634,12 @@ extension NativeAdapter {
             switch raiseMode {
             case .raise:
                 AX.raise(ax)
-                Log.debug("native: raise-on-open(raise) "
+                log.debug("native: raise-on-open(raise) "
                     + "wsid=\(id.serverID) app=\(w?.appName ?? "-")")
             case .activate:
                 if let pid = w?.pid, activated.insert(pid).inserted {
                     AX.activateApp(pid: pid)
-                    Log.debug("native: raise-on-open(activate) "
+                    log.debug("native: raise-on-open(activate) "
                         + "pid=\(pid) app=\(w?.appName ?? "-")")
                 }
             case .off:
@@ -672,7 +672,7 @@ extension NativeAdapter {
         catalog = restored ?? WorkspaceCatalog()
         activeMacDesktopID = live
         activeMacDesktopOrdinal = MacDesktops.ordinal(for: live)
-        Log.debug("native: mac-desktop -> \(live) "
+        log.debug("native: mac-desktop -> \(live) "
             + "ordinal=\(activeMacDesktopOrdinal.map(String.init) ?? "-") "
             + "(\(restored == nil ? "fresh" : "restored"), "
             + "parked=\(parkedCatalogs.count))")
@@ -709,7 +709,7 @@ extension NativeAdapter {
             activateFinder()
             return axFocus
         }
-        Log.debug("native: post-close redirect "
+        log.debug("native: post-close redirect "
             + "pick=\(pick.id.serverID) app=\(pick.appName)")
         Focus.assert(pick, backend: self)
         return pick.id
@@ -851,7 +851,7 @@ extension NativeAdapter {
             //    to the rules + level verdict below unchanged.
             if normalOrUnknownLevel, role == nil {
                 deferred.insert(w.id)
-                Log.debug("native: gate=defer(unresolved) "
+                log.debug("native: gate=defer(unresolved) "
                     + "wsid=\(w.id.serverID) app=\(w.appName)")
                 continue
             }
@@ -862,17 +862,17 @@ extension NativeAdapter {
                                     size: w.frame?.size)
             switch rules.action(for: probe) {
             case .manage:
-                Log.debug("native: rule=manage wsid=\(w.id.serverID) "
+                log.debug("native: rule=manage wsid=\(w.id.serverID) "
                     + "app=\(w.appName)")
                 continue                          // force-tile
             case .ignore:
                 ignore.insert(w.id)
-                Log.debug("native: exclude=ignore wsid=\(w.id.serverID) "
+                log.debug("native: exclude=ignore wsid=\(w.id.serverID) "
                     + "app=\(w.appName)")
                 continue
             case .float:
                 autoFloat.insert(w.id)
-                Log.debug("native: exclude=float wsid=\(w.id.serverID) "
+                log.debug("native: exclude=float wsid=\(w.id.serverID) "
                     + "app=\(w.appName)")
                 continue
             case nil:
@@ -882,7 +882,7 @@ extension NativeAdapter {
             // 3. Level gate verdict: raised level → never tiled.
             if let level, level != normalLevel {
                 ignore.insert(w.id)
-                Log.debug("native: gate=ignore(level=\(level)) "
+                log.debug("native: gate=ignore(level=\(level)) "
                     + "wsid=\(w.id.serverID) app=\(w.appName)")
                 continue
             }
@@ -894,7 +894,7 @@ extension NativeAdapter {
                 // a slot it can't fill) → float it instead of tiling.
                 if let ax, !AXGeom.canMove(ax) {
                     autoFloat.insert(w.id)
-                    Log.debug("native: gate=float(immovable) "
+                    log.debug("native: gate=float(immovable) "
                         + "wsid=\(w.id.serverID) app=\(w.appName)")
                     continue
                 }
@@ -902,7 +902,7 @@ extension NativeAdapter {
             }
             if let ax, AXGeom.isFloatingByRole(ax) {
                 autoFloat.insert(w.id)            // sheet / dialog / palette
-                Log.debug("native: gate=float(role) wsid=\(w.id.serverID) "
+                log.debug("native: gate=float(role) wsid=\(w.id.serverID) "
                     + "app=\(w.appName)")
                 continue
             }
@@ -910,7 +910,7 @@ extension NativeAdapter {
                 // AXWindow with a non-standard subrole (e.g. AXUnknown):
                 // conservative — show it, don't tile.
                 autoFloat.insert(w.id)
-                Log.debug("native: gate=float(nonstd sub=\(subrole ?? "-")) "
+                log.debug("native: gate=float(nonstd sub=\(subrole ?? "-")) "
                     + "wsid=\(w.id.serverID) app=\(w.appName)")
                 continue
             }
@@ -920,7 +920,7 @@ extension NativeAdapter {
             // ignored by the level verdict (step 3). So a definite
             // non-window role remains (AXHelpTag / menu / popover …).
             ignore.insert(w.id)
-            Log.debug("native: gate=ignore(role=\(role ?? "-")) "
+            log.debug("native: gate=ignore(role=\(role ?? "-")) "
                 + "wsid=\(w.id.serverID) app=\(w.appName)")
         }
         // Per-cycle classify summary (FACET_DEBUG). The on/off-screen
@@ -930,12 +930,12 @@ extension NativeAdapter {
         // active desktop's on-screen windows. Guarded so the O(n) tallies
         // cost nothing when debug is off. Memory:
         // probe-budget-starvation-bug.
-        if debugMode {
+        if log.debugEnabled {
             let cand = live.filter {
                 catalog.windowMap[$0.id] == nil
                     && !catalog.examinedIDs.contains($0.id)
             }
-            Log.debug("native: classify live=\(live.count) "
+            log.debug("native: classify live=\(live.count) "
                 + "cand=\(cand.count) "
                 + "onscreen=\(cand.filter { $0.isOnscreen }.count) "
                 + "offscreen=\(cand.filter { !$0.isOnscreen }.count) "

@@ -121,7 +121,7 @@ public final class NativeAdapter: WindowBackend, @unchecked Sendable {
             self._config = config
             self.configLock.unlock()
             self.compiledRulesCache = nil   // recompile [[rule]] against the new config
-            Log.debug("native: config hot-reloaded")
+            log.debug("native: config hot-reloaded")
             self.eventContinuation.yield(.refreshNeeded)
         }
     }
@@ -299,7 +299,7 @@ public final class NativeAdapter: WindowBackend, @unchecked Sendable {
         self.activeMacDesktopID = MacDesktops.activeID()
         self.activeMacDesktopOrdinal = MacDesktops.ordinal(for: activeMacDesktopID)
 
-        Log.debug("native: init workspaces="
+        log.debug("native: init workspaces="
             + "\(config.effectiveWorkspaceList(forMacDesktopOrdinal: activeMacDesktopOrdinal).count) "
             + "desktop=\(activeMacDesktopID) ordinal=\(activeMacDesktopOrdinal.map(String.init) ?? "-") "
             + "desktopAware=\(MacDesktops.available)")
@@ -333,7 +333,7 @@ public final class NativeAdapter: WindowBackend, @unchecked Sendable {
             if case let .created(wid) = event, let self {
                 let t0 = Date()
                 cliQueue.async { self.trustedNew[wid] = t0 }
-                Log.debug("native: window created wid=\(wid.serverID)"
+                log.debug("native: window created wid=\(wid.serverID)"
                     + " -> trusted (fast-add)")
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
                     eventContinuation.yield(.refreshNeeded)
@@ -424,7 +424,7 @@ public final class NativeAdapter: WindowBackend, @unchecked Sendable {
             }
             guard let pick = visibleManaged.predictedFocus()
             else { return }
-            Log.debug("native: macDesktopChange autoFocus "
+            log.debug("native: macDesktopChange autoFocus "
                 + "pick=\(pick.id.serverID) app=\(pick.appName)")
             Focus.assert(pick, backend: self)
         }
@@ -464,7 +464,7 @@ public final class NativeAdapter: WindowBackend, @unchecked Sendable {
         if let cur = focusedWindow() {
             catalog.recordLeaveFocus(cur, in: plan.oldActive)
         }
-        Log.debug("native: switchWorkspace \(plan.oldActive) -> "
+        log.debug("native: switchWorkspace \(plan.oldActive) -> "
             + "\(plan.newActive) autoFocus=\(autoFocus)")
         // Consume the relative-switch direction hint (set just before by
         // switchWorkspaceRelative) regardless of whether we animate, so
@@ -508,7 +508,7 @@ public final class NativeAdapter: WindowBackend, @unchecked Sendable {
         guard config.isMacDesktopManaged(ordinal: activeMacDesktopOrdinal)
         else { return }
         guard let t = catalog.relativeTarget(target) else {
-            Log.debug("native: switchWorkspaceRelative \(target) → no-op")
+            log.debug("native: switchWorkspaceRelative \(target) → no-op")
             return
         }
         // Slide the intuitive way for next/prev even across the wrap
@@ -543,7 +543,7 @@ public final class NativeAdapter: WindowBackend, @unchecked Sendable {
         }
         let wsWindows = all.filter(\.isOnscreen)
         if wsWindows.count != all.count {
-            Log.debug("native: autoFocus excluded "
+            log.debug("native: autoFocus excluded "
                 + "\(all.count - wsWindows.count) offscreen candidate(s)")
         }
         guard let pick = catalog.autoFocusTarget(
@@ -552,7 +552,7 @@ public final class NativeAdapter: WindowBackend, @unchecked Sendable {
             activateFinder()
             return
         }
-        Log.debug("native: autoFocus WS=\(newActiveWS) "
+        log.debug("native: autoFocus WS=\(newActiveWS) "
             + "pick=\(pick.id.serverID) app=\(pick.appName)")
         Focus.assert(pick, backend: self)
     }
@@ -566,7 +566,7 @@ public final class NativeAdapter: WindowBackend, @unchecked Sendable {
         let finders = NSRunningApplication.runningApplications(
             withBundleIdentifier: "com.apple.finder")
         guard let finder = finders.first else {
-            Log.debug("native: autoFocus defocus skipped "
+            log.debug("native: autoFocus defocus skipped "
                 + "(Finder not running, unexpected)")
             return
         }
@@ -583,12 +583,12 @@ public final class NativeAdapter: WindowBackend, @unchecked Sendable {
         let finderWindows = enumerateCGWindows().filter { $0.pid == pid }
         if !finderWindows.isEmpty,
            !finderWindows.contains(where: \.isOnscreen) {
-            Log.debug("native: autoFocus defocus skipped (all "
+            log.debug("native: autoFocus defocus skipped (all "
                 + "\(finderWindows.count) Finder window(s) offscreen)")
             return
         }
         finder.activate()
-        Log.debug("native: autoFocus defocus -> Finder")
+        log.debug("native: autoFocus defocus -> Finder")
     }
 
     public func moveWindow(_ id: WindowID, toWorkspaceIndex index: Int) {
@@ -602,14 +602,14 @@ public final class NativeAdapter: WindowBackend, @unchecked Sendable {
         case .rejected:
             return
         case .stateOnly:
-            Log.debug("native: moveWindow \(id.serverID) -> WS "
+            log.debug("native: moveWindow \(id.serverID) -> WS "
                 + "\(target) outcome=stateOnly")
         case .park(let ref):
-            Log.debug("native: moveWindow \(id.serverID) -> WS "
+            log.debug("native: moveWindow \(id.serverID) -> WS "
                 + "\(target) outcome=park")
             applyHide(toPark: [ref], toRestore: [])
         case .restore(let ref):
-            Log.debug("native: moveWindow \(id.serverID) -> WS "
+            log.debug("native: moveWindow \(id.serverID) -> WS "
                 + "\(target) outcome=restore")
             applyHide(toPark: [], toRestore: [ref])
         }
