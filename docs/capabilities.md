@@ -274,7 +274,7 @@ configured mac desktops.
 
 | Route | Built by | What the user gets |
 |---|---|---|
-| Homebrew | `akira-toriyama/homebrew-tap` `Formula/facet.rb` builds from the release tarball with its OWN install steps (it does not run `package.sh`): `swift build -c release`, assembles `Facet.app`, stamps the version, ad-hoc signs, installs `setup-signing-cert.sh` under `share/`, links `bin/facet` | `Facet.app` + the CLI; `facet daemon --resign` after each install / upgrade swaps in the persistent signing identity |
+| Homebrew | `akira-toriyama/homebrew-tap` `Formula/facet.rb` builds from the release tarball with its OWN install steps (it does not run `package.sh`): `swift build -c release`, assembles `Facet.app`, stamps the version, ad-hoc signs, installs `setup-signing-cert.sh` and the `app.vars` it reads under `share/`, links `bin/facet` | `Facet.app` + the CLI; `facet daemon --resign` after each install / upgrade swaps in the persistent signing identity |
 | Prebuilt `Facet.zip` | the release workflow (glyph's reusable `release.yml`) runs `package.sh` with `RELEASE_TAG` and zips the app | ad-hoc signed, not notarized |
 | Local release / dev build | `./package.sh` (`Facet.app`, `com.facet.app`) or `./package.sh --dev` (`Facet-dev.app`, `com.facet.app.dev`); `./run.sh` builds + relaunches; `./install-cli.sh` links `facet` onto `PATH` unless another `facet` is installed | signed with `$CODESIGN_ID` or `.signing-id`, else ad-hoc |
 
