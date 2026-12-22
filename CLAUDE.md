@@ -269,21 +269,10 @@ FACET_DEBUG=1 .build/release/facet 2>&1 | tee /tmp/facet-bug-$(date +%H%M%S).log
   [[facet-window-policy]]。
 - **bundle id は `com.facet.app` である**（M2 は完了）。repo の root の [package.sh](package.sh) を見る。
   この id は、TCC の許可と自己署名の証明書の同一性のキーなので、変えない。
-- **`setup-signing-cert.sh` は、鍵の partition list を `apple-tool:,apple:,codesign:` に広げる**。
-  password は terminal で聞き、広げるのは、鍵に `apple:` が無いときだけである（t-wc1c。chord#237/#238 と
-  同じ形）。
-  - `security import -A` は、これを `apple-tool:` のままにする。すると `codesign` が締め出される: ssh 越しでは
-    `errSecInternalComponent`、GUI のセッションでは SecurityAgent の dialog になる。
-  - 使える鍵では、黙って exit 0 のままでなければならない。capsule の `verify.sh` が、facet の profile の
-    verify のたびに、このスクリプトを（`--silent` で）無人で実行し、出力はログに入り、失敗すると実行が止まる
-    からである。
-  - terminal が無いとき、list が要る鍵は、メッセージ付きの exit 1 になる。terminal の判定は、既定の tee の
-    前に行う。tee は、人が使うときも stderr を pipe にするからである。
-  - `-l "facet Local Signing"` は大事である。無いと、keychain のすべての署名の鍵に list が付く。
-  - list は、keychain を unlock したセッションで `security dump-keychain -a` を使って読み直す（lock 中の
-    keychain は `partition_id` の項目を見せない）。
-  - スクリプトは `/usr/bin/openssl`（LibreSSL）を `-legacy` なしで使うので、もう Homebrew の openssl に
-    依存しない。
+- **`setup-signing-cert.sh` は、fleet-sync が配る正本の写しである**。直すときは、`akira-toriyama/.github` の
+  `fleet/setup-signing-cert.sh` を変える。鍵の partition list を広げる理由、password を端末で尋ねる理由、
+  `/usr/bin/openssl` を使う理由は、その script のコメントにある。identity の名前は [app.vars](app.vars) の
+  `SIGNING_CN` に書く。
 
 ### CLI の表面
 
