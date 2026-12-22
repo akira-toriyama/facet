@@ -55,7 +55,7 @@ extension Controller {
         let baseDir = (configPath as NSString).deletingLastPathComponent
         let snapshotPath = FacetConfig.resolvePath(rawExport, relativeTo: baseDir)
         // Never write the snapshot onto config.toml — that would trip the
-        // ConfigWatcher → reloadConfig loop (and violate the read-only rule).
+        // FileWatcher → reloadConfig loop (and violate the read-only rule).
         // Canonical same-file compare so `./config.toml` / `../facet/config.toml`
         // / a symlink alias can't slip past a raw-string check.
         guard !FacetConfig.isSameFile(snapshotPath, configPath) else {

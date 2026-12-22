@@ -308,7 +308,7 @@ public struct FacetConfig: Sendable {
     /// standardized forms — so `./config.toml`, `../facet/config.toml`, and a
     /// symlink alias all correctly match config.toml. Used by the snapshot
     /// self-write guards: a snapshot (`export-path`) must never target
-    /// config.toml (it would trip the ConfigWatcher → reload loop and breach
+    /// config.toml (it would trip the FileWatcher → reload loop and breach
     /// the read-only rule).
     public static func isSameFile(_ a: String, _ b: String) -> Bool {
         func canon(_ p: String) -> String {
