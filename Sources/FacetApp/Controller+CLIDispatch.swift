@@ -1012,7 +1012,7 @@ extension Controller {
             return
         }
         switch name {
-        // Toggling ON opens the tree active (same entry as `--view
+        // Toggling ON opens the tree active (same entry as `view --open
         // tree`); OFF hides it. Mirrors the show path so a toggle
         // hotkey lands in keyboard nav, not a passive panel.
         case "tree": if userHidden { enterActive() } else { setHidden(true) }

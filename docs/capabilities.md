@@ -89,7 +89,7 @@ particular).
 - Runtime files: `/tmp/facet.log` (`log.line` always; `log.debug` only with
   `FACET_DEBUG` set, which also mirrors both to stderr),
   `/tmp/facet-status.json` and `/tmp/facet-query.json` (read by
-  `facet query --status`; rewritten on every reconcile whichever view is up, and
+  `facet query`; rewritten on every reconcile whichever view is up, and
   while none is), the schema sidecar `~/.config/facet/config.schema.json`
   (rewritten at server start only when it changed).
 - Config hot reload (sill `FileWatcher`) reloads once per save, 150 ms after

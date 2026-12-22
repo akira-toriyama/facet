@@ -671,7 +671,7 @@ switcher bands — was retired by t-0sbm as one concept too many.)
   (the `setMode` seam, guarded to fire only on change so bsp split ratios
   survive).
 - **Two-world gate** — an isolate desktop is TREE-ONLY (dynamic membership ⇒ no
-  fixed picture to thumbnail): `--view grid` / `--view rail` there are a loud
+  fixed picture to thumbnail): `view --open grid` / `view --open rail` there are a loud
   `setError` no-op (`Controller+CLIDispatch.swift`). The same gate
   (`IsolateDesktopGate`) also rejects the workspace-set / active-workspace verbs
   (`workspace --add` / `--remove` / `--move` / `--rename` / `--focus`) and

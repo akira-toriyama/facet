@@ -282,8 +282,8 @@ to the default 5 workspaces).
 ### facet view
 The kinds of user-facing UI surface. `tree` / `grid` / `rail` are the
 canonical names (`canonicalViews`). Adding a view must only require new
-cases in `Main.canonicalViews` + `Controller.dispatchView/Hide/Toggle` — 
-**no per-view dedicated flags**. `--view` (how to show) is orthogonal to
+cases in `FacetApp.canonicalViews` + `Controller.dispatchView/Hide/Toggle` —
+**no per-view dedicated flags**. `facet view` (how to show) is orthogonal to
 [[facet workspace]] / [[tag]] / [[isolate desktop]] (what to show).
 - CLI: `view --open NAME` / `view --hide NAME` / `view --toggle NAME`
 - **Don't call it:** mode, panel, window, lens (🪦 retired — see
