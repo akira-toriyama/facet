@@ -29,6 +29,9 @@ What else changed:
 - `facet query` needs a running server (exit `3` without one). It used to
   print what the last server had left behind.
 - A second `facet` server refuses to start (exit `1`) while one runs.
+- **Restart the server after the upgrade.** The client finds a server by the
+  lock it holds, and a v8 server holds none, so every command exits `3`
+  until a v9 server runs.
 - A flag given twice is an error; it used to be "the last one wins".
   `--pos-x`, `--pos-y`, `--width` and `--height` are refused on the grid and
   the rail, which used to ignore them.
