@@ -1,0 +1,28 @@
+# textlint for the Japanese sentences of this repository's documents for Claude.
+# The rules and why each one is on or off: docs/prose-lint.md in
+# akira-toriyama/.github. English sentences are Vale's, not this file's.
+rules:
+  preset-ja-technical-writing:
+    sentence-length:
+      max: 200
+      # Each pattern removes text before the length is counted, in this order: a
+      # quotation 「…」 or 『…』 (one level of nesting) is someone else's wording; then
+      # a sentence with no hiragana, or with neither 、 nor 。, is not Japanese and
+      # counts as 0.
+      skipPatterns:
+        - "/「(?:[^「」]|「[^「」]*」)*」/g"
+        - "/『(?:[^『』]|『[^『』]*』)*』/g"
+        - "/^\\P{Script=Hiragana}*$/u"
+        - "/^[^、。]*$/"
+    # Off: each of these fired against the house style or wrongly.
+    max-comma: false
+    max-ten: false
+    max-kanji-continuous-len: false
+    no-mix-dearu-desumasu: false
+    ja-no-mixed-period: false
+    arabic-kanji-numbers: false
+    no-doubled-joshi: false
+    no-exclamation-question-mark: false
+    ja-no-weak-phrase: false
+    ja-no-successive-word: false
+    no-unmatched-pair: false

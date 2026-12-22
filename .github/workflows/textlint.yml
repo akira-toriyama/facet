@@ -1,0 +1,25 @@
+# Canonical standard file managed by fleet-sync (.github/workflows/fleet-sync.yml).
+# Do NOT edit per-repo copies — edit THIS file; fleet-sync propagates it with
+# the config it reads (.github/textlint.yml).
+# Synced to: .github/workflows/textlint.yml
+# Text lint over the Japanese sentences of the documents written for Claude; a
+# finding fails the job. The rules and why: docs/prose-lint.md in
+# akira-toriyama/.github.
+# Push runs on main only: a pull request's branch is already checked by its
+# pull_request run, and a second run on the same commit would add nothing.
+name: textlint
+
+on:
+  pull_request:
+    paths: ['**/CLAUDE.md', '**/.claude/**/*.md', '**/private_dot_claude/**/*.md', '.github/textlint.yml']
+  push:
+    branches: [main]
+    paths: ['**/CLAUDE.md', '**/.claude/**/*.md', '**/private_dot_claude/**/*.md', '.github/textlint.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  textlint:
+    uses: akira-toriyama/.github/.github/workflows/textlint.yml@v2
