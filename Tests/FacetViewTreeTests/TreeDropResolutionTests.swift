@@ -86,6 +86,26 @@ final class TreeDropResolutionTests: XCTestCase {
         XCTAssertEqual(r, .window(id: WindowID(serverID: 1), from: 0, to: 1))
     }
 
+    /// A refresh that puts a section above these two renumbers both. A window
+    /// id from before it names the old ordinal, which is another section now.
+    func testIdsFromBeforeARefreshAreRejected() {
+        let refreshed = [sec("ws:9", .workspace, [win(9, "Notes")], src: 9)] + twoSections()
+        let stale = TreeItemID.window(group: 0, WindowID(serverID: 1))
+        let safari = TreeItemID.window(group: 1, WindowID(serverID: 1))
+        let terminal = TreeItemID.window(group: 2, WindowID(serverID: 2))
+        for sectionMode in [true, false] {
+            func resolve(_ s: TreeItemID, _ t: ListCore.DropTarget<TreeItemID>) -> TreeDropResolution? {
+                resolveTreeDrop(drag(s), t, sections: refreshed,
+                                sectionMode: sectionMode, isolateDesktop: false)
+            }
+            XCTAssertNil(resolve(stale, onto(terminal)), "the source")
+            XCTAssertNil(resolve(terminal, onto(stale)), "the row dropped onto")
+            XCTAssertNil(resolve(terminal, between(stale)), "the row below the gap")
+            XCTAssertEqual(resolve(safari, onto(terminal)),
+                           .window(id: WindowID(serverID: 1), from: 1, to: 2))
+        }
+    }
+
     func testWindowOntoItsOwnSectionIsRejected() {
         let r = resolveTreeDrop(drag(.window(group: 0, WindowID(serverID: 1))),
                                 onto(.header("ws:0")),

@@ -80,8 +80,8 @@ public func resolveTreeDrop(
         }
         return .chunk(boundary: boundary)
 
-    case .window(let g, let wid):
-        guard g >= 0, g < secs.count,
+    case .window(_, let wid):
+        guard let g = sectionOrdinal(of: ctx.sourceID, in: secs),
               secs[g].sectionType != .holding      // inert source (t-63h2)
         else { return nil }
         // The escape hatch, both ends (t-65nf T2): the section bands end at
@@ -110,10 +110,15 @@ public func resolveTreeDrop(
     }
 }
 
+/// The section a row id names in `secs`, or nil when that row is not there.
+/// A window id carries the ordinal its section had when the row was built, and
+/// the list can hand back an id from before the last refresh: the ordinal then
+/// names another section, so the window itself has to be in it (t-dgm2).
 func sectionOrdinal(of id: TreeItemID, in secs: [ProjectedSection]) -> Int? {
     switch id {
     case .header(let sid): return secs.firstIndex { $0.id == sid }
-    case .window(let g, _): return (g >= 0 && g < secs.count) ? g : nil
+    case .window(let g, let wid):
+        return secs.indices.contains(g) && secs[g].windows.contains { $0.id == wid } ? g : nil
     }
 }
 
