@@ -261,7 +261,7 @@ on `daemon --reload`.
 | `[alias]` | `NAME = 'expr'` | open map of facet filter aliases | — |
 | `[[exclude]]` | `app`, `title`, `role`, `subrole`, `max-width`, `max-height`, `action` (`float` / `ignore` / `manage`, default `float`) | | |
 | `[[rule]]` | `match`, `workspace`, `tags`, `floating`, `sticky`, `master` | | |
-| `[desktop.N]` | `type` (`workspace` / `isolate`), `label`, `match`, `layout`, `show-non-matching` | | |
+| `[desktop.N]` | `type` (`workspace` / `isolate`, required), `label`, `match`, `layout`, `show-non-matching` | | |
 | `[[desktop.N.section]]` | `label`, `layout` | | |
 
 Retired keys that must stay loud errors (never silent): `type = "lens"`,

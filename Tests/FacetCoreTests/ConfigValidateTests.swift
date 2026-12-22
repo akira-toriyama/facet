@@ -140,6 +140,40 @@ struct ConfigValidateTests {
         }, "`[desktop.0]` should be reported; got \(errors.map(\.rule))")
     }
 
+    // MARK: - `[desktop.N]` needs `type`, as `DesktopMeta.parse` does
+
+    /// The decoder drops a `[desktop.N]` table without `type`; the schema used to
+    /// call the same table valid, so the editor stayed green over it.
+    @Test(arguments: ["label = \"Web\"", "match = 'app=Safari'", "layout = \"bsp\"",
+                      "show-non-matching = true"])
+    func desktopKeyWithoutTypeIsReported(line: String) throws {
+        let key = String(line.prefix { $0 != " " })
+        for source in ["[desktop.1]\n\(line)\n",
+                       "[desktop.1]\n\(line)\n[[desktop.1.section]]\nlabel = \"Code\"\n"] {
+            #expect(try FacetConfig.validate(source).map(\.rule)
+                .contains(.dependency(key: key, needs: "type")), "\(source)")
+            #expect(FacetConfig.load(source: source).diagnostics.hasErrors,
+                    "the decoder agrees: \(source)")
+        }
+    }
+
+    /// A bare `[desktop.1]` is dropped too. The `anyOf` rule is what turns it red
+    /// in the editor; `Toml.parse` leaves an empty table out of its tree, so in
+    /// facet the decoder is the one that reports it.
+    @Test func emptyDesktopTableIsReported() throws {
+        #expect(FacetConfig.load(source: "[desktop.1]\n").diagnostics.hasErrors)
+        #expect(try FacetConfig.validate("[desktop.1]\nlabel = \"Web\"\n").map(\.rule)
+            .contains(.anyOfRequired(keys: ["type", "section"])))
+    }
+
+    /// Section rows alone imply a workspace desktop, so a plain
+    /// `required: ["type"]` would reject a valid config.
+    @Test func sectionsOnlyDesktopNeedsNoType() throws {
+        let source = "[[desktop.1.section]]\nlabel = \"Code\"\n"
+        #expect(try FacetConfig.validate(source) == [])
+        #expect(FacetConfig.load(source: source).diagnostics.isEmpty)
+    }
+
     // MARK: - A1: schema warnings recorded on the LOAD path (data-on-config)
 
     /// A schema violation surfaces on the LENIENT load path as a recorded

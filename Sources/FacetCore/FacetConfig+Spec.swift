@@ -68,16 +68,29 @@ private enum DesktopSchema {
     // (t-0sbm): `type`/`label` (+ lens-only `match`/`layout`/
     // `show-non-matching`) directly on the desktop. A `workspace` desktop
     // carries its `[[desktop.N.section]]` array.
+    //
+    // `type` is required the way `DesktopMeta.parse` requires it: a `[desktop.N]`
+    // table without one is dropped whole. NOT a plain `required: ["type"]`:
+    // `[[desktop.N.section]]` rows alone build the same object with `section` as
+    // its only key, and that config is valid (it implies `workspace`). So each
+    // key of the table needs `type`, and an object with neither is an error. A
+    // bare `[desktop.N]` header beside section rows is the same data as the rows
+    // alone, so only the decoder reports that one.
     static var valueShape: ObjectShape {
-        ObjectShape(fields: [
+        let fields = [
             SchemaField("type", .string,
-                        doc: "workspace = spatial sections you file windows into (tree/grid/rail); isolate = membership comes from `match`: facet tiles the matched windows with `layout` and ANCHOR-PARKS the rest, for as long as you are on that desktop (tree only).",
+                        doc: "REQUIRED on a `[desktop.N]` table. workspace = spatial sections you file windows into (tree/grid/rail); isolate = membership comes from `match`: facet tiles the matched windows with `layout` and ANCHOR-PARKS the rest, for as long as you are on that desktop (tree only).",
                         enumDomain: DesktopType.allCases.map(\.rawValue)),
             SchemaField("label", .string, doc: "Display name for this mac desktop."),
             SchemaField("match", .string, doc: "isolate desktop only — a facet-filter WHERE-clause selecting the tiled windows. Everything it does not select is anchor-parked off-screen."),
             SchemaField("layout", .string, doc: "isolate desktop only — layout-engine name for the matched windows."),
             SchemaField("show-non-matching", .boolean, doc: "isolate desktop only — also show the parked non-matching windows as a second tree section (the `holding` section). They are parked either way; this only decides whether the tree lists them."),
-        ], nested: [
+        ]
+        return ObjectShape(fields: fields, exclusions: [
+            .anyOfRequired(["type", "section"]),
+        ] + fields.map(\.key).filter { $0 != "type" }.map {
+            .dependency(key: $0, needs: "type")
+        }, nested: [
             NestedTable(key: "section", item: sectionItemShape),
         ], doc: "One mac desktop (N = Mission Control ordinal): its `type`/`label`, plus its display sections.")
     }
@@ -291,8 +304,11 @@ public extension FacetConfig {
 
             .init("desktop", kind: .dynamicTable,
                   doc: "`[desktop.N]` configures one mac desktop (N = Mission "
-                     + "Control ordinal) — a SINGLE TYPED table: `type` is "
-                     + "workspace / isolate (omitted = workspace). A `workspace` "
+                     + "Control ordinal) — a SINGLE TYPED table: `type` "
+                     + "(workspace / isolate) is REQUIRED on it, and a table "
+                     + "without one is dropped. A desktop with only "
+                     + "`[[desktop.N.section]]` rows needs no table: it is a "
+                     + "workspace desktop. A `workspace` "
                      + "desktop carries ordered `[[desktop.N.section]]` rows; "
                      + "array order = tree display order. Each row is a "
                      + "workspace SPATIAL cell `{ label, layout }` — an optional "

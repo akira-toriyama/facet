@@ -69,6 +69,7 @@ import Testing
         ("", 0, "config valid"),
         ("[grid]\nbogus-key = 1\n", 1, "bogus-key"),
         ("[grid\n", 1, "not parseable"),
+        ("[desktop.1]\nlabel = \"Web\"\n", 1, "'label' requires 'type'"),
     ] as [(String, Int32, String)])
     func validateExits0Or1(source: String, code: Int32, says: String) throws {
         try inTempDir { dir in

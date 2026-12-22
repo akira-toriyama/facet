@@ -119,10 +119,40 @@
     },
     "desktop" : {
       "additionalProperties" : false,
-      "description" : "`[desktop.N]` configures one mac desktop (N = Mission Control ordinal) — a SINGLE TYPED table: `type` is workspace / isolate (omitted = workspace). A `workspace` desktop carries ordered `[[desktop.N.section]]` rows; array order = tree display order. Each row is a workspace SPATIAL cell `{ label, layout }` — an optional `label` names it, else it shows its 1-based index; membership changes via DnD / `facet window --move-to N` (sections have NO `type` / `match` / `apply` — a stray one fails --validate). EVERY row is a workspace cell — the `unassigned = true` lost-and-found MARKER was retired (t-6rbc: nothing could put a window in it, so it could only ever be an empty section). An `isolate` desktop writes `match` (REQUIRED — a facet-filter WHERE-clause) plus `layout` / `show-non-matching` / `label` directly on the `[desktop.N]` table and declares NO sections: while that mac desktop is active facet ALWAYS tiles the matched windows with `layout` and anchor-parks the rest. An isolate desktop is TREE-ONLY (`view --open grid` / `view --open rail` loud-reject there). Any `[desktop.N]` or `[[desktop.N.section]]` block makes facet opt-in — it then manages ONLY the configured mac desktops.",
+      "description" : "`[desktop.N]` configures one mac desktop (N = Mission Control ordinal) — a SINGLE TYPED table: `type` (workspace / isolate) is REQUIRED on it, and a table without one is dropped. A desktop with only `[[desktop.N.section]]` rows needs no table: it is a workspace desktop. A `workspace` desktop carries ordered `[[desktop.N.section]]` rows; array order = tree display order. Each row is a workspace SPATIAL cell `{ label, layout }` — an optional `label` names it, else it shows its 1-based index; membership changes via DnD / `facet window --move-to N` (sections have NO `type` / `match` / `apply` — a stray one fails --validate). EVERY row is a workspace cell — the `unassigned = true` lost-and-found MARKER was retired (t-6rbc: nothing could put a window in it, so it could only ever be an empty section). An `isolate` desktop writes `match` (REQUIRED — a facet-filter WHERE-clause) plus `layout` / `show-non-matching` / `label` directly on the `[desktop.N]` table and declares NO sections: while that mac desktop is active facet ALWAYS tiles the matched windows with `layout` and anchor-parks the rest. An isolate desktop is TREE-ONLY (`view --open grid` / `view --open rail` loud-reject there). Any `[desktop.N]` or `[[desktop.N.section]]` block makes facet opt-in — it then manages ONLY the configured mac desktops.",
       "patternProperties" : {
         "^0*[1-9][0-9]*$" : {
           "additionalProperties" : false,
+          "allOf" : [
+            {
+              "anyOf" : [
+                {
+                  "required" : [
+                    "type"
+                  ]
+                },
+                {
+                  "required" : [
+                    "section"
+                  ]
+                }
+              ]
+            }
+          ],
+          "dependencies" : {
+            "label" : [
+              "type"
+            ],
+            "layout" : [
+              "type"
+            ],
+            "match" : [
+              "type"
+            ],
+            "show-non-matching" : [
+              "type"
+            ]
+          },
           "description" : "One mac desktop (N = Mission Control ordinal): its `type`/`label`, plus its display sections.",
           "properties" : {
             "label" : {
@@ -160,7 +190,7 @@
               "type" : "boolean"
             },
             "type" : {
-              "description" : "workspace = spatial sections you file windows into (tree/grid/rail); isolate = membership comes from `match`: facet tiles the matched windows with `layout` and ANCHOR-PARKS the rest, for as long as you are on that desktop (tree only).",
+              "description" : "REQUIRED on a `[desktop.N]` table. workspace = spatial sections you file windows into (tree/grid/rail); isolate = membership comes from `match`: facet tiles the matched windows with `layout` and ANCHOR-PARKS the rest, for as long as you are on that desktop (tree only).",
               "enum" : [
                 "workspace",
                 "isolate"
