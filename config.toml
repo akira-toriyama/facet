@@ -49,8 +49,9 @@
 #      edit it writes a live snapshot of the full effective config to
 #      THIS file (surgical — comments + formatting preserved; config.toml
 #      itself is left untouched). The snapshot is the "growing" copy.
-#      MUST be a different file from config.toml. `~` and relative
-#      (to this file's dir) paths resolve.
+#      MUST be a different file from config.toml: naming config.toml
+#      itself turns both steps off, and `facet config --validate` exits 1.
+#      `~` and relative (to this file's dir) paths resolve.
 #   2. auto-promote — opt in and, at the NEXT launch, if the snapshot is
 #      strictly newer than config.toml, facet promotes it: overwrites
 #      config.toml with the snapshot, then loads. This is the ONE

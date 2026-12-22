@@ -74,7 +74,7 @@ extension FacetApp {
         // TOCTOU). `load` is lenient by design — it clamps, drops, and records
         // WHY in `diagnostics`; this is the one caller that turns those reasons
         // into an exit code.
-        let cfg = FacetConfig.load(source: source)
+        let cfg = FacetConfig.load(source: source, path: path)
 
         var report: [String] = []
         func emit(_ line: String) { report.append("facet: \(line)") }
