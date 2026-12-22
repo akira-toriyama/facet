@@ -783,19 +783,16 @@ brew-installed `facet` never pollutes your shell. (There is no
 swaps it in, brings it on screen. `./stop.sh` is the "I lost
 track of what's running" escape hatch.
 
-Launching the bundle doesn't put the `facet` CLI on your PATH
-(`zsh: command not found: facet` — the Homebrew install handles
-this for you; a source build doesn't). Piggyback an alias on
-the rebuild loop — from the repo root:
+`./install-cli.sh` puts the `facet` command of this build on your
+PATH. It links `Facet.app/Contents/MacOS/facet` into the first
+writable directory of `/opt/homebrew/bin`, `/usr/local/bin` and
+`~/.local/bin`, and links nothing when another `facet` is already
+installed (Homebrew's, for example). To run this build beside
+another `facet`, call it by its path:
 
 ```sh
-./run.sh && alias facet="$PWD/.build/release/facet"
+./Facet.app/Contents/MacOS/facet view --open tree
 ```
-
-Session-scoped by design: no rc file is touched, a new tab just
-re-runs the line above, and anywhere the alias isn't defined a
-plain `facet` still resolves to the Homebrew install. The alias
-stores the build *path*, so rebuilding refreshes what it runs.
 
 Just verifying without a bundle:
 
