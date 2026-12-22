@@ -168,7 +168,7 @@ extension NativeAdapter {
         // precedes an inactive-WS re-park records the on-screen origin, not the
         // corner. Memory: facet-window-policy / facet-hide-fork-scope.
         if result.added > 0 || macDesktopSwapped {
-            healOrphanSlivers(live: live, visibleRect: rect)
+            healOrphanSlivers(live: live)
         }
         // An ISOLATE DESKTOP (`[desktop.N] type=isolate`, always-on — t-0sbm) re-parks
         // the desktop's out-of-match windows so the screen declutters to the
@@ -241,39 +241,44 @@ extension NativeAdapter {
     // helpers. Behaviour is unchanged from the inlined blocks.
 
     /// Mechanism ② — auto-heal orphan slivers on the active desktop. A
-    /// managed window whose live origin sits at a display's bottom-right
-    /// anchor sliver `(maxX-1, maxY-1)` but is NOT in this session's
-    /// `anchorParked` was stranded there by a previous (crashed) facet run;
-    /// move it back on-screen (approximate — the active display's visible
-    /// frame, cascaded so several heals fan out). Windows THIS session parked
+    /// managed window that `RescueGeometry.parkDisplay` finds in a display's
+    /// corner but is NOT in this session's `anchorParked` was stranded there
+    /// by a previous (crashed) facet run; move it back on-screen
+    /// (approximate — the visible frame of the display it is parked on,
+    /// cascaded so several heals fan out). Windows THIS session parked
     /// (intentionally at the corner) are in `anchorParked` and excluded, so
     /// auto-heal never fights live parking.
-    ///
-    /// Detection uses `Displays.containing` (CGDisplayBounds — no main hop, so
-    /// this stays safe on `cliQueue`); the target reuses the active display's
-    /// already-resolved `visibleRect` rather than reading NSScreen per window.
-    private func healOrphanSlivers(live: [Window], visibleRect: CGRect) {
+    private func healOrphanSlivers(live: [Window]) {
+        let displays = displaysOnMain()
         var healed = 0
         for w in live {
             guard let origin = w.frame?.origin,
                   catalog.windowMap[w.id] != nil,
-                  !catalog.anchorParked.contains(w.id)
-            else { continue }
-            let bounds = Displays.containing(origin)
-            guard RescueGeometry.isCornerParked(origin: origin,
-                                                displayBounds: bounds)
-            else { continue }
-            guard let pid = catalog.pid(for: w.id),
+                  !catalog.anchorParked.contains(w.id),
+                  let display = RescueGeometry.parkDisplay(
+                    of: origin, among: displays),
+                  let pid = catalog.pid(for: w.id),
                   let ax = AXGeom.window(for: CGWindowID(w.id.serverID),
                                          pid: pid_t(pid))
             else { continue }
             let cascade = CGFloat(healed) * 32
             let target = RescueGeometry.rescueTarget(
-                visibleFrame: visibleRect.offsetBy(dx: cascade, dy: cascade))
+                visibleFrame: display.visibleFrame.offsetBy(dx: cascade, dy: cascade))
             if AXGeom.setPosition(ax, target) { healed += 1 }
         }
         if healed > 0 {
             log.debug("native: auto-healed \(healed) orphan sliver(s)")
+        }
+    }
+
+    /// `Displays.all()` for a `cliQueue` caller: NSScreen is main-only, so
+    /// this takes the same main hop as `activeDisplayRect`.
+    private func displaysOnMain() -> [RescueGeometry.Display] {
+        if Thread.isMainThread {
+            return MainActor.assumeIsolated { Displays.all() }
+        }
+        return DispatchQueue.main.sync {
+            MainActor.assumeIsolated { Displays.all() }
         }
     }
 
@@ -956,9 +961,9 @@ extension NativeAdapter {
     /// P6: the catalog is cliQueue-confined, so EVERY caller of this runs
     /// on `cliQueue` (the command mutators, the refresh/reconcile chain,
     /// the slide setup) — not on main. It therefore always takes the
-    /// `DispatchQueue.main.sync` branch to read `visibleFrame`. That is
-    /// the ONE `cliQueue → main` sync hop in the codebase, and it is
-    /// deadlock-free by the project's threading rule: `main → cliQueue` is
+    /// `DispatchQueue.main.sync` branch to read `visibleFrame`. Such a
+    /// `cliQueue → main` sync hop (`activeScale` and `displaysOnMain` take
+    /// one too) is deadlock-free by the project's threading rule: `main → cliQueue` is
     /// ALWAYS `.async` (never `.sync`), so main is never blocked waiting on
     /// cliQueue and is always free to service this hop. Cost: ~1 ms per
     /// call. (The `Thread.isMainThread` fast-path below stays as a cheap

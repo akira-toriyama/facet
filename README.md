@@ -642,10 +642,13 @@ facet's.
 
 facet hides a window by parking it in the bottom-right **corner of its
 screen** (macOS doesn't allow a window fully off-screen without
-SIP-off, so facet keeps a 1-px sliver on-screen). A **clean quit**
-(`facet daemon --quit` or Cmd+Q) restores every parked window to where it was
-— automatically. But if facet **crashes** (or is `kill`ed), those
-windows stay stranded in the corner.
+SIP-off, so facet keeps a 1-px sliver on-screen). With the Dock at the
+bottom or on the right, macOS stops the sliver at the Dock's edge
+instead.
+
+A **clean quit** (`facet daemon --quit` or Cmd+Q) restores every parked
+window to where it was — automatically. But if facet **crashes** (or is
+`kill`ed), those windows stay stranded in the corner.
 
 To recover, run:
 
