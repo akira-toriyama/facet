@@ -11,7 +11,7 @@
 // STARTUP ONLY, overwrite config.toml with a strictly-newer snapshot
 // (the sole sanctioned write). `load` itself stays read-only; the
 // snapshot writer is the pure `ConfigSnapshot`. See CLAUDE.md
-// `### Configuration`.
+// `### 設定`.
 //
 // All public fields are *raw* (Optional, as parsed from TOML).
 // `effective*` accessors apply defaults + clamping; consumers
