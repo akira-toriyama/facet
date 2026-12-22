@@ -16,7 +16,7 @@ the layer diagram.
 
 facet runs as a menu-bar-less agent (`LSUIElement`) and surfaces
 your workspaces through one of its views — tree, grid, or the rail
-overview, each summoned on demand (`facet --view tree|grid|rail`):
+overview, each summoned on demand (`facet view --open tree|grid|rail`):
 
 - **Tree** — a translucent always-on-top sidebar listing every
   workspace and its windows as a tree. Click rows to focus, drag a
@@ -26,7 +26,7 @@ overview, each summoned on demand (`facet --view tree|grid|rail`):
 - **Grid** — a full-screen overview with one cell per workspace,
   real ScreenCaptureKit thumbnails, and DnD between cells: drag a
   window thumb to move it, drag a cell's header to swap whole cells.
-  The grid is summoned on demand (`facet --view grid`) and dismissed
+  The grid is summoned on demand (`facet view --open grid`) and dismissed
   with Esc / backdrop click.
 - **Rail** — a full-screen Mission-Control-style workspace switcher: an
   active-centred **carousel** of window-thumbnail mini-screens in a
@@ -42,7 +42,7 @@ overview, each summoned on demand (`facet --view tree|grid|rail`):
   hero fills the rest), so the split stays balanced in any orientation or
   on any display size. `[rail] cells` caps how many show at once; past
   that, workspaces rotate through (peeking at both ends). Summoned with
-  `facet --view rail`.
+  `facet view --open rail`.
 
 A mac desktop may be **typed** with a single `[desktop.N]` table
 (`type = "workspace"` or `"isolate"`; the hierarchy is *mac desktop ▸ section ▸
@@ -52,7 +52,7 @@ slides the rest to a corner (a dwm-style declutter, sticky windows exempt) —
 no toggle, entering the desktop *is* the focus. The tree shows the matched
 section; `show-non-matching = true` adds a second "holding" section listing
 the parked rest (making the tree a full inventory). It is **tree-only**:
-`--view grid` / `--view rail` are
+`view --open grid` / `view --open rail` are
 rejected there, since an isolate desktop's membership is dynamic — there is no
 fixed picture to thumbnail. Workspace-structure commands (`facet workspace
 --add` / `--remove` / `--move` / `--rename` / `--focus`, plus `--layout`) are
@@ -345,22 +345,22 @@ facet reads `~/.config/facet/config.toml` (single source of truth)
 and never writes to it — save one opt-in exception, startup
 `[config] auto-promote` (below). See [config.toml](config.toml) at the
 repo root for every option + inline docs. Runtime CLI overrides
-(`facet --theme dracula` etc.) apply for the current session only;
+(`facet daemon --theme dracula` etc.) apply for the current session only;
 edit the file to make a change stick — or opt into config
 auto-persistence (`[config]` below) to have facet keep your session
 edits for you.
 
 Frequently-touched keys:
 
-- `[theme] name` — any name `facet --help` lists under `--theme`
+- `[theme] name` — any name `facet --help` lists under `daemon --theme`
   (`terminal` is the default), or `random`
-  (picks one at each launch / `--reload`, excluding `system`)
+  (picks one at each launch / `daemon --reload`, excluding `system`)
 - `[tree]` table — `preview-mode` (`popover` / `mirror`), plus the
   panel geometry seed `pos-x` / `pos-y` / `width` / `height` (screen
   points, **top-left origin**: 0,0 = top-left of the main screen, y
-  down; all four needed). Authoritative each launch / `--reload`;
+  down; all four needed). Authoritative each launch / `daemon --reload`;
   drags / CLI geom are session-only, so set it here to pin the panel.
-  Same coords as `facet --view tree --pos-x/...`. Also `line-pets` —
+  Same coords as `facet view --open tree --pos-x/...`. Also `line-pets` —
   opt-in arcade sprites (`chomp` / `ghost`) that walk the **tree panel's
   outer border** (riding a transparent overlay just in front of the
   frame); a shared decoration from the sill theming library (the same
@@ -502,18 +502,18 @@ it on** — comment out `[config]` to opt out.
 
 ## CLI
 
-facet is **CLI-driven**: a small set of flags posts a distributed
-notification to the running server. Bind these from whatever
-hotkey tool you already use (skhd, Karabiner, Raycast,
-Hammerspoon, macOS Shortcuts, …). Full cheatsheet:
+facet is **CLI-driven**: `facet <domain> --<verb>` posts a distributed
+notification to the running server, and exits `3` when none runs. Bind
+these from whatever hotkey tool you already use (skhd, Karabiner,
+Raycast, Hammerspoon, macOS Shortcuts, …). Full cheatsheet:
 `facet --help`.
 
 ```sh
 # Per-view ops — NAME ∈ tree | grid | rail, required for every op.
-facet --view NAME                 # open NAME (idempotent)
-facet --view rail --edge left     # dock the rail strip (top|bottom|left|right)
-facet --hide NAME                 # close NAME
-facet --toggle NAME               # toggle NAME
+facet view --open NAME            # open NAME (idempotent)
+facet view --open rail --edge left  # dock the rail strip (top|bottom|left|right)
+facet view --hide NAME            # close NAME
+facet view --toggle NAME          # toggle NAME
 
 # Tiling (M5 Phase γ)
 facet workspace --layout NAME     # bsp | stack | master-left | master-right | master-top | master-bottom | master-center | grid | spiral | float
@@ -531,7 +531,7 @@ facet window --cycle-stack next|prev # rotate stack to next / previous member
 facet window --grow-master|--shrink-master   # master width ±0.05 (master-* engines)
 facet window --inc-master|--dec-master       # master window count ±1 (master-* engines)
 
-# --view tree opens directly in keyboard nav: facet takes focus
+# view --open tree opens directly in keyboard nav: facet takes focus
 # immediately (Spotlight-style) so the arrows / Return / search (s)
 # work at once. Acting on a window (click a row or Return) hands key
 # back first, so same-app focus still works. You can also right-click
@@ -589,7 +589,7 @@ facet scratchpad --release NAME   # drop it off the shelf as a normal tiled
                                   # window of the workspace you're on
                                   # no spawn (existing windows only); 1:1
                                   # name↔window; session-only, per mac desktop.
-facet query                       # snapshot: backend, theme, workspaces,
+facet query --status              # snapshot: backend, theme, workspaces,
                                   # stashed shelves, lastError, timestamp
 facet query --windows             # every window as flat JSON (all mac
                                   # desktops) — raw props + per-window
@@ -615,7 +615,7 @@ facet query --tags                # every tag currently in use, as a sorted
 # AWAY: an `[desktop.N] type = "isolate"` with no `match`, a `[[rule]]` with no
 # apply key, an `[[exclude]]` with no constraint — each of those is
 # schema-perfect and each is discarded whole, and used to vanish in silence.
-# CI-friendly exit codes: 0 valid, 1 violation or dropped block, 2 unparseable
+# CI-friendly exit codes: 0 valid, 1 violation, dropped block or unparseable
 # TOML. Clamped values are WARNINGS — they print but never fail the check,
 # because a typo can never break the layout. Driven by the SAME schema that
 # powers editor completion, so "editor green (taplo)" and "loader accepts it"
@@ -623,13 +623,14 @@ facet query --tags                # every tag currently in use, as a sorted
 facet config --validate           # lint the config file
 
 # Server controls
-facet --theme NAME                # session-only theme (--help lists every NAME)
-facet --reload                    # re-read config.toml + apply
+facet daemon --theme NAME         # session-only theme (--help lists every NAME)
+facet daemon --reload             # re-read config.toml + apply
                                   # (theme / preview-mode)
-facet --quit                      # terminate the running server
-facet --resign                    # re-sign Facet.app (after brew install)
-facet --rescue                    # recover windows stranded after a crash
+facet daemon --quit               # terminate the running server
+facet daemon --resign             # re-sign Facet.app (after brew install)
+facet daemon --rescue             # recover windows stranded after a crash
 facet --help                      # full reference
+facet view --help                 # one domain's part of it
 ```
 
 Unknown flag / view / theme names exit `2` with a stderr
@@ -642,20 +643,20 @@ facet's.
 facet hides a window by parking it in the bottom-right **corner of its
 screen** (macOS doesn't allow a window fully off-screen without
 SIP-off, so facet keeps a 1-px sliver on-screen). A **clean quit**
-(`facet --quit` or Cmd+Q) restores every parked window to where it was
+(`facet daemon --quit` or Cmd+Q) restores every parked window to where it was
 — automatically. But if facet **crashes** (or is `kill`ed), those
 windows stay stranded in the corner.
 
 To recover, run:
 
 ```sh
-facet --rescue
+facet daemon --rescue
 ```
 
 It moves any corner-stranded window back on-screen. Notes:
 
 - **Current desktop only** — macOS lets an app move windows on the
-  *active* Space only, so run `--rescue` on each desktop that has a
+  *active* Space only, so run `daemon --rescue` on each desktop that has a
   stranded window (switching to a desktop also auto-heals it the moment
   facet sees it).
 - Works whether or not facet is running (it's a one-shot — it doesn't
@@ -725,7 +726,7 @@ mac desktop flashes the previous mac desktop's tree for a frame. Not the
 fix we'd frame and hang on the wall.
 
 But if that single-frame blink nags at you the way it nagged at us:
-have your hotkey tool fire `facet --view tree --loading 2000` *right
+have your hotkey tool fire `facet view --open tree --loading 2000` *right
 before* the mac-desktop-switch keys. facet lays a skeleton over the tree,
 holds it through the slide, and lifts it the instant the new mac
 desktop's workspaces load (or at 2 s — whichever comes first). With
@@ -736,16 +737,16 @@ runs first and `action-keys` forwards the real keystroke through:
 [[bindings]]
 name         = "space-left + facet tree"
 input        = "ctrl + fn - left"
-action-shell = "facet --view tree --loading 2000"
+action-shell = "facet view --open tree --loading 2000"
 action-keys  = "ctrl + fn - left"
 ```
 
-> **Upgrading from a pre-2.x grammar?** facet now takes space-separated
-> values (`--flag VALUE`), and the old `--flag=VALUE` form is a hard
-> error (`exit 2`). A chord / skhd `action-shell` swallows that exit
-> code silently, so a stale `facet --view=tree --loading=2000` binding
+> **Upgrading from v8 or older?** Every command now starts with a domain:
+> `facet --view tree` is `facet view --open tree`, and the old form is a
+> hard error (`exit 2`). A chord / skhd `action-shell` swallows that exit
+> code silently, so a stale `facet --view tree --loading 2000` binding
 > would quietly stop painting the skeleton with no visible failure.
-> Re-check your bindings against the new grammar — see
+> Re-check your bindings against the table in
 > [docs/cli-migration.md](docs/cli-migration.md).
 
 A hack? Absolutely. A tiny love letter to everyone who notices

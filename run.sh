@@ -10,7 +10,7 @@
 #
 # Always kills any currently-running facet first (via stop.sh) so
 # the new bundle takes over cleanly. Quit later: ``./stop.sh`` or
-# ``facet --quit``.
+# ``facet daemon --quit``.
 set -e
 cd "$(dirname "$0")"
 

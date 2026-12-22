@@ -48,7 +48,7 @@ Apple 自身の SLS / `NSWorkspace` API の名前は、そのまま使う。
 ## これは何か
 
 `facet` — Swift で書いた、macOS 用の workspace + window manager。複数の view
-（`--view tree|grid|rail`）と、ネイティブの AX/CGS backend（`FacetAdapterNative`。v2.0.0 からは唯一の
+（`view --open tree|grid|rail`）と、ネイティブの AX/CGS backend（`FacetAdapterNative`。v2.0.0 からは唯一の
 backend）を持つ。SIP は有効のままで、公開 API + AX だけを使う。Swift 6、macOS 26+。
 
 ## 共有ライブラリ（atelier）
@@ -225,7 +225,7 @@ FACET_DEBUG=1 .build/release/facet 2>&1 | tee /tmp/facet-bug-$(date +%H%M%S).log
     意味する）。**isolate desktop** は、`match`（必須）+ `layout` / `show-non-matching` / `label` を table に
     直接持つ。その mac desktop が有効な間、facet は常に、match した window を isolate の `layout` でタイルし、
     残りを anchor-park する（`applyIsolatePark`。平らで、`effectiveWorkspaceList` はちょうど 1 つの workspace を
-    用意する）。isolate desktop は tree 専用で、そこでの `--view grid` / `--view rail` は黙らずに拒否する。
+    用意する）。isolate desktop は tree 専用で、そこでの `view --open grid` / `view --open rail` は黙らずに拒否する。
     用語集の `### isolate desktop` と、[docs/architecture.md](docs/architecture.md) の
     "The typed-desktop layer" を見る。（以前の board 層 — `[[desktop.N.tab]]`、`facet board`、切り替えの
     帯 — は、t-0sbm で廃止した。）
@@ -251,7 +251,7 @@ FACET_DEBUG=1 .build/release/facet 2>&1 | tee /tmp/facet-bug-$(date +%H%M%S).log
     名前なしのものは index で指す）。実行時の `facet workspace --rename` は、今までどおり上書きする。
     （同一性のキーは、label ではなく、変わらない section id である — [[facet-pivot-section-lens-model]] を
     見る。）
-- **loading skeleton は CLI で起動し、自動では出ない**（`facet --view tree --loading MS`）: macOS には
+- **loading skeleton は CLI で起動し、自動では出ない**（`facet view --open tree --loading MS`）: macOS には
   mac desktop の切り替え前の hook が無い。だから facet は、ちらつきを隠せるほど早く切り替えを検知できない。
   代わりに、外部のツール（chord）が、切り替えのキーの*前に* `--loading` を送る。`Controller.showLoading` が
   tree のパネルの skeleton（`LoadingSkeleton`。`PanelHost` が描く）を出す。それは、tree の中身（行、選択、
@@ -287,8 +287,12 @@ FACET_DEBUG=1 .build/release/facet 2>&1 | tee /tmp/facet-bug-$(date +%H%M%S).log
 
 ### CLI の表面
 
-- **view ごとの対称な操作**: ``--view NAME``、``--hide NAME``、``--toggle NAME``。新しい view（dock、
-  palette、hover-bar など）を足すのに要るのは、``Main.canonicalViews`` の 1 項目と、
+- **コマンドは 1 つの表 `FacetApp.grammar` にある**（`FacetApp+Grammar.swift`、sill の CLIKit）。argv の解釈、
+  ``--help``、使い方の誤り、exit code の一覧は、すべてそこから出る。server に送る verb は、
+  `controlCommand(for:)` にも wire の文字列を足す。wire の文字列は凍結している（古い CLI が新しい server を
+  動かせるようにする）。変えるときは、`CLIDispatchTests` の表が落ちる。
+- **view ごとの対称な操作**: ``view --open NAME``、``view --hide NAME``、``view --toggle NAME``。新しい view（dock、
+  palette、hover-bar など）を足すのに要るのは、``FacetApp.canonicalViews`` の 1 項目と、
   ``Controller.dispatchView/Hide/Toggle`` の対応する case だけである。この型を保つ — view ごとの独自の
   フラグを再導入しない。
 - **``facet section`` は、任意の section（workspace のセルか、isolate desktop が合成する ``matched`` /
@@ -328,7 +332,7 @@ FACET_DEBUG=1 .build/release/facet 2>&1 | tee /tmp/facet-bug-$(date +%H%M%S).log
 - **2 つの世界の gate — isolate desktop が拒否するもの**（``FacetCore`` の ``IsolateDesktopGate`` が唯一の
   置き場所。``Controller`` は、DNC の ``switch`` の前に 1 回と、``dispatchView`` / ``dispatchToggle`` で
   もう 1 回、これを参照する）:
-  - **tree 専用** — `--view grid` / `--view rail`（とその toggle）は、黙らずに ``setError`` を出し、何もしない。
+  - **tree 専用** — `view --open grid` / `view --open rail`（とその toggle）は、黙らずに ``setError`` を出し、何もしない。
     isolate desktop の構成員は動的なので、サムネイルにする固定の絵が無い。tree は、合成した 1〜2 個の
     section を描く（``FilterProjection.projectIsolateDesktop`` — matched と、任意の、match しない holding。
     t-ec9s が、これを設定の ``DesktopSection`` から切り離した）。
@@ -344,10 +348,10 @@ FACET_DEBUG=1 .build/release/facet 2>&1 | tee /tmp/facet-bug-$(date +%H%M%S).log
     ``section --match`` も、そこで動く。これらを gate に入れる「整理」をしない。
 
   （``facet board`` は、board 層とともに t-0sbm で削除した。）
-- **tree は、キーボード操作の（active）mode で直接開く** — **``--active`` の修飾は無い**（``--view tree``
+- **tree は、キーボード操作の（active）mode で直接開く** — **``--active`` の修飾は無い**（``view --open tree``
   自体に畳み込んだ。フラグ、``view:tree+active`` の DNC の mod、``activeFlag`` の parse とその 2 つの検証は、
   すべて削除した）。
-  - ``--view tree`` と、toggle で出すこと（``--toggle tree``）は ``enterActive`` を呼ぶ。activation policy を
+  - ``view --open tree`` と、toggle で出すこと（``view --toggle tree``）は ``enterActive`` を呼ぶ。activation policy を
     ``.regular`` に変えて key を取る。だから、↑↓ / Enter / 検索（``s``）/ tag の管理（``t``）が、パネルが
     出た瞬間に動く（Spotlight 風。hotkey でそのまま入れる）。
   - **#66 は、focus する前に key を返すことで守る**: 行への操作（SwiftUI の行のクリック →
@@ -359,12 +363,12 @@ FACET_DEBUG=1 .build/release/facet 2>&1 | tee /tmp/facet-bug-$(date +%H%M%S).log
   - 操作の後、パネルは必ず、休止の状態である passive に落ち着く。``Desktop N`` の見出しの右クリック
     （Search → ``enterSearchFromMenu``）は、今までどおり自分で active になる。
   - **facet は agent だけで起動する** — 起動時にパネルは出ない（設定キー ``default-view`` は削除した）。
-    tree が出るのは、明示的に呼び出したとき（``--view tree`` / chord の hotkey）だけで、それは必ず
+    tree が出るのは、明示的に呼び出したとき（``view --open tree`` / chord の hotkey）だけで、それは必ず
     ``enterActive`` する。だから facet は、起動時に focus を奪うことが決して無く、*しかも*、出ている tree が
     キーボードに反応しないことも決して無い。grid は、作りとして常に key/active である。rail は常に passive で
     ある。メモリ: [[facet-same-app-window-focus-skylight]]。
-- **``--edge top|bottom|left|right`` も修飾である**（M9-3）。``--view rail`` と一緒のときだけ意味を持つ
-  （DNC では ``view:rail+edge:NAME`` になる）。``--view rail`` の無い ``--edge`` は、黙らずに ``exit 2`` に
+- **``--edge top|bottom|left|right`` も修飾である**（M9-3）。``view --open rail`` と一緒のときだけ意味を持つ
+  （DNC では ``view:rail+edge:NAME`` になる）。``view --open rail`` の無い ``--edge`` は、黙らずに ``exit 2`` に
   なる。rail の strip を画面のどの辺に付けるかを選ぶ（`mac desktop` には依存しない）。strip の軸が、どの矢印で
   たどるかを決める（top/bottom → ←/→、left/right → ↑/↓）。設定の初期値は ``[rail] edge``（黙って bottom に
   clamp する）。strip の見出しは、どの辺でも水平の帯のままである（文字は回転させない。label/サムネイルの
@@ -388,11 +392,11 @@ FACET_DEBUG=1 .build/release/facet 2>&1 | tee /tmp/facet-bug-$(date +%H%M%S).log
   設計: メモリ `[[facet-rail-decisions]]`。
 - **フラグだけの、tree の alias は無い**。``--show`` / ``--hide`` / ``--toggle`` の単独の形は外した — view の
   操作は、どれも NAME を明示する（``--active`` は完全に削除した。上の「tree は、キーボード操作の（active）mode で
-  直接開く」を見る）。正式な形を曖昧にしないためである（「``--hide`` は ``--hide tree`` の略か、それとも昔の
+  直接開く」を見る）。正式な形を曖昧にしないためである（「``view --hide`` は ``view --hide tree`` の略か、それとも昔の
   単独の動詞か」という余地を残さない）。短縮形はユーザーの shell の alias の問題で、facet の問題ではない。
   フラグだけの形を再導入すると、新しい view（dock、palette など）が入ったときに、view ごとの振り分けの曖昧さも
   再導入することになる。
-- **``--view NAME`` は冪等（表示する）で**、toggle ではない。toggle には ``--toggle NAME`` を使う。表示の操作を
+- **``view --open NAME`` は冪等（表示する）で**、toggle ではない。toggle には ``view --toggle NAME`` を使う。表示の操作を
   toggle に後退させない。
 - **typo は黙らずに拒否する**: 知らない view / theme の名前は、stderr のメッセージ付きで ``exit 2`` になる。
   黙った fallback は、意図して用意していない — typo は目に見える形で失敗するべきである。
@@ -404,7 +408,7 @@ FACET_DEBUG=1 .build/release/facet 2>&1 | tee /tmp/facet-bug-$(date +%H%M%S).log
     なる。``--silent`` で外す。極性が逆（app のように ``FACET_DEBUG`` で制御せず、既定でログを取る）なのは、
     相手の違いによる: スクリプトはまれに、対話的に動かし、app は動き続ける。
 
-  app の CLI 自体（``facet --view *`` など）は冪等で、DNC の broadcast なので、``--dry-run`` は要らない。
+  app の CLI 自体（``facet view --open *`` など）は冪等で、DNC の broadcast なので、``--dry-run`` は要らない。
   そのログは、逆の理由で ``FACET_DEBUG`` で制御する（長く動く server で、既定では stderr は静か）。この規則が
   当たるのは repo の中の自動化で、app の表面には当たらない。
 
@@ -441,8 +445,8 @@ FACET_DEBUG=1 .build/release/facet 2>&1 | tee /tmp/facet-bug-$(date +%H%M%S).log
     `FacetConfig.load` は読み取り専用のままで、昇格は別の `bootstrapWithAutoPromote` にある。snapshot の
     writer は `ConfigSnapshot`（純粋）で、`Controller.markConfigDirty` が動かす。
     メモリ: [[config-default-behavior]]。
-- **実行時の CLI の上書きは、セッション限りである**。`facet --theme cute` は、メモリの中の palette を入れ替え
-  るが、永続化はしない。残すには `~/.config/facet/config.toml` を編集する。`--view ...` も同じである（toggle
+- **実行時の CLI の上書きは、セッション限りである**。`facet daemon --theme dracula` は、メモリの中の palette を入れ替え
+  るが、永続化はしない。残すには `~/.config/facet/config.toml` を編集する。`view --open ...` も同じである（toggle
   するだけで、既定は変えない）。
 - **TOML のキーはすべて、範囲外 / 未知の値を、拒否せずに既定値へ clamp する**。typo が layout を壊すことは
   決してない — ユーザーは、その 1 つのキーが既定値になるだけである。clamp は `FacetConfig` の `effective*`

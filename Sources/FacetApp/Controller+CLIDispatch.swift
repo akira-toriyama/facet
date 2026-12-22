@@ -17,314 +17,308 @@ extension Controller {
     // MARK: - CLI ↔ GUI IPC + theme
 
     func installCLIControl() {
-        let dnc = DistributedNotificationCenter.default()
-        dnc.addObserver(
-            forName: .init(ctrlNotificationName),
-            object: nil, queue: .main
-        ) { [weak self] note in
-            let cmd = (note.object as? String) ?? ""
-            MainActor.assumeIsolated {
-                guard let self else { return }
-                log.debug("dnc cmd=\(cmd)")
-                // The two-world gate, in ONE place (`IsolateDesktopGate` carries
-                // the rationale). Ordered so the pure classification runs first
-                // — the desktop type is only read for a payload that could be
-                // refused, keeping SkyLight off the hot path for everything else.
-                if let verb = IsolateDesktopGate.blockedVerb(forControl: cmd),
-                   self.config.desktopType(
-                       ordinal: self.currentMacDesktopOrdinal()) == .isolate {
-                    self.setError(IsolateDesktopGate.verbRefusal(verb))
-                    return
+        FacetApp.link.observe { [weak self] message in
+            let cmd = message.command
+            guard let self else { return }
+            log.debug("dnc cmd=\(cmd)")
+            // The two-world gate, in ONE place (`IsolateDesktopGate` carries
+            // the rationale). Ordered so the pure classification runs first
+            // — the desktop type is only read for a payload that could be
+            // refused, keeping SkyLight off the hot path for everything else.
+            if let verb = IsolateDesktopGate.blockedVerb(forControl: cmd),
+               self.config.desktopType(
+                   ordinal: self.currentMacDesktopOrdinal()) == .isolate {
+                self.setError(IsolateDesktopGate.verbRefusal(verb))
+                return
+            }
+            switch cmd {
+            case "quit":     NSApp.terminate(nil)
+            case "reload":   self.reloadConfig()
+            case let s where s.hasPrefix("theme:"):
+                self.applyThemeOverride(
+                    String(s.dropFirst("theme:".count)))
+
+            // Symmetric view ops — canonical-only, no aliases.
+            case let s where s.hasPrefix("view:"):
+                // Payload: NAME[+loading:MS][+geom:X,Y,W,H][+edge:E]
+                let rest = String(s.dropFirst("view:".count))
+                let parts = rest.split(separator: "+")
+                let name = String(parts.first ?? "")
+                let mods = parts.dropFirst().map(String.init)
+                let geom: NSRect? = mods
+                    .first(where: { $0.hasPrefix("geom:") })
+                    .flatMap { Self.parseGeom($0) }
+                let loadingMs: Int? = mods
+                    .first(where: { $0.hasPrefix("loading:") })
+                    .flatMap { Int($0.dropFirst("loading:".count)) }
+                let edge: RailEdge? = mods
+                    .first(where: { $0.hasPrefix("edge:") })
+                    .flatMap { RailEdge(rawValue: String($0.dropFirst("edge:".count))) }
+                self.dispatchView(name, geom: geom,
+                                  loadingMs: loadingMs, edge: edge)
+            case let s where s.hasPrefix("hide:"):
+                self.dispatchHide(
+                    String(s.dropFirst("hide:".count)))
+            case let s where s.hasPrefix("toggle:"):
+                self.dispatchToggle(
+                    String(s.dropFirst("toggle:".count)))
+
+            case let s where s.hasPrefix("workspace:"):
+                self.dispatchWorkspaceTarget(
+                    String(s.dropFirst("workspace:".count)))
+
+            // Unified section addressing: `facet section --focus N|LABEL`
+            // → resolve the tree-order index / label to its ActiveSection.
+            case let s where s.hasPrefix("section-focus:"):
+                self.dispatchSectionFocus(
+                    String(s.dropFirst("section-focus:".count)))
+
+            // §E: `facet section --rename N LABEL` → runtime (session-only)
+            // display-label rename. Wire = `section-rename:<index>:<label>`.
+            // The index is a colon-free Int; the label may contain ':', so
+            // `decodeSectionRename` splits ONCE and keeps the label verbatim
+            // (same wire form as `window-retag`, but the label half is loose).
+            case let s where s.hasPrefix("section-rename:"):
+                // An isolate desktop's sections are match-synthesized (matched
+                // + holding) — their labels come from `[desktop.N]`, not a
+                // renameable section, so `--rename` is a loud no-op (D5).
+                // The GUI header Rename still relabels the desktop's display
+                // via its own path (`renameSection(sectionID:)`).
+                guard let (n, label) = decodeSectionRename(s) else {
+                    log.debug("section-rename: malformed \"\(s)\"")
+                    self.setError("section --rename: malformed")
+                    self.scheduleReconcile(after: 0.05)
+                    break
                 }
-                switch cmd {
-                case "quit":     NSApp.terminate(nil)
-                case "reload":   self.reloadConfig()
-                case let s where s.hasPrefix("theme:"):
-                    self.applyThemeOverride(
-                        String(s.dropFirst("theme:".count)))
+                self.renameSection(indexN1Based: n, to: label)
 
-                // Symmetric view ops — canonical-only, no aliases.
-                case let s where s.hasPrefix("view:"):
-                    // Payload: NAME[+loading:MS][+geom:X,Y,W,H][+edge:E]
-                    let rest = String(s.dropFirst("view:".count))
-                    let parts = rest.split(separator: "+")
-                    let name = String(parts.first ?? "")
-                    let mods = parts.dropFirst().map(String.init)
-                    let geom: NSRect? = mods
-                        .first(where: { $0.hasPrefix("geom:") })
-                        .flatMap { Self.parseGeom($0) }
-                    let loadingMs: Int? = mods
-                        .first(where: { $0.hasPrefix("loading:") })
-                        .flatMap { Int($0.dropFirst("loading:".count)) }
-                    let edge: RailEdge? = mods
-                        .first(where: { $0.hasPrefix("edge:") })
-                        .flatMap { RailEdge(rawValue: String($0.dropFirst("edge:".count))) }
-                    self.dispatchView(name, geom: geom,
-                                      loadingMs: loadingMs, edge: edge)
-                case let s where s.hasPrefix("hide:"):
-                    self.dispatchHide(
-                        String(s.dropFirst("hide:".count)))
-                case let s where s.hasPrefix("toggle:"):
-                    self.dispatchToggle(
-                        String(s.dropFirst("toggle:".count)))
+            // t-0020: `facet section --match N PREDICATE` → runtime
+            // (session-only) isolate-match live edit. Wire =
+            // `section-match:<index>:<predicate>`; the predicate may contain
+            // ':' (quoted value), so `decodeSectionMatch` splits ONCE and
+            // keeps it verbatim (an empty predicate is a valid revert).
+            case let s where s.hasPrefix("section-match:"):
+                guard let (n, predicate) = decodeSectionMatch(s) else {
+                    log.debug("section-match: malformed \"\(s)\"")
+                    self.setError("section --match: malformed")
+                    self.scheduleReconcile(after: 0.05)
+                    break
+                }
+                self.setSectionMatch(indexN1Based: n, to: predicate)
 
-                case let s where s.hasPrefix("workspace:"):
-                    self.dispatchWorkspaceTarget(
-                        String(s.dropFirst("workspace:".count)))
+            case "workspace-add":
+                self.runBackendCommand { bk in bk.addWorkspace(); return nil }
 
-                // Unified section addressing: `facet section --focus N|LABEL`
-                // → resolve the tree-order index / label to its ActiveSection.
-                case let s where s.hasPrefix("section-focus:"):
-                    self.dispatchSectionFocus(
-                        String(s.dropFirst("section-focus:".count)))
+            case let s where s.hasPrefix("workspace-remove:"):
+                let raw = String(s.dropFirst("workspace-remove:".count))
+                self.runBackendCommand { bk in
+                    bk.removeWorkspace(at: raw.isEmpty ? nil : Int(raw))
+                    return nil
+                }
 
-                // §E: `facet section --rename N LABEL` → runtime (session-only)
-                // display-label rename. Wire = `section-rename:<index>:<label>`.
-                // The index is a colon-free Int; the label may contain ':', so
-                // `decodeSectionRename` splits ONCE and keeps the label verbatim
-                // (same wire form as `window-retag`, but the label half is loose).
-                case let s where s.hasPrefix("section-rename:"):
-                    // An isolate desktop's sections are match-synthesized (matched
-                    // + holding) — their labels come from `[desktop.N]`, not a
-                    // renameable section, so `--rename` is a loud no-op (D5).
-                    // The GUI header Rename still relabels the desktop's display
-                    // via its own path (`renameSection(sectionID:)`).
-                    guard let (n, label) = decodeSectionRename(s) else {
-                        log.debug("section-rename: malformed \"\(s)\"")
-                        self.setError("section --rename: malformed")
-                        self.scheduleReconcile(after: 0.05)
-                        break
-                    }
-                    self.renameSection(indexN1Based: n, to: label)
+            case let s where s.hasPrefix("workspace-rename:"):
+                let name = String(s.dropFirst("workspace-rename:".count))
+                self.runBackendCommand { bk in
+                    bk.renameWorkspace(at: nil, to: name); return nil
+                }
 
-                // t-0020: `facet section --match N PREDICATE` → runtime
-                // (session-only) isolate-match live edit. Wire =
-                // `section-match:<index>:<predicate>`; the predicate may contain
-                // ':' (quoted value), so `decodeSectionMatch` splits ONCE and
-                // keeps it verbatim (an empty predicate is a valid revert).
-                case let s where s.hasPrefix("section-match:"):
-                    guard let (n, predicate) = decodeSectionMatch(s) else {
-                        log.debug("section-match: malformed \"\(s)\"")
-                        self.setError("section --match: malformed")
-                        self.scheduleReconcile(after: 0.05)
-                        break
-                    }
-                    self.setSectionMatch(indexN1Based: n, to: predicate)
+            case let s where s.hasPrefix("workspace-move:"):
+                let to = Int(s.dropFirst("workspace-move:".count)) ?? 0
+                self.runBackendCommand { bk in
+                    bk.moveActiveWorkspace(to: to); return nil
+                }
 
-                case "workspace-add":
-                    self.runBackendCommand { bk in bk.addWorkspace(); return nil }
+            case let s where s.hasPrefix("window-move:"):
+                let n = Int(s.dropFirst("window-move:".count)) ?? 0
+                self.dispatchWindowMove(n)
 
-                case let s where s.hasPrefix("workspace-remove:"):
-                    let raw = String(s.dropFirst("workspace-remove:".count))
+            case let s where s.hasPrefix("window-move-follow:"):
+                let n = Int(
+                    s.dropFirst("window-move-follow:".count)) ?? 0
+                self.dispatchWindowMove(n, follow: true)
+
+            case let s where s.hasPrefix("window-mark:"):
+                let name = String(s.dropFirst("window-mark:".count))
+                self.runBackendCommand { bk in
+                    bk.markFocusedWindow(name) ? nil
+                        : "window --mark \(name): no focused window"
+                }
+
+            case let s where s.hasPrefix("window-focus-mark:"):
+                let name = String(
+                    s.dropFirst("window-focus-mark:".count))
+                self.runBackendCommand { bk in
+                    bk.focusMark(name) ? nil
+                        : "window --focus-mark \(name): no such mark"
+                }
+
+            case let s where s.hasPrefix("window-unmark:"):
+                let name = String(s.dropFirst("window-unmark:".count))
+                self.runBackendCommand { bk in
+                    bk.unmark(name) ? nil
+                        : "window --unmark \(name): no such mark"
+                }
+
+            case let s where s.hasPrefix("window-toggle-tag:"):
+                let name = String(
+                    s.dropFirst("window-toggle-tag:".count))
+                self.runBackendCommand { bk in
+                    bk.toggleTagOnFocusedWindow(name) ? nil
+                        : "window --toggle-tag \(name): "
+                            + "no focused window"
+                }
+
+            case let s where s.hasPrefix("window-tag:"):
+                let name = String(s.dropFirst("window-tag:".count))
+                self.runBackendCommand { bk in
+                    bk.addTagToFocusedWindow(name) ? nil
+                        : "window --tag \(name): "
+                            + "no focused window"
+                }
+
+            case let s where s.hasPrefix("window-untag:"):
+                let name = String(s.dropFirst("window-untag:".count))
+                self.runBackendCommand { bk in
+                    bk.removeTagFromFocusedWindow(name) ? nil
+                        : "window --untag \(name): "
+                            + "no such tag / no focused window"
+                }
+
+            case let s where s.hasPrefix("window-retag:"):
+                // Payload OLD:NEW — neither half can contain ':'
+                // (parseTagName forbids it), so one split is
+                // unambiguous (same wire form as tag-rename). The
+                // 4-way result drives a precise error (#228).
+                let body = String(s.dropFirst("window-retag:".count))
+                let parts = body
+                    .split(separator: ":", maxSplits: 1,
+                           omittingEmptySubsequences: false)
+                    .map(String.init)
+                let shown = body.replacingOccurrences(of: ":", with: " ")
+                if parts.count != 2 {
+                    self.setError("window --retag \(shown): malformed")
+                    self.scheduleReconcile(after: 0.05)
+                } else {
                     self.runBackendCommand { bk in
-                        bk.removeWorkspace(at: raw.isEmpty ? nil : Int(raw))
-                        return nil
-                    }
-
-                case let s where s.hasPrefix("workspace-rename:"):
-                    let name = String(s.dropFirst("workspace-rename:".count))
-                    self.runBackendCommand { bk in
-                        bk.renameWorkspace(at: nil, to: name); return nil
-                    }
-
-                case let s where s.hasPrefix("workspace-move:"):
-                    let to = Int(s.dropFirst("workspace-move:".count)) ?? 0
-                    self.runBackendCommand { bk in
-                        bk.moveActiveWorkspace(to: to); return nil
-                    }
-
-                case let s where s.hasPrefix("window-move:"):
-                    let n = Int(s.dropFirst("window-move:".count)) ?? 0
-                    self.dispatchWindowMove(n)
-
-                case let s where s.hasPrefix("window-move-follow:"):
-                    let n = Int(
-                        s.dropFirst("window-move-follow:".count)) ?? 0
-                    self.dispatchWindowMove(n, follow: true)
-
-                case let s where s.hasPrefix("window-mark:"):
-                    let name = String(s.dropFirst("window-mark:".count))
-                    self.runBackendCommand { bk in
-                        bk.markFocusedWindow(name) ? nil
-                            : "window --mark \(name): no focused window"
-                    }
-
-                case let s where s.hasPrefix("window-focus-mark:"):
-                    let name = String(
-                        s.dropFirst("window-focus-mark:".count))
-                    self.runBackendCommand { bk in
-                        bk.focusMark(name) ? nil
-                            : "window --focus-mark \(name): no such mark"
-                    }
-
-                case let s where s.hasPrefix("window-unmark:"):
-                    let name = String(s.dropFirst("window-unmark:".count))
-                    self.runBackendCommand { bk in
-                        bk.unmark(name) ? nil
-                            : "window --unmark \(name): no such mark"
-                    }
-
-                case let s where s.hasPrefix("window-toggle-tag:"):
-                    let name = String(
-                        s.dropFirst("window-toggle-tag:".count))
-                    self.runBackendCommand { bk in
-                        bk.toggleTagOnFocusedWindow(name) ? nil
-                            : "window --toggle-tag \(name): "
+                        switch bk.retagFocusedWindow(
+                            old: parts[0], new: parts[1]) {
+                        case .retagged:
+                            return nil
+                        case .noFocus:
+                            return "window --retag \(shown): "
                                 + "no focused window"
-                    }
-
-                case let s where s.hasPrefix("window-tag:"):
-                    let name = String(s.dropFirst("window-tag:".count))
-                    self.runBackendCommand { bk in
-                        bk.addTagToFocusedWindow(name) ? nil
-                            : "window --tag \(name): "
-                                + "no focused window"
-                    }
-
-                case let s where s.hasPrefix("window-untag:"):
-                    let name = String(s.dropFirst("window-untag:".count))
-                    self.runBackendCommand { bk in
-                        bk.removeTagFromFocusedWindow(name) ? nil
-                            : "window --untag \(name): "
-                                + "no such tag / no focused window"
-                    }
-
-                case let s where s.hasPrefix("window-retag:"):
-                    // Payload OLD:NEW — neither half can contain ':'
-                    // (parseTagName forbids it), so one split is
-                    // unambiguous (same wire form as tag-rename). The
-                    // 4-way result drives a precise error (#228).
-                    let body = String(s.dropFirst("window-retag:".count))
-                    let parts = body
-                        .split(separator: ":", maxSplits: 1,
-                               omittingEmptySubsequences: false)
-                        .map(String.init)
-                    let shown = body.replacingOccurrences(of: ":", with: " ")
-                    if parts.count != 2 {
-                        self.setError("window --retag \(shown): malformed")
-                        self.scheduleReconcile(after: 0.05)
-                    } else {
-                        self.runBackendCommand { bk in
-                            switch bk.retagFocusedWindow(
-                                old: parts[0], new: parts[1]) {
-                            case .retagged:
-                                return nil
-                            case .noFocus:
-                                return "window --retag \(shown): "
-                                    + "no focused window"
-                            // EX-4: tags are a free-form Set<String> (no
-                            // vocabulary, no cap), so `retagWindow` only ever
-                            // returns `.retagged`/`.noFocus` now — these two
-                            // are unreachable but kept so the switch stays
-                            // exhaustive over `WindowRetagResult`.
-                            case .oldUndefined:
-                                return "window --retag \(shown): "
-                                    + "no such tag \(parts[0])"
-                            case .vocabFull:
-                                return "window --retag \(shown): "
-                                    + "vocabulary full"
-                            }
+                        // EX-4: tags are a free-form Set<String> (no
+                        // vocabulary, no cap), so `retagWindow` only ever
+                        // returns `.retagged`/`.noFocus` now — these two
+                        // are unreachable but kept so the switch stays
+                        // exhaustive over `WindowRetagResult`.
+                        case .oldUndefined:
+                            return "window --retag \(shown): "
+                                + "no such tag \(parts[0])"
+                        case .vocabFull:
+                            return "window --retag \(shown): "
+                                + "vocabulary full"
                         }
                     }
-
-                case let s where s.hasPrefix("scratchpad-stash:"):
-                    let name = String(s.dropFirst("scratchpad-stash:".count))
-                    self.runBackendCommand { bk in
-                        bk.stashScratchpad(name) ? nil
-                            : "scratchpad --stash \(name): no focused window"
-                    }
-
-                case let s where s.hasPrefix("scratchpad-toggle:"):
-                    let name = String(s.dropFirst("scratchpad-toggle:".count))
-                    self.runBackendCommand { bk in
-                        bk.toggleScratchpad(name) ? nil
-                            : "scratchpad --toggle \(name): no such shelf"
-                    }
-
-                case let s where s.hasPrefix("scratchpad-release:"):
-                    let name = String(s.dropFirst("scratchpad-release:".count))
-                    self.runBackendCommand { bk in
-                        bk.releaseScratchpad(name) ? nil
-                            : "scratchpad --release \(name): no such shelf"
-                    }
-
-                case let s where s.hasPrefix("set-layout:"):
-                    let name = String(s.dropFirst("set-layout:".count))
-                    self.dispatchSetLayout(name)
-
-                case "retile":
-                    self.dispatchRetile()
-
-                case "workspace-balance":
-                    self.runBackendCommand { bk in
-                        bk.balanceActiveWorkspace(); return nil
-                    }
-
-                case let s where s.hasPrefix("workspace-rotate:"):
-                    let deg = Int(
-                        s.dropFirst("workspace-rotate:".count)) ?? 0
-                    self.runBackendCommand { bk in
-                        bk.rotateActiveWorkspace(degrees: deg); return nil
-                    }
-
-                case let s where s.hasPrefix("workspace-mirror:"):
-                    let axis: MirrorAxis =
-                        s.dropFirst("workspace-mirror:".count) == "vertical"
-                        ? .vertical : .horizontal
-                    self.runBackendCommand { bk in
-                        bk.mirrorActiveWorkspace(axis); return nil
-                    }
-
-                case "window-toggle-float":
-                    self.dispatchWindowAction(.toggleFloat)
-
-                case "window-toggle-sticky":
-                    self.dispatchWindowAction(.toggleSticky)
-
-                case "window-toggle-orientation":
-                    self.dispatchWindowAction(.toggleOrientation)
-
-                case let s where s.hasPrefix("window-cycle-stack:"):
-                    let dir = String(
-                        s.dropFirst("window-cycle-stack:".count))
-                    self.dispatchWindowAction(
-                        dir == "prev" ? .cycleStackPrev
-                                      : .cycleStackNext)
-
-                case "window-grow-master":
-                    self.dispatchWindowAction(.growMaster)
-
-                case "window-shrink-master":
-                    self.dispatchWindowAction(.shrinkMaster)
-
-                case "window-inc-master":
-                    self.dispatchWindowAction(.incMaster)
-
-                case "window-dec-master":
-                    self.dispatchWindowAction(.decMaster)
-
-                case let s where s.hasPrefix("window-focus-dir:"):
-                    if let d = Direction(rawValue:
-                        String(s.dropFirst("window-focus-dir:".count))) {
-                        self.dispatchWindowAction(.focusDir(d))
-                    }
-
-                case let s where s.hasPrefix("window-move-dir:"):
-                    if let d = Direction(rawValue:
-                        String(s.dropFirst("window-move-dir:".count))) {
-                        self.dispatchWindowAction(.moveDir(d))
-                    }
-
-                default:
-                    log.debug("dnc unknown cmd=\(cmd) — ignored")
                 }
+
+            case let s where s.hasPrefix("scratchpad-stash:"):
+                let name = String(s.dropFirst("scratchpad-stash:".count))
+                self.runBackendCommand { bk in
+                    bk.stashScratchpad(name) ? nil
+                        : "scratchpad --stash \(name): no focused window"
+                }
+
+            case let s where s.hasPrefix("scratchpad-toggle:"):
+                let name = String(s.dropFirst("scratchpad-toggle:".count))
+                self.runBackendCommand { bk in
+                    bk.toggleScratchpad(name) ? nil
+                        : "scratchpad --toggle \(name): no such shelf"
+                }
+
+            case let s where s.hasPrefix("scratchpad-release:"):
+                let name = String(s.dropFirst("scratchpad-release:".count))
+                self.runBackendCommand { bk in
+                    bk.releaseScratchpad(name) ? nil
+                        : "scratchpad --release \(name): no such shelf"
+                }
+
+            case let s where s.hasPrefix("set-layout:"):
+                let name = String(s.dropFirst("set-layout:".count))
+                self.dispatchSetLayout(name)
+
+            case "retile":
+                self.dispatchRetile()
+
+            case "workspace-balance":
+                self.runBackendCommand { bk in
+                    bk.balanceActiveWorkspace(); return nil
+                }
+
+            case let s where s.hasPrefix("workspace-rotate:"):
+                let deg = Int(
+                    s.dropFirst("workspace-rotate:".count)) ?? 0
+                self.runBackendCommand { bk in
+                    bk.rotateActiveWorkspace(degrees: deg); return nil
+                }
+
+            case let s where s.hasPrefix("workspace-mirror:"):
+                let axis: MirrorAxis =
+                    s.dropFirst("workspace-mirror:".count) == "vertical"
+                    ? .vertical : .horizontal
+                self.runBackendCommand { bk in
+                    bk.mirrorActiveWorkspace(axis); return nil
+                }
+
+            case "window-toggle-float":
+                self.dispatchWindowAction(.toggleFloat)
+
+            case "window-toggle-sticky":
+                self.dispatchWindowAction(.toggleSticky)
+
+            case "window-toggle-orientation":
+                self.dispatchWindowAction(.toggleOrientation)
+
+            case let s where s.hasPrefix("window-cycle-stack:"):
+                let dir = String(
+                    s.dropFirst("window-cycle-stack:".count))
+                self.dispatchWindowAction(
+                    dir == "prev" ? .cycleStackPrev
+                                  : .cycleStackNext)
+
+            case "window-grow-master":
+                self.dispatchWindowAction(.growMaster)
+
+            case "window-shrink-master":
+                self.dispatchWindowAction(.shrinkMaster)
+
+            case "window-inc-master":
+                self.dispatchWindowAction(.incMaster)
+
+            case "window-dec-master":
+                self.dispatchWindowAction(.decMaster)
+
+            case let s where s.hasPrefix("window-focus-dir:"):
+                if let d = Direction(rawValue:
+                    String(s.dropFirst("window-focus-dir:".count))) {
+                    self.dispatchWindowAction(.focusDir(d))
+                }
+
+            case let s where s.hasPrefix("window-move-dir:"):
+                if let d = Direction(rawValue:
+                    String(s.dropFirst("window-move-dir:".count))) {
+                    self.dispatchWindowAction(.moveDir(d))
+                }
+
+            default:
+                log.debug("dnc unknown cmd=\(cmd) — ignored")
             }
         }
     }
 
     /// Parse a "geom:X,Y,W,H" payload modifier from the DNC. Returns
-    /// nil on malformed input (silently — Main.swift already validated
-    /// at parse time, this is a defensive check at the receiver).
+    /// nil on malformed input (silently — the client already validated
+    /// it, this is a defensive check at the receiver).
     static func parseGeom(_ s: String) -> NSRect? {
         let body = s.dropFirst("geom:".count)
         let parts = body.split(separator: ",").compactMap { Int($0) }
@@ -335,7 +329,7 @@ extension Controller {
 
     // MARK: - Symmetric view dispatch
 
-    /// CLI `facet --view tree --loading MS`: paint the tree
+    /// CLI `facet view --open tree --loading MS`: paint the tree
     /// skeleton now and hold it for `durationMs`, then repaint real
     /// content. An external tool (e.g. chord) fires this just before
     /// triggering a mac-desktop switch, so the shared
@@ -347,7 +341,7 @@ extension Controller {
         if userHidden || isGridVisible { return }
         let ms = max(0, durationMs)
         log.debug("controller: showLoading \(ms)ms (skeleton)")
-        // The chord `--view tree --loading` path opens the tree to mask a
+        // The chord `view --open tree --loading` path opens the tree to mask a
         // mac-desktop switch and used to leave it passive forever (the
         // `--loading` early-return in `dispatchView` skips `enterActive`).
         // Arm a deferred activate: `apply()` flips the tree into keyboard
@@ -389,7 +383,7 @@ extension Controller {
         // Views are mutually exclusive: requesting any non-grid view
         // drops the full-screen grid overlay first. This is also how
         // the grid closes on a mac-desktop switch — the chord ctrl+→
-        // binding fires `--view tree --loading` just *before* the
+        // binding fires `view --open tree --loading` just *before* the
         // switch, so the grid is gone before the OS slide. (Keeping it
         // open across the slide only ever flickers: macOS composites
         // no app window during the ~0.7s mac-desktop animation, regardless
@@ -1063,11 +1057,11 @@ extension Controller {
         runBackendCommand { bk in bk.perform(action); return nil }
     }
 
-    /// Live re-theme from `facet --theme ...`. Runtime-only — the change
+    /// Live re-theme from `facet daemon --theme`. Runtime-only — the change
     /// does NOT persist across restarts, and it OVERRIDES the per-view
     /// `[tree]/[grid]/[rail].theme` keys (every surface shows `name`) until
     /// the user edits a theme key in config (then config wins) or issues
-    /// another `--theme`. config.toml is the single source of truth; to
+    /// another `daemon --theme`. config.toml is the single source of truth; to
     /// make a pick stick, edit ``[theme] name`` in the user's config.
     func applyThemeOverride(_ name: String) {
         let key = name.trimmingCharacters(in: .whitespacesAndNewlines)

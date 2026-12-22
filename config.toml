@@ -17,7 +17,7 @@
 # write/refresh the generated `config.schema.json` sidecar next to it
 # on launch, purely so editor completion stays in sync with the binary;
 # your settings file is left untouched.) Runtime CLI overrides (e.g.
-# `facet --theme dracula`) apply for the current session only. To
+# `facet daemon --theme dracula`) apply for the current session only. To
 # make a change stick, edit the value here and restart facet.
 #
 # ONE exception — opt-in config auto-persistence (see [config] below):
@@ -32,7 +32,7 @@
 # defaults rather than rejected — a typo can't break the layout.
 #
 # facet always launches in agent-only mode (no panel on screen); a
-# view appears only when summoned — `facet --view tree|grid|rail`, a
+# view appears only when summoned — `facet view --open tree|grid|rail`, a
 # chord hotkey, etc. A summoned tree always enters keyboard nav.
 
 
@@ -115,11 +115,11 @@ auto-promote = true
 #                        light/dark. Menu font.
 #
 # Special:
-#   "random"           — pick a random theme at each launch / `--reload`
+#   "random"           — pick a random theme at each launch / `daemon --reload`
 #                        (excludes "system").
 #
 # Unknown names clamp to "terminal". CLI override (session only):
-# `facet --theme dracula`.
+# `facet daemon --theme dracula`.
 [theme]
 name = "terminal"
 
@@ -146,7 +146,7 @@ name = "terminal"
 #   "kawaii"  — soft pastels.
 #   "chomp"   — arcade yellow → blue (the chomp theme's flash).
 #   "rainbow" — full spectrum (resting hue slowly cycles).
-#   "random"  — pick a random effect at each launch / `--reload`.
+#   "random"  — pick a random effect at each launch / `daemon --reload`.
 #
 # The border flashes a quick neon burst on a workspace switch, then
 # settles back to the steady color.
@@ -200,7 +200,7 @@ cols = 5
 label-position = "up"
 
 # Background ScreenCaptureKit refresh cadence (seconds) that keeps
-# grid-view thumbnails warm so `--view grid` paints immediately
+# grid-view thumbnails warm so `view --open grid` paints immediately
 # with real screenshots instead of icon-fallback. 0 disables the
 # background refresh entirely (cells still capture on demand the
 # first time the grid opens, just with a brief icon flash).
@@ -226,7 +226,7 @@ theme = ""
 #   "left"             — strip down the left, browse with ↑/↓
 #   "right"            — strip down the right, browse with ↑/↓
 #
-# A one-off `facet --view rail --edge NAME` overrides this for that
+# A one-off `facet view --open rail --edge NAME` overrides this for that
 # open. Unknown / unset → "bottom".
 edge = "bottom"
 
@@ -284,13 +284,13 @@ preview-mode = "popover"
 # Tree-panel geometry — where the sidebar opens and its size, in
 # screen points with a TOP-LEFT origin: (0,0) is the top-left corner
 # of the main screen, x grows right, y grows DOWN. Same coords as the
-# CLI `facet --view tree --pos-x/--pos-y/--width/--height`. All FOUR
+# CLI `facet view --open tree --pos-x/--pos-y/--width/--height`. All FOUR
 # are needed to take effect; a partial set is ignored (logged), and
 # width + height must each be greater than 0 (a zero / negative size is
 # dropped silently). pos-x / pos-y may be negative (handy for an
 # off-screen or secondary-display corner). Leave all unset for the
 # built-in default (top-left, auto height). This
-# config value is authoritative each launch / `--reload` — dragging or
+# config value is authoritative each launch / `daemon --reload` — dragging or
 # resizing the panel, or a CLI geom flag, only lasts the session, so
 # set it here to make a position / size stick.
 # pos-x  = 8        # 8 px in from the left
@@ -666,7 +666,7 @@ action = "ignore"
 #    (not silently promoted to a workspace cell, which would add a workspace
 #    and change your layout). Delete it; you lose nothing.
 #
-# The tree, the grid (`--view grid`), and the rail (`--view rail`) all
+# The tree, the grid (`view --open grid`), and the rail (`view --open rail`) all
 # render the sections in declaration order. A window's membership changes
 # by DRAG (between workspaces) or `facet window --move-to N`.
 #
@@ -699,7 +699,7 @@ action = "ignore"
 #       the focus; leaving it un-parks nothing (the parked windows belong to
 #       that desktop). Change what it shows live with `facet section --match
 #       1 "expr"` (session-only) or the tree header's "Edit match".
-#       TREE-ONLY: `--view grid` / `--view rail` are rejected there (an isolate desktop
+#       TREE-ONLY: `view --open grid` / `view --open rail` are rejected there (an isolate desktop
 #       desktop is dynamic — no fixed picture to thumbnail).
 #       Keys (written directly on the [desktop.N] table):
 #         match   — REQUIRED: a facet-filter WHERE-clause (same grammar as

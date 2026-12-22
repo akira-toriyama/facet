@@ -16,7 +16,7 @@ extension Controller {
     // MARK: - Active mode (tree keyboard navigation)
     //
     // The tree opens directly in this mode (no `--active` flag — it
-    // was folded into `--view tree`): enterActive makes the app/panel
+    // was folded into `view --open tree`): enterActive makes the app/panel
     // key so a plain local NSEvent monitor receives ↑↓/Enter/Esc — no
     // Input Monitoring, no CGEventTap (those paths fail silently when
     // permissions are not granted, which is too easy a footgun).
@@ -49,7 +49,7 @@ extension Controller {
         log.debug("exitActive restore=\(restore) wasKbNav=\(treeKbNav)")
         // Don't remove kbMonitor here — it stays installed for the whole
         // session so `s` / nav fire the moment facet is key again (a new
-        // `--view tree` show, or the Desktop-header menu's
+        // `view --open tree` show, or the Desktop-header menu's
         // enterSearchFromMenu). Its own `panel.isKeyWindow` guard makes
         // it a no-op while the panel isn't key, so leaving it installed
         // is harmless. (Acting on a row drops key via exitActive — #66 —

@@ -1,215 +1,87 @@
-// Client mode — read-only `facet query` projections. The bare query
-// prints the human-readable status snapshot; a projection flag emits
-// machine-readable JSON (--windows / --tags). Split out of
-// FacetApp+Client.swift (P8-3); same-module extension, no logic change.
-import AppKit
+// `facet query` — read-only state. The server writes two files on every
+// reconcile (`/tmp/facet-status.json`, `/tmp/facet-query.json`); the client
+// reads them, once it knows a server runs: the files outlive the server and
+// would describe a dead one.
+
+import CLIKit
 import FacetCore
-import FacetView
+import Foundation
 
 extension FacetApp {
-    /// `facet query [--windows [--filter EXPR] | --tags]`
-    /// dispatcher. Bare → the human-readable status snapshot
-    /// (`runQueryStatus`); a single projection flag → its machine-readable
-    /// JSON (`--windows`, #223; `--tags`, #228). `--filter EXPR`
-    /// (#284) is a modifier on `--windows` — it post-filters that array
-    /// with a `facet filter` expression — so it requires `--windows`
-    /// (loud exit 2 otherwise, like `--edge` requires `--view rail`).
-    /// Read-only: every projection works unconditionally (`--tags`
-    /// reads whatever the server reports).
-    static func runQuery(_ args: [String]) -> Never {
-        var windows = false
-        var tags = false
-        var filterExpr: String?
-        var cursor = ArgCursor(args)
-        while let a = cursor.next() {
-            switch a {
-            case "--windows": windows = true
-            case "--tags":    tags = true
-            case "--filter":  filterExpr = cursor.value(for: "--filter")
-            default:
-                die("unknown `query` flag \"\(a)\" — see `facet --help`")
-            }
-        }
-        // One projection per invocation (mirrors the `lens` / `window`
-        // one-action guard). Zero is fine → the bare status snapshot.
-        let count = (windows ? 1 : 0) + (tags ? 1 : 0)
-        guard count <= 1 else {
-            die("facet query: pick one projection "
-                + "(--windows / --tags) per invocation — "
-                + "see `facet --help`")
-        }
-        // `--filter` only filters the per-window array; it's meaningless on
-        // `--tags` / the bare status. Require `--windows` (a
-        // usage error → exit 2) rather than silently ignoring it — same
-        // modifier-needs-its-verb rule as `--edge` / `--loading`. (A
-        // malformed filter VALUE is the opposite: non-fatal, see
-        // `runQueryWindows`.)
-        if filterExpr != nil && !windows {
-            die("facet query --filter requires --windows — "
-                + "see `facet --help`")
-        }
-        if windows { runQueryWindows(filter: filterExpr) }
-        if tags    { runQueryTags() }
-        runQueryStatus()
+
+    @MainActor
+    static func query(_ inv: CLIKit.Invocation) -> CLIKit.Outcome {
+        if let refused = link.requireRunning() { return refused }
+        return queryOutcome(verb: inv.verb, filter: inv.value("--filter"))
     }
 
-    /// `facet query` — print the server's current view of the
-    /// world: backend identity, hide method, workspaces with
-    /// active marker + window counts, last error (if any),
-    /// snapshot timestamp. (#227: the read verb, renamed from the
-    /// former `facet status`; identical snapshot output.)
-    ///
-    /// Reads `/tmp/facet-status.json` written atomically by the
-    /// running server (Controller.writeStatus). Three exit codes:
-    ///
+    /// The query itself, on the files at `statusPath` and `windowsPath`:
     ///   0 — printed
-    ///   3 — file missing (server not running, or never reconciled)
-    ///   4 — file present but malformed (server bug — restart)
-    static func runQueryStatus() -> Never {
-        print(readStatusSnapshotOrExit().render())
-        exit(0)
-    }
-
-    /// Read `/tmp/facet-status.json` or loud-exit with the shared status
-    /// read contract: 3 = file missing (server not running / never
-    /// reconciled), 4 = present but malformed (server bug — restart).
-    /// Returns the decoded snapshot on success. Shared by the
-    /// human-readable status render (`runQueryStatus`) and the `--tags`
-    /// JSON projection (#228), which both read the same file.
-    static func readStatusSnapshotOrExit() -> StatusSnapshot {
+    ///   3 — no file yet (the server has not finished its first reconcile)
+    ///   4 — the file does not decode (a server bug)
+    static func queryOutcome(verb: String, filter: String? = nil,
+                             statusPath: String = StatusSnapshot.defaultPath,
+                             windowsPath: String = WindowQuery.defaultPath) -> CLIKit.Outcome {
         do {
-            return try StatusSnapshot.read()
-        } catch let CocoaError as CocoaError
-            where CocoaError.code == .fileReadNoSuchFile
-        {
-            let msg = "facet: no query data at "
-                + "\(StatusSnapshot.defaultPath) — server not running?\n"
-                + "       start with `./run.sh` (or `facet` for server mode)\n"
-            FileHandle.standardError.write(Data(msg.utf8))
-            exit(3)
+            switch verb {
+            case "--status": return .ok(try StatusSnapshot.read(from: statusPath).render())
+            case "--tags": return .ok(try json(StatusSnapshot.read(from: statusPath).tags))
+            case "--windows": return try windowsOutcome(path: windowsPath, filter: filter)
+            default: preconditionFailure("facet: `query \(verb)` reads nothing")
+            }
+        } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
+            return .fail(CLIKit.ExitCode.daemonNotRunning,
+                         "facet: the server has not written \(error.filePath ?? "its data") yet "
+                            + "— try again in a moment")
         } catch {
-            let msg = "facet: query data malformed — \(error)\n"
-                + "       restart the server with `./stop.sh && ./run.sh`\n"
-            FileHandle.standardError.write(Data(msg.utf8))
-            exit(4)
+            return .fail(4, "facet: query data malformed — \(error)\n"
+                + "       restart the server (`facet daemon --quit`, then start it again)")
         }
     }
 
-    /// `facet query --tags` (#228) — the defined tag VOCABULARY as a JSON
-    /// array of names (declaration order); `[]` in workspace mode. The
-    /// machine-readable source a `query --windows` sweep can't give (a
-    /// defined-but-unused tag appears on no window). Reads the status
-    /// snapshot (#228 folded `tags` into it); same 0/3/4 exit contract.
-    static func runQueryTags() -> Never {
-        emitQueryJSON(readStatusSnapshotOrExit().tags)
+    /// Without `filter`, the file's bytes verbatim after a validating decode
+    /// (#223). With it, the matching entries in the same shape, so `jq` sees
+    /// no difference.
+    ///
+    /// A bad filter VALUE warns and exits 0 instead of being a usage error
+    /// (#284): a malformed one shows every window, and one that names an
+    /// unknown field or alias matches nothing by it.
+    private static func windowsOutcome(path: String, filter: String?) throws -> CLIKit.Outcome {
+        let data = try Data(contentsOf: URL(fileURLWithPath: path))
+        let entries = try JSONDecoder().decode([WindowQueryEntry].self, from: data)
+        guard let filter else { return .ok(String(decoding: data, as: UTF8.self)) }
+
+        // `[alias]` is read here, by the client: there is no round trip to ask
+        // the server, so a query right after a config edit can be ahead of it.
+        let result = QueryFilter.apply(
+            filter, to: entries, aliases: FacetConfig.load().effectiveFilterAliases)
+        var warnings: [String] = []
+        if let caret = result.parseErrorCaret {
+            warnings.append("malformed filter, showing every window\n\(caret)")
+        }
+        if !result.unknownFields.isEmpty {
+            warnings.append("unknown field(s) \(result.unknownFields.joined(separator: ", ")) "
+                + "match nothing. Known fields: "
+                + FacetFilter.knownFields.sorted().joined(separator: ", "))
+        }
+        if !result.undefinedAliases.isEmpty {
+            let names = result.undefinedAliases.map { "@\($0)" }.joined(separator: ", ")
+            warnings.append("undefined alias(es) \(names) match nothing. "
+                + "Define them under [alias] in config.toml")
+        }
+        if !result.aliasCycles.isEmpty {
+            warnings.append("alias cycle \(result.aliasCycles.joined(separator: "; ")): "
+                + "the cyclic reference matches nothing")
+        }
+        var outcome = CLIKit.Outcome.ok(try json(result.entries))
+        outcome.stderr = warnings.map { "facet: query --filter: \($0)\n" }.joined()
+        return outcome
     }
 
-    /// Pretty-print `value` as JSON (sorted keys + trailing newline,
-    /// matching the `--windows` output shape) and exit 0. Shared by the
-    /// `--tags` projection (#228) so all machine
-    /// readable query forms look alike to a `jq` pipeline. An encode
-    /// failure (not realistically reachable for a `[String]` / small
-    /// struct) is surfaced as malformed-data (exit 4), staying within
-    /// the documented contract rather than trapping.
-    static func emitQueryJSON<V: Encodable>(_ value: V) -> Never {
+    /// The shape of both files: pretty-printed, sorted keys.
+    private static func json(_ value: some Encodable) throws -> String {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        do {
-            let data = try encoder.encode(value)
-            FileHandle.standardOutput.write(data)
-            FileHandle.standardOutput.write(Data("\n".utf8))
-            exit(0)
-        } catch {
-            let msg = "facet: query data malformed — \(error)\n"
-            FileHandle.standardError.write(Data(msg.utf8))
-            exit(4)
-        }
+        return String(decoding: try encoder.encode(value), as: UTF8.self)
     }
-
-    /// `facet query --windows [--filter EXPR]` — print the full per-window
-    /// JSON array (#223), a flat list of every window across every mac
-    /// desktop with raw props + facet's `facet` block (or `null` when
-    /// unmanaged). Reads `/tmp/facet-query.json` (server writes it
-    /// atomically on reconcile + startup). Same 0/3/4 exit-code contract
-    /// as the status read.
-    ///
-    /// Without `--filter` the file's bytes print verbatim after a
-    /// validating decode, so the output is byte-stable (#223 contract).
-    /// With `--filter EXPR` (#284) the array is post-filtered by a
-    /// `facet filter` expression and the matching subset is re-emitted in
-    /// the same shape (pretty-printed, sorted keys). A malformed EXPR is
-    /// LOUD but NON-FATAL: the caret prints to stderr and all windows show
-    /// (exit 0, not 2) — a bad filter VALUE isn't a flag/arity usage error.
-    /// `jq` still composes downstream either way.
-    static func runQueryWindows(filter: String? = nil) -> Never {
-        let data: Data
-        let entries: [WindowQueryEntry]
-        do {
-            data = try Data(contentsOf:
-                URL(fileURLWithPath: WindowQuery.defaultPath))
-            entries = try JSONDecoder().decode([WindowQueryEntry].self, from: data)
-        } catch let CocoaError as CocoaError
-            where CocoaError.code == .fileReadNoSuchFile
-        {
-            let msg = "facet: no query data at "
-                + "\(WindowQuery.defaultPath) — server not running?\n"
-                + "       start with `./run.sh` (or `facet` for server mode)\n"
-            FileHandle.standardError.write(Data(msg.utf8))
-            exit(3)
-        } catch {
-            let msg = "facet: query data malformed — \(error)\n"
-                + "       restart the server with `./stop.sh && ./run.sh`\n"
-            FileHandle.standardError.write(Data(msg.utf8))
-            exit(4)
-        }
-
-        guard let expr = filter else {
-            // No filter: byte-stable verbatim print (unchanged #223 path).
-            FileHandle.standardOutput.write(data)
-            FileHandle.standardOutput.write(Data("\n".utf8))
-            exit(0)
-        }
-
-        // Apply the filter. The pure decision (parse → degrade-or-filter +
-        // diagnostics) lives in FacetCore (`QueryFilter`, unit-tested);
-        // this shell only renders the diagnostics + emits the result.
-        // `@name` filter-alias refs resolve against the config `[alias]`
-        // table, which the CLIENT reads itself (t-5312) — `query` is a
-        // client-side post-filter over the on-disk array, so there is no
-        // server round-trip to ask; the theoretical read-skew window right
-        // after a config edit is accepted.
-        let outcome = QueryFilter.apply(
-            expr, to: entries,
-            aliases: FacetConfig.load().effectiveFilterAliases)
-        if let caret = outcome.parseErrorCaret {
-            let msg = "facet query --filter:\n\(caret)\n"
-                + "       showing all windows (filter ignored)\n"
-            FileHandle.standardError.write(Data(msg.utf8))
-        }
-        if !outcome.unknownFields.isEmpty {
-            let bad = outcome.unknownFields.joined(separator: ", ")
-            let known = FacetFilter.knownFields.sorted().joined(separator: ", ")
-            let msg = "facet query --filter: unknown field(s) "
-                + "\(bad) — they match nothing. Known fields: \(known)\n"
-            FileHandle.standardError.write(Data(msg.utf8))
-        }
-        if !outcome.undefinedAliases.isEmpty {
-            let bad = outcome.undefinedAliases.map { "@\($0)" }
-                .joined(separator: ", ")
-            let msg = "facet query --filter: undefined filter alias(es) "
-                + "\(bad) — they match nothing (define them under [alias] "
-                + "in config.toml)\n"
-            FileHandle.standardError.write(Data(msg.utf8))
-        }
-        if !outcome.aliasCycles.isEmpty {
-            let msg = "facet query --filter: filter alias cycle: "
-                + outcome.aliasCycles.joined(separator: "; ")
-                + " — the cyclic reference matches nothing\n"
-            FileHandle.standardError.write(Data(msg.utf8))
-        }
-        // Re-emit in the on-disk shape (pretty + sorted keys), so a
-        // filtered array looks identical to an unfiltered one to `jq`.
-        emitQueryJSON(outcome.entries)
-    }
-
 }

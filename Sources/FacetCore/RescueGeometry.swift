@@ -19,7 +19,7 @@
 //      it does NOT need these helpers.
 //   ② auto-heal on desktop activation detects orphan slivers via
 //      `isCornerParked` and moves them to `rescueTarget`.
-//   ③ `facet --rescue` one-shot does the same detection + move.
+//   ③ `facet daemon --rescue` one-shot does the same detection + move.
 
 import CoreGraphics
 

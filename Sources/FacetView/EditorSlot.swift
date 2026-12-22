@@ -1,7 +1,7 @@
 // The tag editor and the section editor share ONE slot (t-67hz ⑩): opening
 // either closes whichever is open, so the two never stand on screen together.
 // That used to happen when key went back to the tree without a click (a
-// `--view tree` while an editor was up) and `t` then opened the tag manager
+// `view --open tree` while an editor was up) and `t` then opened the tag manager
 // beside the open section editor.
 //
 // An editor that takes key may first have to turn facet into a regular,

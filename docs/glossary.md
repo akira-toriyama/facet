@@ -216,7 +216,7 @@ content; writing only sections implies this type) or `isolate`.
   by `show-non-matching` (`true` also lists parked non-matching windows in a
   **holding** section, making a full-window inventory).
 - **Tree-only** (the two-world split): membership is dynamic with no fixed
-  screen → no thumbnails. `--view grid` / `--view rail` are a **loud
+  screen → no thumbnails. `view --open grid` / `view --open rail` are a **loud
   reject** on that desktop (`IsolateDesktopGate`). With
   `show-non-matching = true` the tree shows 2 sections — **matched** +
   **holding** (non-matching); default false = 1 matched section.
@@ -285,7 +285,7 @@ canonical names (`canonicalViews`). Adding a view must only require new
 cases in `Main.canonicalViews` + `Controller.dispatchView/Hide/Toggle` — 
 **no per-view dedicated flags**. `--view` (how to show) is orthogonal to
 [[facet workspace]] / [[tag]] / [[isolate desktop]] (what to show).
-- CLI: `--view NAME` / `--hide NAME` / `--toggle NAME`
+- CLI: `view --open NAME` / `view --hide NAME` / `view --toggle NAME`
 - **Don't call it:** mode, panel, window, lens (🪦 retired — see
   [[isolate desktop]])
 
@@ -298,14 +298,14 @@ sidebar. Rendered in SwiftUI on sill's `ThemedListView` since #448.
 - **Don't call it:** sidebar, outline, list
 
 ### grid view
-The full-screen **window grid overlay**. Summoned with `--view grid`.
+The full-screen **window grid overlay**. Summoned with `view --open grid`.
 Always key/active (by construction).
 - **Don't call it:** mosaic, overview, expose
 
 ### rail view
 The full-screen **[[facet workspace]] overview** (Mission Control-like)
 with an **active-centered carousel switcher** (2-b). Summoned with
-`--view rail`. The central HERO shows the previewed WS large; one of the
+`view --open rail`. The central HERO shows the previewed WS large; one of the
 screen's **[[edge]]s** carries a one-row strip of WS window-thumbnail
 mini-screens, with **active pinned to the strip center** and neighbors
 cyclically placed. Arrows along the strip axis **rotate the strip** (center
@@ -343,7 +343,7 @@ forbidden (see grid view) — the umbrella is always "overview surface".
 
 ### edge
 The **screen side** the rail's strip docks to (`top` / `bottom` / `left` /
-`right`). Set per-invocation via `--view rail --edge NAME` or as the
+`right`). Set per-invocation via `view --open rail --edge NAME` or as the
 default via config `[rail] edge`. A CLI typo is a **loud exit 2**; a config
 typo is a **silent clamp→bottom** (the same asymmetric policy as
 [[facet view]] / theme). Top/bottom = horizontal strip (←/→ browse);
@@ -433,7 +433,7 @@ this axis. **Canonical names** = `float` (default — no tiling) / `bsp` /
 `grid` / `spiral`. Session-scoped (`[layout] default` seeds at launch).
 - ⚠ **Mind `grid`'s double meaning**: here `grid` is a **layout**
   (`GridLayout`, the `--layout grid` value = tile windows in a lattice).
-  The same-named **grid [[facet view]]** (`--view grid`'s bird's-eye
+  The same-named **grid [[facet view]]** (`view --open grid`'s bird's-eye
   surface) is a different thing.
 - Code: `LayoutRegistry` (the stateless family) + `bsp`/`stack`/`float`
   (stateful).
@@ -567,7 +567,7 @@ excluded**).
 
 ### loading skeleton
 The **CLI-triggered skeleton display** hiding the flicker of a mac-desktop
-switch. Fire `facet --view tree --loading MS` from outside **before the
+switch. Fire `facet view --open tree --loading MS` from outside **before the
 switch keypress** (macOS exposes no pre-mac-desktop-switch hook, so no
 auto-trigger).
 - Code: `Controller.showLoading` → `LoadingSkeleton` (held over the
@@ -630,12 +630,12 @@ also edits them.
 ## CLI / IPC
 
 ### DNC (Distributed Notification)
-The inter-process IPC path. A CLI invocation like `facet --view tree`
+The inter-process IPC path. A CLI invocation like `facet view --open tree`
 arrives as a Distributed Notification addressed to `com.facet.app`.
 - **Don't call it:** ipc message, event, distributed event
 
 ### `--active` modifier (retired)
-🪦 **Retired** — folded into `--view tree` itself. The tree always opens in
+🪦 **Retired** — folded into `view --open tree` itself. The tree always opens in
 keyboard-nav mode (show = `enterActive` = activation-policy flip + key
 acquisition). Key is released the moment a window is acted on (click /
 Enter → `exitActive` first), so same-app focus (#66) survives.
@@ -650,13 +650,14 @@ No silent fallback, deliberately.
 - **Don't call it:** strict mode, fail-fast
 
 ### query
-The **read-only verb** reading the server's management state
-(`facet query`). Prints a greppable snapshot of backend / theme /
+The **read-only domain** reading the server's management state.
+`facet query --status` prints a greppable snapshot of backend / theme /
 workspaces (active marker + window counts) / last error / timestamp to
 stdout. The server atomically writes `/tmp/facet-status.json`; the client
 reads it (the same post-and-exit IPC family as
 [[DNC (Distributed Notification)]]). #227 absorbed and renamed the old
-`facet status` (output unchanged). `facet query --windows` (#223) dumps
+`facet status` (output unchanged). It needs a running server: the files
+outlive one, so without it every query is exit 3. `facet query --windows` (#223) dumps
 every window on every mac desktop as a flat JSON array (raw properties +
 per-window `facet` state / `null` when unmanaged — the yabai `-m query`
 equivalent; narrow with `jq`). The server atomically writes
@@ -666,7 +667,7 @@ array (session-only; `[]` when nothing is tagged). One projection flag per
 call (`--windows`/`--tags` together is exit 2). query is read-only:
 `facet window --tag NAME` is the write verb; `query --tags` only reads the
 set (read ↔ write are separate things).
-- Code: `runQuery`/`runQueryWindows`/`runQueryTags` (`FacetApp`) /
+- Code: `FacetApp.query` / `queryOutcome` (`FacetApp`) /
   `StatusSnapshot` / `WindowQueryEntry`/`WindowQuery` (`FacetCore`) /
   `definedTagNames()`/`queryEntries()` (backend)
 - **Don't call it:** status, facet status, state dump
@@ -744,13 +745,12 @@ Folds a long predicate's duplication into one name.
 ### CLI grammar (`--flag VALUE`)
 Every command uses **yabai-style space separation** (`--flag VALUE`).
 `--flag=VALUE` (`=`) was fully removed in #227 (hard cutover, no backward
-compatibility). Each flag declares an arity and consumes value tokens
+compatibility). A command is `facet <domain> --<verb>`; no verb stands
+without a domain. Each flag declares an arity and consumes value tokens
 unconditionally (**strict consumption**, zero lookahead), so a negative
-coordinate `--pos-x -1440` reads as-is. The pure parsing type `ArgCursor`
-lives in [[FacetCore]] (`Sources/FacetCore/CLIParse.swift` —
-AppKit-independent, unit-testable); FacetApp's client layer (`Main.swift`
-/ `FacetApp+Client*.swift`) drives it and owns the side effects (exit /
-stderr). The DNC control strings passed to the core
+coordinate `--pos-x -1440` reads as-is. The commands are one table,
+`FacetApp.grammar` (`Sources/FacetApp/FacetApp+Grammar.swift`), which sill's
+CLIKit resolves, prints as `--help` and turns into exit codes. The DNC control strings passed to the core
 (`view:rail+edge:left` / `view:tree+loading:300`, … — `view:NAME` with
 `+loading:` `+geom:` `+edge:` modifiers) are unchanged.
 - **Don't call it:** equals syntax, `--flag=value`, GNU-style options

@@ -48,7 +48,7 @@ core, the non-activating window shell, selectable rich text) still has to move.
 
 | Capability | Notes |
 |---|---|
-| Opens only on an explicit summon (`--view tree`, `--toggle tree`), never at launch | facet boots agent-only |
+| Opens only on an explicit summon (`view --open tree`, `view --toggle tree`), never at launch | facet boots agent-only |
 | Opens straight into keyboard navigation (takes key, Spotlight-style) | acting on a row hands key back first, so a same-app window can be focused |
 | Sections in tree order: workspace sections (`workspace · N (label)`, the active one emphasized: accent + semibold), or on an isolate desktop the `matched` section (`matched · N (label)`) and, with `show-non-matching`, the `holding` section (`holding · N`) | header sub-line shows the layout mode |
 | Window rows: app icon, AX-resolved title, badges `master` / `float` / `sticky` / `hidden` / mark / `scratchpad` / tags (capped, `+N` overflow) | a hidden (Cmd+H / minimized) window is dimmed and keeps its row |
@@ -64,7 +64,7 @@ core, the non-activating window shell, selectable rich text) still has to move.
 | Drag a panel edge: resize; double-click the "Desktop N" band: reset to `[tree]` geometry | |
 | Right-click a window row → window menu; a workspace header → layout menu (+ Rename); a matched header → Rename + Edit match; the "Desktop N" band → Search | see §5 |
 | Neon `[border]` with flash on workspace switch, theme colour cycle, line pets | |
-| Loading skeleton via `--view tree --loading MS` | cleared by the next different content or after MS |
+| Loading skeleton via `view --open tree --loading MS` | cleared by the next different content or after MS |
 | Hidden on mac desktops facet does not manage | |
 
 ## 2a. Behaviour outside the facet views
@@ -80,7 +80,7 @@ particular).
 - Real-window DnD: dragging a tiled window onto another swaps / inserts it,
   with the prediction overlay of §1.
 - Anchor-parking (isolate desktops, scratchpad), the slot a user-hidden window
-  gives up and gets back, `--rescue` after a crash.
+  gives up and gets back, `daemon --rescue` after a crash.
 - Marks, tags (+ `[tags] defined`), sticky windows, scratchpad shelves,
   `[[rule]]` / `[[exclude]]`, filter aliases.
 - Session edits (renames, isolate match, layout, tag vocabulary) exported to
@@ -89,13 +89,13 @@ particular).
 - Runtime files: `/tmp/facet.log` (`log.line` always; `log.debug` only with
   `FACET_DEBUG` set, which also mirrors both to stderr),
   `/tmp/facet-status.json` and `/tmp/facet-query.json` (read by
-  `facet query`; rewritten on every reconcile whichever view is up, and
+  `facet query --status`; rewritten on every reconcile whichever view is up, and
   while none is), the schema sidecar `~/.config/facet/config.schema.json`
   (rewritten at server start only when it changed).
 - Config hot reload (sill `FileWatcher`) reloads once per save, 150 ms after
   its last write, and survives editors that save by rename, a config.toml that
   is deleted and comes back, and one that does not exist yet at launch.
-  `--reload` takes the same path.
+  `daemon --reload` takes the same path.
 
 ## 3. Overview surfaces (grid view and rail view)
 
@@ -183,22 +183,27 @@ The tree's menus are opened by `Controller.showTreeRowMenu` on the same
 
 ## 6. CLI
 
-`facet` with no argument starts the server; with a command it posts to the
-running server (DNC) and exits. Exit codes: `0` ok, `1` `--resign` failed or
-`config --validate` found an error, `2` bad usage (unknown flag / view / theme,
-bad value, a legacy `--flag=VALUE`), `3` no server (or no query file), `4` the
-query file is malformed.
+`facet` with no argument starts the server, which refuses to start beside a
+running one (exit `1`). With a command, `facet <domain> --<verb>`, it posts to
+the running server (DNC) and exits. The one table of commands is
+`FacetApp.grammar` (`Sources/FacetApp/FacetApp+Grammar.swift`, sill CLIKit);
+`--help` is printed from it. Exit codes: `0` ok, `1` the command failed
+(`config --validate` found an error or could not read the file, `daemon
+--resign` or `--rescue` could not run), `2` bad usage (unknown flag / view /
+theme, bad value), `3` no server (or no query file yet), `4` the query file is
+malformed.
 
 | Group | Commands |
 |---|---|
-| facet views | `--view NAME`, `--hide NAME`, `--toggle NAME` (NAME = `tree` / `grid` / `rail`); modifiers `--edge top\|bottom\|left\|right` (rail only), `--loading MS` (tree only), `--pos-x --pos-y --width --height` (tree only, all four) |
+| view | `--open NAME`, `--hide NAME`, `--toggle NAME` (NAME = `tree` / `grid` / `rail`); modifiers `--edge top\|bottom\|left\|right` (rail only), `--loading MS` (tree only), `--pos-x --pos-y --width --height` (tree only, all four) |
 | workspace | `--focus N\|NAME\|next\|prev\|recent`, `--layout MODE`, `--retile`, `--balance`, `--rotate 90\|180\|270`, `--mirror horizontal\|vertical`, `--add`, `--remove current\|N`, `--rename NAME`, `--move N` |
 | section | `--focus N\|LABEL`, `--rename N LABEL`, `--match N EXPR` |
 | window | `--move-to N [--follow]`, `--mark` / `--focus-mark` / `--unmark NAME`, `--tag` / `--untag` / `--toggle-tag NAME`, `--retag OLD NEW`, `--toggle-float`, `--toggle-sticky`, `--focus DIR`, `--move DIR`, `--toggle-orientation`, `--cycle-stack next\|prev`, `--grow-master`, `--shrink-master`, `--inc-master`, `--dec-master` |
 | scratchpad | `--stash NAME`, `--toggle NAME`, `--release NAME` |
-| query | `query`, `query --windows [--filter EXPR]`, `query --tags` |
-| config | `config --validate`, `config --emit-schema` (not listed in `--help`) |
-| server | `--theme NAME`, `--reload`, `--quit`, `--resign`, `--rescue`, `--version`, `--help` |
+| query | `--status`, `--windows [--filter EXPR]`, `--tags` |
+| config | `--validate`, `--emit-schema` |
+| daemon | `--theme NAME`, `--reload`, `--quit`, `--resign`, `--rescue` |
+| (none) | `--version`, `--help`; `facet <domain> --help` for one domain |
 
 Layout modes: `bsp`, `stack`, `master-left`, `master-right`, `master-top`,
 `master-bottom`, `master-center`, `grid`, `spiral`, `float`.
@@ -206,7 +211,7 @@ Layout modes: `bsp`, `stack`, `master-left`, `master-right`, `master-top`,
 Known drift at this baseline: `--help` lists 13 themes, one of them retired
 (`catppuccin-latte`), while sill 9.0.0 ships 35 plus `random`. Fixed by t-z4p5:
 `--help` now builds the list from sill's `canonicalThemeNames`
-(`Sources/FacetCore/CLIHelp.swift`, held by `CLIHelpTests`).
+(`FacetApp.themeSummary`, held by `CLIDispatchTests`).
 
 ## 7. Configuration keys
 
@@ -214,7 +219,7 @@ Known drift at this baseline: `--help` lists 13 themes, one of them retired
 the schema sidecar `config.schema.json` is written next to the user's file at
 startup. Out-of-range values clamp (a warning); a block facet throws away is an
 error that `config --validate` turns into exit 1. Hot reload on file change and
-on `--reload`.
+on `daemon --reload`.
 
 | Table | Key | Domain | Default |
 |---|---|---|---|
@@ -267,7 +272,7 @@ configured mac desktops.
 
 | Route | Built by | What the user gets |
 |---|---|---|
-| Homebrew | `akira-toriyama/homebrew-tap` `Formula/facet.rb` builds from the release tarball with its OWN install steps (it does not run `package.sh`): `swift build -c release`, assembles `Facet.app`, stamps the version, ad-hoc signs, installs `setup-signing-cert.sh` under `share/`, links `bin/facet` | `Facet.app` + the CLI; `facet --resign` after each install / upgrade swaps in the persistent signing identity |
+| Homebrew | `akira-toriyama/homebrew-tap` `Formula/facet.rb` builds from the release tarball with its OWN install steps (it does not run `package.sh`): `swift build -c release`, assembles `Facet.app`, stamps the version, ad-hoc signs, installs `setup-signing-cert.sh` under `share/`, links `bin/facet` | `Facet.app` + the CLI; `facet daemon --resign` after each install / upgrade swaps in the persistent signing identity |
 | Prebuilt `Facet.zip` | the release workflow (glyph's reusable `release.yml`) runs `package.sh` with `RELEASE_TAG` and zips the app | ad-hoc signed, not notarized |
 | Local release / dev build | `./package.sh` (`Facet.app`, `com.facet.app`) or `./package.sh --dev` (`Facet-dev.app`, `com.facet.app.dev`); `./run.sh` builds + relaunches; `./install-cli.sh` links `facet` onto `PATH` | signed with `$CODESIGN_ID` or `.signing-id`, else ad-hoc |
 
@@ -275,10 +280,6 @@ No SwiftPM resource bundle ships in any route: since sill 9.0.0 no dependency
 builds one, and facet reads its icons from the binary. The formula and
 `package.sh` are two separate build paths, so every check of "the release
 works" has to run against both.
-
-Known drift at this baseline: the formula's `caveats` still teach the retired
-`--view=tree` / `--hide=NAME` / `--toggle=NAME` / `--theme="cute"` forms, which
-exit 2 (the `=` form) or name a theme that does not exist.
 
 ## 9. AppKit inventory (where each class goes)
 

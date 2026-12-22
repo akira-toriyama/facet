@@ -1,8 +1,8 @@
-// `facet --rescue` — one-shot crash recovery. facet parks hidden
+// `facet daemon --rescue` — one-shot crash recovery. facet parks hidden
 // windows at a display's bottom-right anchor sliver `(maxX-1, maxY-1)`
 // (position only, no resize). A graceful quit restores them itself
 // (mechanism ①); but if facet CRASHES, those windows are stranded in
-// the corner. `facet --rescue` is the documented recovery command:
+// the corner. `daemon --rescue` is the documented recovery command:
 // it scans the ACTIVE desktop for corner-parked windows and moves
 // them back on-screen, then exits — WITHOUT starting the server
 // (facet is presumed dead).
@@ -14,10 +14,8 @@
 // windows on the current Space only (memory: facet-per-native-space-ws);
 // re-run after switching desktops to rescue another one.
 //
-// Same one-shot shape as `--resign` / `facet config --emit-schema`: a
-// maintenance subcommand that runs before the server and `exit`s.
-
 import AppKit
+import CLIKit
 import CoreGraphics
 import FacetAccessibility
 import FacetCore
@@ -28,13 +26,12 @@ extension FacetApp {
     /// move each back on-screen. Reuses facet's own `com.facet.app`
     /// AX grant (AX trust is keyed on code signature, so a one-shot
     /// invocation of the signed binary is trusted just like the
-    /// server). Always exits:
-    ///   0 — done (N moved, including N=0 — nothing to rescue is success)
-    ///   3 — Accessibility not granted (can't move anything)
-    static func runRescue() -> Never {
+    /// server). Exit 0 when done (N moved, including N=0 — nothing to
+    /// rescue is success), 1 when Accessibility is not granted.
+    @MainActor
+    static func rescue(_: CLIKit.Invocation) -> CLIKit.Outcome {
         if let msg = AXPermission.errorMessageIfMissing() {
-            FileHandle.standardError.write(Data("facet: \(msg)\n".utf8))
-            exit(3)
+            return .fail(1, "facet: \(msg)")
         }
 
         let selfPID = ProcessInfo.processInfo.processIdentifier
@@ -52,13 +49,13 @@ extension FacetApp {
             return RescueGeometry.rescueTarget(visibleFrame: visible)
         }
 
-        if FacetApp.isServerRunning() {
-            FileHandle.standardError.write(Data((
-                "facet: server is running; rescued \(moved) window(s) on "
-                + "the active desktop — they may be re-hidden on the next "
-                + "workspace switch\n").utf8))
+        var outcome = CLIKit.Outcome.ok(
+            "facet: rescued \(moved) window(s) on the active desktop")
+        // A probe that fails says nothing about a server, so it adds no note.
+        if case .running? = try? link.probe() {
+            outcome.stderr = "facet: a server is running, so its next workspace "
+                + "switch may hide them again\n"
         }
-        print("facet: rescued \(moved) window(s) on the active desktop")
-        exit(0)
+        return outcome
     }
 }

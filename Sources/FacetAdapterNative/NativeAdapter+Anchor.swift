@@ -50,7 +50,7 @@ extension NativeAdapter {
     /// `WindowBackend.restoreAllParked` — the graceful-quit rescue
     /// (mechanism ①). Move every anchor-parked window in EVERY
     /// per-mac-desktop catalog back to its EXACT recorded pre-park
-    /// origin, so a clean exit (`--quit` / Cmd+Q) leaves no window
+    /// origin, so a clean exit (`daemon --quit` / Cmd+Q) leaves no window
     /// stranded in the corner.
     ///
     /// **Must be called on `cliQueue`** (the catalog serialization
@@ -62,7 +62,7 @@ extension NativeAdapter {
     /// never NSScreen / `visibleFrame`. Only the active desktop's
     /// windows actually move (public AX is Space-scoped); off-desktop
     /// writes silently no-op — mechanism ② (auto-heal on desktop
-    /// switch) and `facet --rescue` cover those.
+    /// switch) and `facet daemon --rescue` cover those.
     public func restoreAllParked() {
         dispatchPrecondition(condition: .onQueue(cliQueue))
         var catalogs = Array(parkedCatalogs.values)

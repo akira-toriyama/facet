@@ -20,8 +20,8 @@ public enum CLIName {
 
     /// Trim surrounding whitespace and validate against ``isClean``.
     /// Returns the cleaned name, or `nil` when it violates the policy.
-    /// Used for mark / scratchpad / workspace names — the CLI parser
-    /// loud-rejects a `nil` with `exit 2`. Does NOT strip a leading `#`
+    /// Used for mark / scratchpad / workspace names — the CLI
+    /// refuses a `nil` with exit 2. Does NOT strip a leading `#`
     /// or reserve a leading `_`; those are tag-specific (see ``TagName``).
     public static func sanitized(_ raw: String) -> String? {
         let s = raw.trimmingCharacters(in: .whitespaces)
