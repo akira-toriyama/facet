@@ -458,7 +458,7 @@ public protocol WindowBackend: Sendable {
     /// cleanly. Driven once during graceful shutdown (the Controller
     /// runs it on its catalog-serialization context, then terminates).
     /// Only the active desktop's windows actually move (public AX is
-    /// Space-scoped); off-desktop windows no-op, and `facet --rescue` /
+    /// Space-scoped); off-desktop windows no-op, and `facet daemon --rescue` /
     /// the auto-heal cover those later. No-op default for the test stub
     /// / backends without parked state.
     func restoreAllParked()

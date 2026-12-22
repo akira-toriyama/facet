@@ -1,11 +1,11 @@
 // Standalone window-rescue scan + move — the AX side of the crash
-// path (`facet --rescue`) and the auto-heal sweep. Lives in
+// path (`facet daemon --rescue`) and the auto-heal sweep. Lives in
 // FacetAccessibility next to AXGeom so all AX side-effects stay in
 // one module; the geometry decision (`isCornerParked`) is the pure
 // FacetCore helper `RescueGeometry`.
 //
 // "Standalone" matters: after a crash there is no `NativeAdapter`
-// (no catalog, no observers) — `facet --rescue` boots nothing, so
+// (no catalog, no observers) — `facet daemon --rescue` boots nothing, so
 // the enumeration can't lean on the adapter's instance method. This
 // is a deliberate, self-contained CGWindowList + AX scan.
 

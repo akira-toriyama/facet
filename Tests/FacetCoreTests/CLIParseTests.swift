@@ -1,6 +1,5 @@
-// Tests for FacetCore's pure CLI parse helpers (no AppKit, no
-// stderr/exit side-effects). The FacetApp layer wraps these with
-// the actual stderr writes + exit(2); contract is just here.
+// Tests for FacetCore's pure checks on CLI values and the wire codecs. How a
+// refusal reaches the user is FacetAppTests' CLIDispatchTests.
 
 import Testing
 @testable import FacetCore
@@ -71,8 +70,7 @@ struct CLIParseTests {
 
     /// §E loose display-label policy: spaces / punctuation / ':' kept
     /// verbatim; empty is the explicit revert gesture; all-whitespace or ANY
-    /// leading-dash value (flag-guard parity with `parseSectionFocusLabel` /
-    /// `CLIName`) rejects; the success value is preserved VERBATIM (untrimmed).
+    /// leading-dash value (flag-guard parity with `CLIName`) rejects; the success value is preserved VERBATIM (untrimmed).
     @Test("validateSectionLabel: loose accept, empty-revert, reject blank/dash",
           arguments: [
         (input: "Web", expected: .success("Web")),

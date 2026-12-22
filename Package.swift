@@ -35,13 +35,13 @@
 //                       switch, hover for window thumbnails, drag a
 //                       window between boxes).
 //
-//   FacetApp            executable target: @main, CLI argv,
-//                       Controller orchestration.
+//   FacetApp            executable target: @main, the command
+//                       line, Controller orchestration.
 //
 // Tests are split per module under Tests/<Module>Tests. The view
 // modules carry their own suites (the SwiftUI view models are where
-// the tree/grid/rail logic lives since #448/#456/#457); FacetApp is
-// the one target deliberately left untested — its Controller is
+// the tree/grid/rail logic lives since #448/#456/#457). Of FacetApp
+// the suite covers the command line only — its Controller is
 // orchestration over surfaces the VM gate exercises instead.
 
 import PackageDescription
@@ -70,7 +70,7 @@ let package = Package(
         // (t-kz0m; see FacetConfig+Spec.swift `desktop`). sill's macOS-26
         // floor (t-tbar) is what facet's `.macOS("26.0")` above tracks.
         //
-        // BUMPING THIS: facet links TEN sill products (see the targets
+        // BUMPING THIS: facet links TWELVE sill products (see the targets
         // below). Every sill major from 4.0.0 on has touched at least one of
         // them, measured by
         // `git diff --name-only <prev> <tag> -- Sources`:
@@ -80,13 +80,13 @@ let package = Package(
         //   7.0.0  all of the above plus ConfigSchema and GridCore
         //   8.0.0  ThemeKitUI
         //   9.0.0  ThemeKit
-        //   10.0.0 CLIKit (not linked here); it also carries the additive
+        //   10.0.0 CLIKit; it also carries the additive
         //          ThemeKit / ThemeKitUI edit-UI seams the tag and section
         //          editors are built on (sill#245, t-2d89)
         //   10.2.0 (minor) ThemeKitUI `GridCellState.isGhost`, which the
         //          grid's geometry report skips (sill#248, t-67hz ⑤); 10.1.0
         //          added the ThemeKit / ThemeKitUI overlay shell (sill#247)
-        //   10.3.0 (minor) DaemonKit (not linked here; sill#249)
+        //   10.3.0 (minor) DaemonKit (sill#249)
         //   10.4.0 (minor) ThemeKit `WindowShellSpec.resizable` (the tree
         //          panel's shell) and ThemeKitUI `LinePetsView(lapSeconds:)`
         //          (the tree's pets), with Effects `linePetSpeed`
@@ -95,7 +95,7 @@ let package = Package(
         // ThemeKitUI is the highest-traffic one: the last two pin bumps
         // (#458 → 8.8.1, #462 → 8.8.2) both shipped to fix a ThemeKitUI
         // regression facet's own suite did not catch. Read sill's release
-        // notes for the linked ten and re-run the VM gate; a green
+        // notes for the linked twelve and re-run the VM gate; a green
         // `swift build` proves nothing about the view layer.
         //
         // For local, atomic sill↔facet editing, temporarily swap this for
@@ -199,6 +199,15 @@ let package = Package(
                 // ConfigSchema: `facet config --validate` surfaces sill's
                 // ValidationError values from FacetConfig.validate (t-0029).
                 .product(name: "ConfigSchema", package: "sill"),
+                // CLIKit: the command line — `FacetApp.grammar` is the one
+                // table argv, `--help` and the exit codes come from.
+                .product(name: "CLIKit", package: "sill"),
+                // DaemonKit: the client ↔ server link — the liveness lock and
+                // the DNC post / observe (`FacetApp.link`).
+                .product(name: "DaemonKit", package: "sill"),
+                // Palette: `daemon --theme` classifies its NAME with sill's
+                // `classifyThemeName`, and help lists `canonicalThemeNames`.
+                .product(name: "Palette", package: "sill"),
                 // FileWatch: config.toml hot reload (Main arms it before the
                 // first load).
                 .product(name: "FileWatch", package: "sill"),
@@ -217,12 +226,18 @@ let package = Package(
         .testTarget(name: "FacetCoreTests",
                     dependencies: [
                         "FacetCore",
-                        // Palette: CLIHelpTests holds --help's theme list to
-                        // sill's live `canonicalThemeNames` (t-z4p5).
-                        .product(name: "Palette", package: "sill"),
                         // Toml: ConfigSnapshotTests reads the written snapshot
                         // back through the lossless `Toml.Annotated` DOM.
                         .product(name: "Toml", package: "swift-toml-edit"),
+                    ]),
+        // FacetApp is an executable target; its `@main enum FacetApp` shape
+        // (no main.swift) is what lets a test import it.
+        .testTarget(name: "FacetAppTests",
+                    dependencies: [
+                        "FacetApp", "FacetCore",
+                        .product(name: "CLIKit", package: "sill"),
+                        .product(name: "DaemonKit", package: "sill"),
+                        .product(name: "Palette", package: "sill"),
                     ]),
         .testTarget(name: "FacetAdapterNativeTests",
                     dependencies: ["FacetAdapterNative", "FacetCore"]),

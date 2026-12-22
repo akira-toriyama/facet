@@ -12,7 +12,7 @@ public struct TreeShownContent: Equatable, Sendable {
     let selection: Set<TreeItemID>
 }
 
-/// The loading skeleton (`facet --view tree --loading MS`). macOS gives no
+/// The loading skeleton (`facet view --open tree --loading MS`). macOS gives no
 /// hook before a mac-desktop switch, so an external tool (chord) fires
 /// `--loading` just BEFORE the switch keys and the panel covers the tree
 /// until the new desktop's content arrives — the shared `.canJoinAllSpaces`

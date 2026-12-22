@@ -25,7 +25,7 @@ struct EditorSlotTests {
         // A passive tree: the first editor turned facet regular + active.
         var slot = EditorSlot()
         let (first, _) = slot.open(treeKbNav: false)
-        // The tree has key again without a click (`--view tree`), and `t`
+        // The tree has key again without a click (`view --open tree`), and `t`
         // opens the tag manager while the section editor is still up.
         let (second, plan) = slot.open(treeKbNav: true)
         #expect(plan == .handover, "the open editor must be closed first")

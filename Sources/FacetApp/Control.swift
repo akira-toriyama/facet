@@ -1,13 +1,18 @@
-// Shared constants for the CLI↔GUI IPC bridge. The server side
-// (Controller, in this same module) observes
-// ``ctrlNotificationName``; the client side (Main.swift's argv
-// dispatch) posts to it before exiting.
+// The client ↔ server link, declared once for both halves: the server
+// claims it (Main.swift) and observes it (`Controller.installCLIControl`),
+// and every client verb asks it whether a server runs before it posts.
 //
-// Name is intentionally **shared between dev and release** so one
-// running instance handles the CLI regardless of which build is
-// active. This is a DNC channel name, NOT a bundle id, so it stays
-// put even if the bundle id changes between dev/release.
+// The DNC name and the status path are FROZEN wire: an old CLI must keep
+// driving a new server and back. The name is shared by the dev and release
+// bundles on purpose — it is a channel, not a bundle id — so the lock is
+// too, and the two cannot run side by side.
 
-import Foundation
+import DaemonKit
+import FacetCore
 
-let ctrlNotificationName = "com.facet.app.control"
+extension FacetApp {
+    static let link = DaemonLink(
+        app: "facet",
+        controlName: "com.facet.app.control",
+        statusPath: StatusSnapshot.defaultPath)
+}

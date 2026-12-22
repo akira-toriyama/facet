@@ -308,7 +308,7 @@ public extension FacetConfig {
                      + "`[desktop.N]` table and declares NO sections: while that "
                      + "mac desktop is active facet ALWAYS tiles the matched "
                      + "windows with `layout` and anchor-parks the rest. An isolate "
-                     + "desktop is TREE-ONLY (`--view grid` / `--view rail` "
+                     + "desktop is TREE-ONLY (`view --open grid` / `view --open rail` "
                      + "loud-reject there). Any `[desktop.N]` or "
                      + "`[[desktop.N.section]]` block makes facet opt-in — it "
                      + "then manages ONLY the configured mac desktops.",

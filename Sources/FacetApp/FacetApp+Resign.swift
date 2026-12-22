@@ -1,15 +1,15 @@
-// `facet --resign` — re-sign the installed Facet.app with the
+// `facet daemon --resign` — re-sign the installed Facet.app with the
 // persistent self-signed identity and restart the daemon (the TCC
 // Accessibility grant is keyed to the code-signing identity; see
-// setup-signing-cert.sh). Extracted unchanged from Main.swift (#182
-// phase 1) — same-module extension, no logic change.
+// setup-signing-cert.sh).
 
 import AppKit
+import CLIKit
 import FacetCore
 
 extension FacetApp {
 
-    /// `facet --resign` re-signs the installed Facet.app with the
+    /// `facet daemon --resign` re-signs the installed Facet.app with the
     /// persistent ``facet Local Signing`` self-signed identity and
     /// restarts the daemon. Necessary after every `brew install` /
     /// `brew upgrade facet` — Homebrew's build sandbox blocks the
@@ -20,33 +20,26 @@ extension FacetApp {
     /// Same pattern as chord 0.3.3 / stroke 2.3.0; mirror updates
     /// across the three repos when this changes.
     ///
-    /// Exit codes:
-    ///   0 — re-signed (restart attempted, best-effort)
-    ///   1 — codesign failed
-    ///   2 — no Facet.app found in any expected location
-    ///   3 — signing identity missing (run setup-signing-cert.sh first)
-    static func runResign() -> Never {
+    /// Exit 0 when re-signed (the restart is best-effort), 1 when there is no
+    /// Facet.app, no signing identity, or codesign failed.
+    static func resign(_: CLIKit.Invocation) -> CLIKit.Outcome {
         guard let appPath = findFacetApp() else {
-            let msg = "facet: no Facet.app found at "
+            return .fail(1, "facet: no Facet.app found at "
                 + "/opt/homebrew/Cellar/facet/*/, /Applications, or "
                 + "~/Applications.\n"
                 + "       install via "
-                + "`brew install akira-toriyama/tap/facet` first.\n"
-            FileHandle.standardError.write(Data(msg.utf8))
-            exit(2)
+                + "`brew install akira-toriyama/tap/facet` first.")
         }
         print("facet: detected Facet.app at \(appPath)")
 
         let identity = "facet Local Signing"
         guard hasSigningIdentity(identity) else {
             let setupHint = setupCertHint()
-            let msg = "facet: no '\(identity)' identity in your "
+            return .fail(1, "facet: no '\(identity)' identity in your "
                 + "login keychain.\n"
                 + "       run once:\n"
                 + "         \(setupHint)\n"
-                + "         facet --resign\n"
-            FileHandle.standardError.write(Data(msg.utf8))
-            exit(3)
+                + "         facet daemon --resign")
         }
 
         print("facet: signing with identity '\(identity)'")
@@ -54,9 +47,7 @@ extension FacetApp {
             "/usr/bin/codesign",
             args: ["--force", "--sign", identity, appPath])
         guard codesignExit == 0 else {
-            FileHandle.standardError.write(Data(
-                "facet: codesign failed (exit \(codesignExit))\n".utf8))
-            exit(1)
+            return .fail(1, "facet: codesign failed (exit \(codesignExit))")
         }
 
         print("facet: restarting daemon")
@@ -65,8 +56,7 @@ extension FacetApp {
             args: ["services", "restart", "facet"],
             captureOutput: true)
         if brewExit == 0 {
-            print("facet: restarted via `brew services restart facet`")
-            exit(0)
+            return .ok("facet: restarted via `brew services restart facet`")
         }
         // Only `homebrew.mxcl.facet` — facet doesn't ship an
         // in-repo LaunchAgent template, so `com.facet.app` (the
@@ -78,14 +68,11 @@ extension FacetApp {
             args: ["kickstart", "-k", "gui/\(getuid())/\(label)"],
             captureOutput: true)
         if kick == 0 {
-            print("facet: restarted via `launchctl kickstart \(label)`")
-            exit(0)
+            return .ok("facet: restarted via `launchctl kickstart \(label)`")
         }
-        FileHandle.standardError.write(Data((
-            "facet: re-signed, but couldn't restart the daemon — "
-            + "start it manually.\n"
-        ).utf8))
-        exit(0)
+        return CLIKit.Outcome(
+            exitCode: CLIKit.ExitCode.ok,
+            stderr: "facet: re-signed, but couldn't restart the daemon — start it manually.\n")
     }
 
     /// Pick the first existing Facet.app from the canonical install

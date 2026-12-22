@@ -34,7 +34,7 @@ struct RescueGeometryTests {
         // (maxX-1, maxY-1). Still detected.
         (origin: CGPoint(x: 1919, y: 1079), displayBounds: primary, expected: true),
         // Exact frame reported live for a stranded Chrome window that
-        // `--rescue` failed to detect before this fix — (maxX-1, maxY-41).
+        // `daemon --rescue` failed to detect before this fix — (maxX-1, maxY-41).
         (origin: CGPoint(x: 5119, y: 2119),
          displayBounds: CGRect(x: 0, y: 0, width: 5120, height: 2160), expected: true),
         // A normally-placed window is nowhere near the corner.

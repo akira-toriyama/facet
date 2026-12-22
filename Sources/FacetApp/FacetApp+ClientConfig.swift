@@ -1,48 +1,19 @@
-// `facet config <flag>` — config-file maintenance one-shots. Each reads
-// ~/.config/facet/config.toml directly and exits WITHOUT starting / needing
-// the running server (same one-shot shape as `--rescue` / `--resign`):
-//
-//   --validate     STRICT schema check (exit 0 valid / 1 schema-invalid /
-//                  2 unparseable) — the counterpart to the lenient load().
-//   --emit-schema  print the Draft-07 JSON Schema to stdout (repo/dev regen
-//                  of config.schema.json; not shown in --help).
-//
-// A new subject (mirrors window / workspace / section / query). It
-// FOLDS IN the former bare `facet --emit-schema`: no bare alias survives
-// (facet's no-alias rule — a bare flag beside a subject is the exact
-// "is it bare or scoped?" ambiguity the subject-verb CLI exists to kill).
+// `facet config` — one-shots on ~/.config/facet/config.toml. They read the
+// file themselves, so they need no server.
 
+import CLIKit
 import ConfigSchema
 import FacetCore
 import Foundation
 
 extension FacetApp {
 
-    /// Sub-command parser for ``facet config <flag>``. Exactly one action per
-    /// invocation; loud-rejects (exit 2) zero / multiple / unknown flags —
-    /// the same `requireExactlyOneAction` guard the other subjects use. Each
-    /// action is a one-shot that exits, so dispatch runs AFTER the guard.
-    static func runConfigCommand(_ args: [String]) -> Never {
-        var validate = false
-        var emitSchema = false
-        var cursor = ArgCursor(args)
-        while let a = cursor.next() {
-            switch a {
-            case "--validate":    validate = true
-            case "--emit-schema": emitSchema = true
-            default:
-                die("unknown `config` flag \"\(a)\" — see `facet --help`")
-            }
-        }
-        requireExactlyOneAction([validate, emitSchema].filter { $0 }.count,
-                                subject: "config")
-        if validate { runValidate() }
-        // emit-schema (the sole remaining action): generated from the same
-        // declarative `configSpec` that decodes the config, so schema +
-        // decode can't drift. Regenerate the committed sidecar with
-        // `facet config --emit-schema > config.schema.json`.
-        print(FacetConfig.jsonSchema, terminator: "")
-        exit(0)
+    /// `facet config --emit-schema` — the JSON Schema, generated from the same
+    /// `configSpec` that decodes the file, so the two can't drift. Printed
+    /// without a trailing newline: the committed copy is regenerated with
+    /// `facet config --emit-schema > config.schema.json`.
+    static func emitSchema(_: CLIKit.Invocation) -> CLIKit.Outcome {
+        CLIKit.Outcome(exitCode: CLIKit.ExitCode.ok, stdout: FacetConfig.jsonSchema)
     }
 
     /// `facet config --validate` — STRUCTURAL validation of config.toml
@@ -61,8 +32,8 @@ extension FacetApp {
     ///     the silent fallback CLAUDE.md forbids, in the one tool whose entire
     ///     job is answering "what will facet do with this file?".
     ///
-    /// Exit codes: 2 if config.toml isn't readable / parseable TOML at all;
-    /// 1 if it violates the schema OR facet discarded a block; 0 if valid —
+    /// Exit 1 if config.toml isn't readable / parseable TOML at all, if it
+    /// violates the schema, or if facet discarded a block; 0 if valid —
     /// warnings (clamps, ignored strays) print but never fail the check, because
     /// "a typo can never break the layout" is the daemon's contract and this tool
     /// reports it rather than second-guessing it.
@@ -70,21 +41,23 @@ extension FacetApp {
     /// The load is HOISTED above the schema report: a schema error used to
     /// short-circuit before the config was ever built, so one unknown key hid
     /// every semantic drop in the file. You now get the whole picture in one run.
-    static func runValidate() -> Never {
-        let path = FacetConfig.defaultPath
+    static func validateConfig(_: CLIKit.Invocation) -> CLIKit.Outcome {
+        validateConfig(path: FacetConfig.defaultPath)
+    }
 
+    static func validateConfig(path: String) -> CLIKit.Outcome {
         // Distinguish a MISSING file (→ all defaults, which IS valid) from one
         // that exists but is UNREADABLE (bad perms / non-UTF-8 / I/O error).
         // The lenient `load()` collapses both to defaults, but for a pre-flight
         // check that's a trap: an unreadable file must not masquerade as a
-        // clean empty config. So read it here — a real read failure is exit 2
-        // (we can't validate what we can't read), not a false "valid".
+        // clean empty config. So read it here — a real read failure fails the
+        // check (we can't validate what we can't read), not a false "valid".
         let source: String
         if FileManager.default.fileExists(atPath: path) {
             do {
                 source = try String(contentsOfFile: path, encoding: .utf8)
             } catch {
-                die("config.toml: unreadable — \(error)")   // exit 2
+                return .fail(1, "facet: config.toml: unreadable — \(error)")
             }
         } else {
             source = ""   // no config file = every default = valid
@@ -94,7 +67,7 @@ extension FacetApp {
         do {
             errors = try FacetConfig.validate(source)
         } catch {
-            die("config.toml: not parseable — \(error)")   // exit 2
+            return .fail(1, "facet: config.toml: not parseable — \(error)")
         }
 
         // Build from the SAME source we just validated (no second disk read / no
@@ -103,9 +76,8 @@ extension FacetApp {
         // into an exit code.
         let cfg = FacetConfig.load(source: source)
 
-        func emit(_ line: String) {
-            FileHandle.standardError.write(Data("facet: \(line)\n".utf8))
-        }
+        var report: [String] = []
+        func emit(_ line: String) { report.append("facet: \(line)") }
         // `message` already carries the located one-liner (e.g.
         // "grid.bogus-key: unknown key 'bogus-key'") — print it verbatim.
         for e in errors { emit("error: \(e.message)") }
@@ -120,7 +92,7 @@ extension FacetApp {
             let e = errors.count + cfg.diagnostics.errorCount
             let w = cfg.diagnostics.warningCount + cfg.unknownValueWarnings().count
             emit("\(e) error(s), \(w) warning(s) — see above")
-            exit(code)
+            return .fail(code, report.joined(separator: "\n"))
         }
 
         // Counts read through the `effective*` accessors (CLAUDE.md: never the
@@ -132,6 +104,7 @@ extension FacetApp {
             + "\(cfg.exclusionRules?.count ?? 0) exclude, "
             + "\(cfg.rules?.count ?? 0) rule, "
             + "\(desktops) configured desktop(s)")
-        exit(0)
+        return CLIKit.Outcome(exitCode: CLIKit.ExitCode.ok,
+                              stderr: report.joined(separator: "\n") + "\n")
     }
 }

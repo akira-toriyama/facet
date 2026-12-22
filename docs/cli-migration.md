@@ -1,4 +1,53 @@
-# CLI migration — `--flag=VALUE` → `--flag VALUE` (#227)
+# CLI migration
+
+Two breaking changes to the command line, newest first. Neither left a
+compatibility form: an old spelling exits `2`.
+
+## Every command has a domain (v9)
+
+The top-level flags moved under two domains, `view` and `daemon`, so that
+every command reads `facet <domain> --<verb>`.
+
+| Old | New |
+|---|---|
+| `facet --view NAME` | `facet view --open NAME` |
+| `facet --hide NAME` | `facet view --hide NAME` |
+| `facet --toggle NAME` | `facet view --toggle NAME` |
+| `facet --view rail --edge left` | `facet view --open rail --edge left` |
+| `facet --view tree --loading 2000` | `facet view --open tree --loading 2000` |
+| `facet --theme NAME` | `facet daemon --theme NAME` |
+| `facet --reload` | `facet daemon --reload` |
+| `facet --quit` | `facet daemon --quit` |
+| `facet --resign` | `facet daemon --resign` |
+| `facet --rescue` | `facet daemon --rescue` |
+| `facet query` | `facet query --status` |
+
+What else changed:
+
+- **Check every hotkey binding.** chord and skhd do not show a command's
+  exit code, so a binding with an old spelling does nothing, silently.
+- `facet query` needs a running server (exit `3` without one). It used to
+  print what the last server had left behind.
+- A second `facet` server refuses to start (exit `1`) while one runs.
+- **Restart the server after the upgrade.** The client finds a server by the
+  lock it holds, and a v8 server holds none, so every command exits `3`
+  until a v9 server runs.
+- A flag given twice is an error; it used to be "the last one wins".
+  `--pos-x`, `--pos-y`, `--width` and `--height` are refused on the grid and
+  the rail, which used to ignore them.
+- `--help` and `--version` stand alone, or `--help` follows a domain
+  (`facet view --help`). They used to work anywhere on the line.
+- Exit codes: `2` is a usage error and `3` is "no server running", nothing
+  else. `daemon --resign` without an app or an identity, `daemon --rescue`
+  without the Accessibility grant, and `config --validate` on a file it
+  cannot read or parse now exit `1`.
+
+The DNC strings on the wire did not change.
+
+## `--flag=VALUE` → `--flag VALUE` (#227)
+
+> The "new" column below is the spelling of that release. The section above
+> is what came after it.
 
 facet's CLI moved from GNU-style `--flag=VALUE` (equals sign) to
 **yabai-style space-separated values** (`--flag VALUE`). This is a
@@ -11,7 +60,7 @@ bare-word values complete more naturally in a shell; and it matches the
 family CLI convention. See [glossary](glossary.md#cli-grammar---flag-value) and
 [architecture](architecture.md) → *CLI surface* for the design.
 
-## ⚠️ Silent-break warning for chord / skhd / hammerspoon bindings
+### ⚠️ Silent-break warning for chord / skhd / hammerspoon bindings
 
 A hotkey tool's `action-shell` (chord, skhd) runs the command
 **fire-and-forget** — it does not surface a non-zero exit code. So a
@@ -22,7 +71,7 @@ load-bearing case is the loading-skeleton chord
 mac-desktop switches. **Re-check every binding** against the table
 below.
 
-## Grammar rules (the one model)
+### Grammar rules (the one model)
 
 - Each value-bearing flag consumes its next token **unconditionally**
   (strict consumption / lookahead-zero). So negative coordinates read
@@ -34,7 +83,7 @@ below.
 - A missing value is a loud `exit 2` (`"<flag>: missing argument"`),
   never a silent mis-parse.
 
-## Name policy (tags / marks / scratchpad / workspace names)
+### Name policy (tags / marks / scratchpad / workspace names)
 
 Names must be **non-empty**, must **not** start with `-`, and must
 **not** contain spaces or any of `:` `=` `,`. Tags additionally strip a
@@ -43,7 +92,7 @@ floor). The GUI tag box and config `[[tag]] name` normalize internal
 spaces to `-` (so `"my tag"` → `my-tag`); on the CLI a space inside a
 name is impossible (the shell already split it).
 
-## Command translation
+### Command translation
 
 The table below is **illustrative, not exhaustive** — *every*
 value-bearing flag migrated to the space form, not just the rows shown.
@@ -74,7 +123,7 @@ value-bearing flag migrated to the space form, not just the rows shown.
 | `facet scratchpad --stash=notes` | `facet scratchpad --stash notes` |
 | `facet status` | `facet query` |
 
-## Breaking changes beyond the `=` → space mechanics
+### Breaking changes beyond the `=` → space mechanics
 
 1. **`facet status` → `facet query`.** The read verb was renamed (the
    snapshot output is identical). A bare `facet status` now exits `2`.
@@ -87,7 +136,7 @@ value-bearing flag migrated to the space form, not just the rows shown.
    `:` `=` `,` is now rejected for tag / mark / scratchpad / workspace
    names (previously some slipped through).
 
-## Unchanged
+### Unchanged
 
 - The DNC control strings on the wire (`view:rail+edge:left`,
   `workspace:name:NAME`, …) are **byte-identical** — only the

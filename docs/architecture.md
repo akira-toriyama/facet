@@ -126,7 +126,7 @@ matches how rift / aerospace operate today.
 | **β** | window move across workspaces; off-screen park/unpark; closeWindow. **Shipped 2026-05-26**: anchor hide / closeWindow + windowMenu Close | rift `wm/window`, yabai window mgmt |
 | **γ** | window tiling (BSP / stack layout engines). **Frozen 2026-05-26; γ.1 / γ.2 / γ.3 all shipped (PR #44 / #45 / #46)**: BSP + stack only, always-on auto-tile, auto-balance split, lazy retile, per-WS mode (default `"float"`), `LayoutTree` value type, 5 CLI verbs, AX-role auto-float for sheets / dialogs / palettes | rift `layout`, AeroSpace tree |
 | **δ** | display reconfigure handling; persistence-aware geometry (no new state). **Frozen + shipped 2026-05-27 (PR #53)**: `didChangeScreenParameters` listener, active WS re-tile, anchor-parked rescue to nearest visible display, panel snap to nearest display, pure helpers in `DisplayGeometry`. Single-display dev environment so multi-display polish is rescue-helpers-only | — |
-| **ε** | `FacetAdapterRift` retire; native becomes the only backend. **Frozen + shipped 2026-05-27 (v2.0.0 major bump)**: rift module deleted, `FACET_BACKEND` env var removed (kept as warning hint only), `WindowBackend` protocol preserved for unit-test stub seam. M5 completes here. | — |
+| **ε** | `FacetAdapterRift` retire; native becomes the only backend. **Frozen + shipped 2026-05-27 (v2.0.0 major bump)**: rift module deleted, `FACET_BACKEND` env var removed, `WindowBackend` protocol preserved for unit-test stub seam. M5 completes here. | — |
 
 Each phase is gated by being usable end-to-end through the view layer
 — no Phase α–δ landings ship unless the existing UI still works
@@ -209,18 +209,16 @@ is the index. **Do not relitigate** without explicit grill round.
   #132 / #133; memory `facet-hide-reclaim-decisions`).
 - **CLI surface**: `facet workspace --focus N` switch, `facet window
   --move-to N` move, `facet section --focus N|LABEL` (the unified section
-  addressing), `--reload` explicit + auto FSEvents
+  addressing), `daemon --reload` explicit + auto FSEvents
   watcher, `facet query` for state dump. Subject-verb form since Theme C
   (#81/#82); the α-era top-level `--workspace=N` was deleted. TOML
   atomic write enforced in shipped templates.
   - **Grammar is an isolated seam (#227)**: the CLI uses yabai-style
     space-separated values (`--flag VALUE`, never `--flag=VALUE`).
-    The pure parser type `ArgCursor` (per-flag *strict consumption*)
-    lives in `FacetCore` (`Sources/FacetCore/CLIParse.swift`) so it is
-    unit-testable without AppKit; the FacetApp client layer (`Main.swift`
-    + `FacetApp+Client*.swift`) drives it and owns the impure exit /
-    stderr shell. It translates argv into the canonical DNC
-    control strings (`view:rail+edge:left`, `tag-rename:OLD:NEW`, …) that
+    One table, `FacetApp.grammar` (sill CLIKit), says which commands
+    exist; CLIKit resolves argv against it, prints `--help` from it and
+    exits. `FacetApp.controlCommand(for:)` translates a resolved
+    command into the canonical DNC control strings (`view:rail+edge:left`, `tag-rename:OLD:NEW`, …) that
     `FacetCore` / the adapter consume — so the grammar can change
     without touching the core (the DNC payloads stayed byte-identical
     across the `=`→space migration). `facet query` likewise absorbed
@@ -399,10 +397,7 @@ the only backend, bump to v2.0.0. Details live in memory
 **Do not relitigate** without explicit grill round.
 
 - **End state**: `FacetAdapterRift` module is **fully deleted**.
-  `FACET_BACKEND` env var is removed as a switch — kept *only*
-  as a startup-warning hint so users who had
-  `FACET_BACKEND=rift` set in their shell see a `Log.line`
-  explaining v2.0 dropped the rift adapter. `rift-cli`
+  `FACET_BACKEND` env var is removed as a switch. `rift-cli`
   dependency is gone; the brew formula was always runtime-dep
   free so no formula change.
 - **Phasing**: single PR. Deletion-heavy (~1500 line churn,
@@ -414,13 +409,9 @@ the only backend, bump to v2.0.0. Details live in memory
   message carries `BREAKING CHANGE:` footer so `git-cliff`
   derives the bump automatically. README milestone row
   records "v2.0.0: rift retired".
-- **Migration messaging**: friendly hint, not error.
-  `FACET_BACKEND=rift` upgrade case prints one `Log.line`
-  ("FACET_BACKEND is no longer used; native is the only
-  backend"). Silent ignore considered (less helpful) and
-  hard error considered (too disruptive); hint is the
-  Goldilocks. Warning code itself is removable in a later
-  polish PR once v2.0 has settled.
+- **Migration messaging**: friendly hint, not error. v2.0 logged one
+  line when `FACET_BACKEND` was still set; the hint went with the move
+  to CLIKit (t-jxd2).
 - **Memory**: `rift-restart-gotcha` and
   `rift-workspace-names-config-reapply` are kept as
   historical (`applies to facet ≤ v1.x` banner added); the
@@ -680,7 +671,7 @@ switcher bands — was retired by t-0sbm as one concept too many.)
   (the `setMode` seam, guarded to fire only on change so bsp split ratios
   survive).
 - **Two-world gate** — an isolate desktop is TREE-ONLY (dynamic membership ⇒ no
-  fixed picture to thumbnail): `--view grid` / `--view rail` there are a loud
+  fixed picture to thumbnail): `view --open grid` / `view --open rail` there are a loud
   `setError` no-op (`Controller+CLIDispatch.swift`). The same gate
   (`IsolateDesktopGate`) also rejects the workspace-set / active-workspace verbs
   (`workspace --add` / `--remove` / `--move` / `--rename` / `--focus`) and
