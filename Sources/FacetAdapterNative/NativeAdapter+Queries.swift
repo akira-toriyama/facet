@@ -961,9 +961,9 @@ extension NativeAdapter {
     /// P6: the catalog is cliQueue-confined, so EVERY caller of this runs
     /// on `cliQueue` (the command mutators, the refresh/reconcile chain,
     /// the slide setup) — not on main. It therefore always takes the
-    /// `DispatchQueue.main.sync` branch to read `visibleFrame`. That is
-    /// the ONE `cliQueue → main` sync hop in the codebase, and it is
-    /// deadlock-free by the project's threading rule: `main → cliQueue` is
+    /// `DispatchQueue.main.sync` branch to read `visibleFrame`. Such a
+    /// `cliQueue → main` sync hop (`activeScale` and `displaysOnMain` take
+    /// one too) is deadlock-free by the project's threading rule: `main → cliQueue` is
     /// ALWAYS `.async` (never `.sync`), so main is never blocked waiting on
     /// cliQueue and is always free to service this hop. Cost: ~1 ms per
     /// call. (The `Thread.isMainThread` fast-path below stays as a cheap
