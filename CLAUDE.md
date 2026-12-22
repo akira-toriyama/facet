@@ -95,17 +95,13 @@ facet は、swift app family の共有ライブラリに乗っている（計画
 ## build / 実行
 
 ```sh
-swift build                # compile (works on CommandLineTools)
-swift test                 # tests — needs Xcode (XCTest); fails on CLT
+swift build                # compile
+swift test                 # tests
 .build/debug/facet         # raw client (use ./run.sh for the .app bundle)
 ```
 
-`swift test` には Xcode が要る — XCTest は CommandLineTools に入っていない（`no such module 'XCTest'`）。
-Xcode があれば（`xcode-select -p` → `Xcode.app`）、`swift test` は手元で動く（915 tests、約 2.4 秒）。
-CI でも動く（[build workflow](docs/architecture.md)）。CLT しか無い機械では、`swift build` を合格の線と
-し、XCTest は CI が受け持つ。（task の途中で、`xcode-select -s` で全体の toolchain を切り替えない。
-CLT が有効な既定なら、`DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer swift test` で、
-コマンドごとに Xcode を借りる。）
+commit の前に、`swift build` と `swift test` の両方を手元で通す。どの toolchain で動くかと、`no such module 'XCTest'`
+で落ちたときの直し方は、hub の [docs/swift-toolchain.md](https://github.com/akira-toriyama/.github/blob/main/docs/swift-toolchain.md) にある。
 
 `@main enum FacetApp` は [Sources/FacetApp/Main.swift](Sources/FacetApp/Main.swift) にある
 （`main.swift` のトップレベルのコードではない）。test が入った後も、実行可能 target に対する XCTest の
