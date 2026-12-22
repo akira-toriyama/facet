@@ -103,7 +103,7 @@
     },
     "config" : {
       "additionalProperties" : false,
-      "description" : "Config auto-persistence (session edits → config.toml, no UI). See CLAUDE.md `### Configuration`.",
+      "description" : "Config auto-persistence (session edits → config.toml, no UI). See CLAUDE.md `### 設定`.",
       "properties" : {
         "auto-promote" : {
           "default" : false,

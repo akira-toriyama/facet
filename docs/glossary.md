@@ -918,7 +918,7 @@ writes / generates / persists). The one exception = startup `auto-promote`
 (t-hdxb, opt-in): only with `[config] auto-promote = true` + `export-path`
 set, the next launch promotes a snapshot newer than config.toml (overwrite
 + load) = the sole sanctioned write (details in CLAUDE.md
-`### Configuration`). Memory `[[config-default-behavior]]`.
+`### 設定`). Memory `[[config-default-behavior]]`.
 - **Don't call it:** settings, preferences, user config
 
 ### effective accessors

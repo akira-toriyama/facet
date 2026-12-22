@@ -205,7 +205,7 @@ public extension FacetConfig {
             ]),
 
             .init("config", doc: "Config auto-persistence (session edits → "
-                + "config.toml, no UI). See CLAUDE.md `### Configuration`.",
+                + "config.toml, no UI). See CLAUDE.md `### 設定`.",
                   fields: [
                 .str("export-path", \.exportPath,
                      doc: "Auto-export snapshot target. Set = ON: every session "
