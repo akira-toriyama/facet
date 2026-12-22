@@ -9,6 +9,12 @@ import Foundation
 
 let gridLabelGap: CGFloat = 4           // breathing room: label → mini-screen
 
+/// Whether a thumb is large enough to draw. The view culls the rest, and the
+/// keyboard's window cursor skips them.
+func gridThumbIsDrawn(_ size: CGSize) -> Bool {
+    size.width >= 2 && size.height >= 2
+}
+
 // Workspace header band sizes PROPORTIONALLY to the cell: fewer
 // workspaces → bigger cells → a taller header, and vice-versa, so the
 // header stays visually balanced at any workspace count. Height is a

@@ -84,6 +84,16 @@ struct GridCellContent: View {
                             lineWidth: 1.5)
             }
         }
+        .overlay {
+            // Same box and weight as the ring sill draws on a window move's
+            // target, in the foreground ink (`GridViewModel.swapTargetID`).
+            if model.swapTargetID == cell.id {
+                let ring = RoundedRectangle(cornerRadius: CGFloat(Radius.lg),
+                                            style: .continuous).inset(by: 1.5)
+                ring.fill(Color(nsColor: pal.foreground).opacity(0.18))
+                ring.stroke(Color(nsColor: pal.foreground).opacity(0.85), lineWidth: 2)
+            }
+        }
         .contentShape(Rectangle())
         // Empty-area / header click = instant workspace pick (no zoom — the
         // direct mouse click stays instant). Inner gesture: sill's own tap
@@ -114,8 +124,7 @@ struct GridCellContent: View {
             ZStack(alignment: .topLeading) {
                 ForEach(Array(cell.thumbs.enumerated()), id: \.element.id) { ti, thumb in
                     let r = absRect(thumb.norm, in: g.size)
-                    // The ≥2 px cull the old layout applied at layout time.
-                    if r.width >= 2, r.height >= 2 {
+                    if gridThumbIsDrawn(r.size) {
                         GridThumbView(model: model, cell: cell, thumb: thumb,
                                       thumbIndex: ti, rect: r)
                             .frame(width: r.width, height: r.height)
@@ -196,8 +205,7 @@ struct GridThumbView: View {
         }
         .overlay(alignment: .topLeading) {
             if let mark = thumb.mark, !mark.isEmpty {
-                GridMarkBadge(mark: mark, rect: rect, pal: pal)
-                    .padding(2)
+                MiniMarkBadge(mark: mark, thumbSize: rect.size, pal: pal)
             }
         }
         .overlay {
@@ -229,37 +237,5 @@ struct GridThumbView: View {
         .gesture(TapGesture().onEnded {
             model.tapThumb(cellID: cell.id, thumb: thumb)
         })
-    }
-}
-
-/// The tiny window-mark badge: an accent pill with the mark text when it
-/// fits, else just an accent dot — a marked window stays signalled even in
-/// the smallest cells (M9-5 #3; the rail draws the same badge, `RailMarkBadge`).
-struct GridMarkBadge: View {
-    let mark: String
-    let rect: CGRect
-    let pal: PaletteKit.ResolvedPalette
-
-    var body: some View {
-        // The AppKit painter measured the text; a ~5 pt/char estimate keeps
-        // this pure — marks are 1–2 chars, so the fit call matches.
-        let pillFits = rect.height >= 13
-            && rect.width >= CGFloat(mark.count) * 5 + 10
-        if pillFits {
-            Text(mark)
-                .font(Font(uiFont(7, .bold)))
-                .foregroundColor(Color(nsColor: pal.primary))
-                .lineLimit(1)
-                .padding(.horizontal, 3)
-                .frame(height: 9)
-                .background(
-                    Capsule().fill(Color(nsColor: pal.background ?? .black).opacity(0.6)))
-                .overlay(
-                    Capsule().stroke(Color(nsColor: pal.primary), lineWidth: 0.75))
-        } else {
-            Circle()
-                .fill(Color(nsColor: pal.primary))
-                .frame(width: 4, height: 4)
-        }
     }
 }

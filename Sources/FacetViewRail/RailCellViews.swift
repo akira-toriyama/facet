@@ -51,6 +51,7 @@ struct RailMiniScreen: View {
         }
         .clipShape(shape)
         .overlay { shape.stroke(strokeColor, lineWidth: strokeWidth) }
+        .overlay { kbRing }
         .contentShape(Rectangle())
         // Every click routes through the VM's location resolver: a strip
         // cell switches (zoom iff centred), the hero's empty area is a
@@ -60,6 +61,29 @@ struct RailMiniScreen: View {
             .onEnded { model.pointerTap(at: $0.location) })
         // Hover is resolved by the VM from the pointer's location
         // (`RailContentView` → `pointerHover(at:)`), gated like the tap.
+    }
+
+    /// The keyboard window ring, in BOTH tiers — the hero (large) and the
+    /// selected strip cell (small); suppressed while lifted (the ghost carries
+    /// the selection then). It sits just outside its thumb, so it draws above
+    /// the cell's clip: inside it, a maximized window's thumb fills the
+    /// mini-screen and its ring would be cut away.
+    @ViewBuilder private var kbRing: some View {
+        if model.drag == nil, let s = model.kbSelectedThumb, s.cell.id == cell.id {
+            let r = model.absRect(s.thumb.norm,
+                                  in: CGRect(origin: .zero, size: rect.size))
+            if r.width >= 2, r.height >= 2 {         // the thumbs' own cull
+                let ring = RoundedRectangle(cornerRadius: 3, style: .continuous)
+                    .inset(by: -1)
+                ZStack {
+                    ring.fill(Color(nsColor: pal.primary).opacity(0.30))
+                    ring.stroke(Color(nsColor: pal.primary), lineWidth: isHero ? 3 : 2)
+                }
+                .frame(width: r.width, height: r.height)
+                .position(x: r.midX, y: r.midY)
+                .allowsHitTesting(false)
+            }
+        }
     }
 
     /// The old `drawCell` fill arm of the priority chain (ring colours
@@ -112,8 +136,9 @@ struct RailMiniScreen: View {
 }
 
 /// One window mini-rect: fill → capture (stretch — the rail never falls
-/// back to app icons) → hairline stroke → mark badge → keyboard ring.
-/// Tap = pick; drag = the window move (hero is the primary drag source).
+/// back to app icons) → hairline stroke → mark badge (the keyboard ring is
+/// `RailMiniScreen`'s). Tap = pick; drag = the window move (hero is the
+/// primary drag source).
 struct RailThumbView: View {
     let model: RailViewModel
     let cell: RailCellVM
@@ -123,14 +148,6 @@ struct RailThumbView: View {
     let isHero: Bool
 
     private var pal: PaletteKit.ResolvedPalette { model.palette }
-
-    /// The keyboard ring draws in BOTH tiers — the hero (large) and the
-    /// selected strip cell (small) — matched by window id, suppressed
-    /// while lifted (the ghost carries the selection then).
-    private var isKbSelected: Bool {
-        guard model.drag == nil, let s = model.kbSelectedThumb else { return false }
-        return s.cell.id == cell.id && s.thumb.id == thumb.id
-    }
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 3, style: .continuous)
@@ -149,19 +166,7 @@ struct RailThumbView: View {
         }
         .overlay(alignment: .topLeading) {
             if let mark = thumb.mark, !mark.isEmpty {
-                RailMarkBadge(mark: mark, rect: rect, pal: pal)
-                    .padding(2)
-            }
-        }
-        .overlay {
-            if isKbSelected {
-                RoundedRectangle(cornerRadius: 3, style: .continuous)
-                    .inset(by: -1)
-                    .fill(Color(nsColor: pal.primary).opacity(0.30))
-                RoundedRectangle(cornerRadius: 3, style: .continuous)
-                    .inset(by: -1)
-                    .stroke(Color(nsColor: pal.primary),
-                            lineWidth: isHero ? 3 : 2)
+                MiniMarkBadge(mark: mark, thumbSize: rect.size, pal: pal)
             }
         }
         .contentShape(Rectangle())
@@ -172,7 +177,8 @@ struct RailThumbView: View {
                     model.thumbDragChanged(cellID: cell.id, thumb: thumb,
                                            thumbIndex: thumbIndex,
                                            location: v.location,
-                                           startLocation: v.startLocation)
+                                           startLocation: v.startLocation,
+                                           fromHero: isHero)
                     NSCursor.closedHand.set()
                 }
                 .onEnded { _ in
@@ -181,35 +187,6 @@ struct RailThumbView: View {
                 })
         .gesture(SpatialTapGesture(coordinateSpace: .named(facetRailSpace))
             .onEnded { model.pointerTap(at: $0.location) })
-    }
-}
-
-/// The tiny window-mark badge: an accent pill when it fits, else an
-/// accent dot (the same badge as the grid's `GridMarkBadge`).
-struct RailMarkBadge: View {
-    let mark: String
-    let rect: CGRect
-    let pal: PaletteKit.ResolvedPalette
-
-    var body: some View {
-        let pillFits = rect.height >= 13
-            && rect.width >= CGFloat(mark.count) * 5 + 10
-        if pillFits {
-            Text(mark)
-                .font(Font(uiFont(7, .bold)))
-                .foregroundColor(Color(nsColor: pal.primary))
-                .lineLimit(1)
-                .padding(.horizontal, 3)
-                .frame(height: 9)
-                .background(
-                    Capsule().fill(Color(nsColor: pal.background ?? .black).opacity(0.6)))
-                .overlay(
-                    Capsule().stroke(Color(nsColor: pal.primary), lineWidth: 0.75))
-        } else {
-            Circle()
-                .fill(Color(nsColor: pal.primary))
-                .frame(width: 4, height: 4)
-        }
     }
 }
 

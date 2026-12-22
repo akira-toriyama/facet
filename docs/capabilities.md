@@ -60,7 +60,7 @@ core, the non-activating window shell, selectable rich text) still has to move.
 | Drag a workspace header: move the whole section to a new position | not on an isolate desktop; in degrade mode (a workspace mac desktop with no `[[desktop.N.section]]`) the header drag instead trades two workspaces' contents, and a release past either end aborts |
 | Keyboard lift (`Space`) of a row or a header, aim with the movement keys, commit with `Return` / second `Space`, cancel with `Esc` | same drop path as the pointer |
 | Hover / cursor preview of the window (`[tree] preview-mode` = `popover` or `mirror`) | follows the keyboard cursor too |
-| ⌘-drag anywhere, or drag on blank space: move the panel | the blank area shows an open-hand cursor; the edge band keeps the OS resize cursor |
+| ⌘-drag anywhere, or drag on blank space: move the panel | the blank area shows an open-hand cursor; the edge band keeps the OS resize cursor; a ⌘-click that does not travel is a plain click |
 | Drag a panel edge: resize; double-click the "Desktop N" band: reset to `[tree]` geometry | |
 | Right-click a window row → window menu; a workspace header → layout menu (+ Rename); a matched header → Rename + Edit match; the "Desktop N" band → Search | see §5 |
 | Neon `[border]` with flash on workspace switch, theme colour cycle, line pets | |
@@ -109,6 +109,8 @@ particular).
 | Drag a window thumbnail onto another cell | move the window there | same, from the strip or the hero |
 | Drag a header | reorder sections (sill's pointer reorder) | reorder sections (host-drawn insertion line) |
 | Keyboard workspace swap | `Space` on the header slot lifts the whole workspace; aim; `Return` swaps contents | same |
+| Drop target colour | a window move rings the cell in the accent, a workspace swap in the foreground colour | same |
+| Cancelled window drag (a release on no target) or keyboard lift (`Esc`) | the ghost flies back to its source and fades, 0.15 s (at once under Reduce Motion); a lifted workspace fades in place | the ghost flies back, a lifted workspace too |
 | Scroll wheel | — | rotates the carousel (down = next) |
 | Hover | — | highlights the cell; open-hand cursor over a workspace header; only inside the carousel viewport (a cell rotated past it stays dark, like a click there) |
 | Right-click | header → layout menu; thumbnail → window menu | same |

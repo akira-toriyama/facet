@@ -17,6 +17,7 @@ import AppKit
 import CoreGraphics
 import Foundation
 import Observation
+import SwiftUI
 import FacetCore
 import FacetView
 
@@ -135,6 +136,7 @@ public final class RailViewModel {
     }
     struct HostDrag {
         var kind: HostDragKind
+        var fromHero = false             // a window grabbed off the hero tier
         var location: CGPoint            // rail-space ghost anchor
         var targetCellID: String?        // window / swap drop target
         var reorderBoundary: Int?        // reorder insertion boundary
@@ -666,7 +668,7 @@ public final class RailViewModel {
 
     public func thumbDragChanged(cellID: String, thumb: RailThumbVM,
                                  thumbIndex: Int, location: CGPoint,
-                                 startLocation: CGPoint) {
+                                 startLocation: CGPoint, fromHero: Bool) {
         guard zoom == nil else { return }
         // Landing-gate fence (t-88qt): a committed drop keeps `drag` armed
         // until the backend acks, so a new press would skip the arm block and
@@ -680,13 +682,16 @@ public final class RailViewModel {
             // viewport-gated `thumbAt` re-checks the start point.
             guard thumbAt(startLocation)?.thumb.id == thumb.id else { return }
             guard let cell = cells.first(where: { $0.id == cellID }) else { return }
-            let size = stripThumbRect(cellID: cellID, thumbIndex: thumbIndex)?.size
-                ?? heroThumbRect(thumbIndex: thumbIndex)?.size
+            // The ghost is the size of the thumb under the pointer: the
+            // hero's own when it was grabbed there, not the strip's.
+            let size = thumbRect(cellID: cellID, thumbIndex: thumbIndex,
+                                 inHero: fromHero)?.size
                 ?? CGSize(width: 96, height: 64)
             drag = HostDrag(
                 kind: .window(pid: thumb.pid, id: thumb.id,
                               sourceWS: cell.wsIndex,
                               sourceCellID: cellID, thumbSize: size),
+                fromHero: fromHero,
                 location: location, targetCellID: nil,
                 reorderBoundary: nil, reorderLine: nil, isKeyboard: false)
             hiddenThumbID = thumb.id
@@ -852,8 +857,14 @@ public final class RailViewModel {
         // A KEYBOARD aim advances selectedSectionID while lifted — the
         // selection (and with it the hero + carousel) simply stays where
         // the aim left it, matching the old cancel's re-lay.
-        drag = nil
-        hiddenThumbID = nil
+        //
+        // The one drag end that animates: the ghost flies home
+        // (`GhostReturnTransition`) while the source fades back in.
+        withAnimation(reduceMotionCheck()
+                      ? nil : .easeOut(duration: overviewGhostReturnDuration)) {
+            drag = nil
+            hiddenThumbID = nil
+        }
         lastDrop = nil
         lastSwap = nil
         flushPending()
@@ -952,6 +963,14 @@ public final class RailViewModel {
         return absRect(hero.thumbs[thumbIndex].norm, in: lay.heroRect)
     }
 
+    /// A thumb's absolute rect in the tier it was grabbed in.
+    private func thumbRect(cellID: String, thumbIndex: Int, inHero: Bool) -> CGRect? {
+        if inHero, heroCell?.id == cellID {
+            return heroThumbRect(thumbIndex: thumbIndex)
+        }
+        return stripThumbRect(cellID: cellID, thumbIndex: thumbIndex)
+    }
+
     private func cellAnchor(_ cellID: String) -> CGPoint {
         guard let pl = placement(of: cellID) else { return .zero }
         return CGPoint(x: pl.cellRect.midX, y: pl.cellRect.midY)
@@ -967,17 +986,26 @@ public final class RailViewModel {
     // MARK: - Ghost view inputs
 
     /// The floating card for a WINDOW drag: capture > accent tile (the
-    /// rail never falls back to app icons).
-    public var windowGhost: (image: NSImage?, size: CGSize, location: CGPoint)? {
-        guard let d = drag, case .window(_, let id, _, _, let size) = d.kind
+    /// rail never falls back to app icons). `home` is the thumb it was lifted
+    /// from, where a cancel sends it back — looked up now, because a keyboard
+    /// aim rotates the strip under the ghost.
+    public var windowGhost: (image: NSImage?, size: CGSize, location: CGPoint,
+                             home: CGRect?)? {
+        guard let d = drag,
+              case .window(_, let id, _, let cellID, let size) = d.kind
         else { return nil }
-        return (image: thumbnails[id], size: size, location: d.location)
+        let home = cells.first { $0.id == cellID }?
+            .thumbs.firstIndex { $0.id == id }
+            .flatMap { thumbRect(cellID: cellID, thumbIndex: $0, inHero: d.fromHero) }
+        return (image: thumbnails[id], size: size, location: d.location, home: home)
     }
 
     /// The floating cell card for a workspace SWAP lift or a section
     /// REORDER drag: the source cell's thumbs in place (capture /
-    /// placeholder fill), or the centred WS label when empty.
-    public var workspaceGhost: (cell: RailCellVM, size: CGSize, location: CGPoint)? {
+    /// placeholder fill), or the centred WS label when empty. `home` is the
+    /// source's own strip cell, where a cancelled swap sends it back.
+    public var workspaceGhost: (cell: RailCellVM, size: CGSize, location: CGPoint,
+                                home: CGRect?)? {
         guard let d = drag else { return nil }
         let srcID: String
         switch d.kind {
@@ -986,8 +1014,9 @@ public final class RailViewModel {
         case .window:                  return nil
         }
         guard let cell = cells.first(where: { $0.id == srcID }) else { return nil }
-        let size = placement(of: srcID)?.cellRect.size ?? CGSize(width: 96, height: 64)
-        return (cell: cell, size: size, location: d.location)
+        let home = placement(of: srcID)?.cellRect
+        return (cell: cell, size: home?.size ?? CGSize(width: 96, height: 64),
+                location: d.location, home: home)
     }
 
     /// The lifted source cell (dim + thin stroke): the reorder keys by

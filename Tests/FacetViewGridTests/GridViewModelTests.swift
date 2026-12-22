@@ -147,6 +147,22 @@ struct GridViewModelTests {
         #expect(vm.kbCursorID == "ws:0")   // vanished → reseed to active
     }
 
+    /// The render culls a thumb under 2 pt, so Tab must not stop on it: no
+    /// ring would show, and Space would lift a window nobody can see.
+    @Test func tabSkipsAThumbTooSmallToDraw() {
+        // Mini-screens are 100×80 pt (`seedFrames`) for a 1600×900 screen, so
+        // a 20 pt wide window scales to 1.25 pt.
+        let sliver = win(1, frame: CGRect(x: 0, y: 0, width: 20, height: 600))
+        let vm = makeVM(workspaces: [ws(0, active: true, windows: [sliver, win(2)]),
+                                     ws(1)])
+        seedFrames(vm)
+        vm.kbSeedToActiveCell()
+        vm.kbCycleWindow(forward: true)
+        #expect(vm.kbSelectedThumb?.thumb.id == WindowID(serverID: 2))
+        vm.kbCycleWindow(forward: true)
+        #expect(vm.kbWindowIdx == -1)      // one stop, then the header slot
+    }
+
     // MARK: - Keyboard workspace swap (lift → aim → commit → landing gate)
 
     @Test func swapLiftAimsOnlyWorkspaceCellsAndTradesBothSets() {
@@ -162,7 +178,8 @@ struct GridViewModelTests {
         vm.kbSpaceLift()                   // header slot → workspace lift
         #expect(vm.kitPreview?.dragSource == "ws:0")
         vm.kbMove(dx: 1, dy: 0)            // aim = cursor cell
-        #expect(vm.kitPreview?.dropTargetID == "ws:1")
+        #expect(vm.swapTargetID == "ws:1")
+        #expect(vm.kitPreview?.dropTargetID == nil)   // sill's ring says "move"
         vm.kbCommit()
         #expect(swapped?.src == 0)
         #expect(swapped?.dst == 1)
@@ -252,6 +269,18 @@ struct GridViewModelTests {
         vm.thumbDragEnded()
         #expect(moved?.src == 0)
         #expect(moved?.dst == 1)
+    }
+
+    @Test func aWindowDragNamesItsTargetToSillAndItsThumbAsHome() {
+        let vm = makeVM(workspaces: [ws(0, windows: [win(1)]), ws(1)])
+        seedFrames(vm)
+        let cell = vm.cells[0]
+        vm.thumbDragChanged(cellID: cell.id, thumb: cell.thumbs[0], thumbIndex: 0,
+                            location: CGPoint(x: 160, y: 50))
+        #expect(vm.kitPreview?.dropTargetID == "ws:1")
+        #expect(vm.swapTargetID == nil)
+        // A cancel sends the ghost back here, not to the cell's centre.
+        #expect(vm.windowGhost?.home == vm.thumbAbsRect(cellID: "ws:0", thumbIndex: 0))
     }
 
     @Test func pointerDragOffCellsCancels() {
