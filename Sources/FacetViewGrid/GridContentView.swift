@@ -47,14 +47,17 @@ public struct GridContentView: View {
 
                 ghostLayer
 
-                // Screen-edge neon frame — above the cells (old zPosition
-                // 1000), only while an effect is active (no border when off).
+                zoomLayer(geo.size)
+                    .zIndex(2)
+
+                // Screen-edge neon frame — topmost, so the commit zoom grows
+                // to full screen inside it. Only while an effect is active
+                // (no border when off).
                 if model.borderEffect != nil {
                     borderLayer
                         .allowsHitTesting(false)
+                        .zIndex(3)
                 }
-
-                zoomLayer(geo.size)
             }
             .coordinateSpace(name: facetGridSpace)
             .onPreferenceChange(GridGeomKey.self) { pref in
@@ -122,6 +125,8 @@ public struct GridContentView: View {
             .opacity(0.9)
             .position(g.location)
             .allowsHitTesting(false)
+            .transition(GhostReturnTransition(from: g.location, home: g.home))
+            .zIndex(1)
         }
     }
 

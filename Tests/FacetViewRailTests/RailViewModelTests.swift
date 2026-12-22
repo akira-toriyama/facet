@@ -143,6 +143,21 @@ struct RailViewModelTests {
         #expect(vm.hiddenThumbID == WindowID(serverID: 1))
     }
 
+    /// A cancelled lift's ghost flies to where its window is NOW: the aim has
+    /// rotated the strip, so the cell it was lifted from has moved.
+    @Test func aLiftedGhostsHomeFollowsTheRotatedStrip() throws {
+        let vm = makeVM(workspaces: [ws(0, active: true, windows: [win(1)]),
+                                     ws(1), ws(2)])
+        vm.kbCycleWindow(forward: true)
+        vm.kbSpaceLift()
+        let lifted = try #require(vm.windowGhost?.home)
+        #expect(lifted == vm.stripThumbRect(cellID: "ws:0", thumbIndex: 0))
+        vm.kbMoveSelection(dx: 1)
+        let aimed = try #require(vm.windowGhost?.home)
+        #expect(aimed != lifted)
+        #expect(aimed == vm.stripThumbRect(cellID: "ws:0", thumbIndex: 0))
+    }
+
     @Test func liftedArrowsAimOnlyAtOtherWorkspaces() {
         let vm = makeVM(workspaces: [ws(0, active: true), ws(1)])
         vm.kbSpaceLift()                          // lift ws:0's contents
@@ -325,11 +340,11 @@ struct RailViewModelTests {
         let start = thumbPoint(vm, cellID: "ws:0", thumbIndex: 0)
         vm.thumbDragChanged(cellID: cell.id, thumb: cell.thumbs[0],
                             thumbIndex: 0, location: start,
-                            startLocation: start)
+                            startLocation: start, fromHero: false)
         vm.thumbDragChanged(cellID: cell.id, thumb: cell.thumbs[0],
                             thumbIndex: 0,
                             location: stripPoint(vm, cellID: "ws:1"),
-                            startLocation: start)
+                            startLocation: start, fromHero: false)
         vm.thumbDragEnded()
         #expect(moves == 1)
         vm.pointerDragEndFallback()               // the async monitor hop
@@ -392,20 +407,20 @@ struct RailViewModelTests {
         let dragged = cell.thumbs[0]
         let start = thumbPoint(vm, cellID: "ws:0", thumbIndex: 0)
         vm.thumbDragChanged(cellID: cell.id, thumb: dragged, thumbIndex: 0,
-                            location: start, startLocation: start)
+                            location: start, startLocation: start, fromHero: false)
         vm.thumbDragChanged(cellID: cell.id, thumb: dragged, thumbIndex: 0,
                             location: stripPoint(vm, cellID: "ws:1"),
-                            startLocation: start)
+                            startLocation: start, fromHero: false)
         vm.thumbDragEnded()                       // → ws:1, gate arms
         #expect(moves == [dragged.id])
         let start2 = thumbPoint(vm, cellID: "ws:0", thumbIndex: 1)
         vm.thumbDragChanged(cellID: cell.id, thumb: cell.thumbs[1],
                             thumbIndex: 1, location: start2,
-                            startLocation: start2)
+                            startLocation: start2, fromHero: false)
         vm.thumbDragChanged(cellID: cell.id, thumb: cell.thumbs[1],
                             thumbIndex: 1,
                             location: stripPoint(vm, cellID: "ws:2"),
-                            startLocation: start2)
+                            startLocation: start2, fromHero: false)
         #expect(vm.drag?.targetCellID == "ws:1")  // old drag unsteered
         vm.thumbDragEnded()                       // second up: swallowed
         #expect(moves == [dragged.id])
@@ -440,6 +455,23 @@ struct RailViewModelTests {
         return CGPoint(x: r.midX, y: r.midY)
     }
 
+    /// The ghost is the thumb that was grabbed: the hero's own size off the
+    /// hero, the strip's off the strip. A cancel sends it back to that tier.
+    @Test(arguments: [true, false])
+    func theGhostTakesTheGrabbedTiersThumb(fromHero: Bool) throws {
+        let vm = makeVM(workspaces: [ws(0, active: true, windows: [win(1)]), ws(1)])
+        let hero = try #require(vm.heroThumbRect(thumbIndex: 0))
+        let strip = try #require(vm.stripThumbRect(cellID: "ws:0", thumbIndex: 0))
+        try #require(hero.width > strip.width)
+        let grabbed = fromHero ? hero : strip
+        let start = CGPoint(x: grabbed.midX, y: grabbed.midY)
+        vm.thumbDragChanged(cellID: "ws:0", thumb: vm.cells[0].thumbs[0],
+                            thumbIndex: 0, location: start,
+                            startLocation: start, fromHero: fromHero)
+        #expect(vm.windowGhost?.size == grabbed.size)
+        #expect(vm.windowGhost?.home == grabbed)
+    }
+
     @Test func thumbDragTargetsOnlyOtherWorkspaceCellsInViewport() {
         // Odd count: all three cells sit fully inside the viewport (an even
         // full count half-clips both ends by design — the mirror peek).
@@ -450,21 +482,21 @@ struct RailViewModelTests {
         let start = thumbPoint(vm, cellID: "ws:0", thumbIndex: 0)
         vm.thumbDragChanged(cellID: cell.id, thumb: cell.thumbs[0],
                             thumbIndex: 0, location: start,
-                            startLocation: start)
+                            startLocation: start, fromHero: false)
         #expect(vm.hiddenThumbID == w.id)
         // Over the source cell: no target.
         #expect(vm.drag?.targetCellID == nil)
         vm.thumbDragChanged(cellID: cell.id, thumb: cell.thumbs[0],
                             thumbIndex: 0,
                             location: stripPoint(vm, cellID: "ws:1"),
-                            startLocation: start)
+                            startLocation: start, fromHero: false)
         #expect(vm.drag?.targetCellID == "ws:1")
         // Outside the strip viewport (the hero): no target.
         vm.thumbDragChanged(cellID: cell.id, thumb: cell.thumbs[0],
                             thumbIndex: 0,
                             location: CGPoint(x: vm.layout.heroRect.midX,
                                               y: vm.layout.heroRect.midY),
-                            startLocation: start)
+                            startLocation: start, fromHero: false)
         #expect(vm.drag?.targetCellID == nil)
         var moved = false
         vm.onMoveWindow = { _, _, _, _ in moved = true }

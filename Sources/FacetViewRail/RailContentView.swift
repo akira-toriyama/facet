@@ -60,6 +60,7 @@ public struct RailContentView: View {
                 ghostLayer
 
                 zoomLayer(geo.size)
+                    .zIndex(2)
             }
             // The one hover source: the VM resolves the location through the
             // same viewport-gated hit tests as a tap, so a cell rotated past
@@ -173,6 +174,8 @@ public struct RailContentView: View {
             .shadow(color: .black.opacity(0.45), radius: 14, y: 4)
             .position(g.location)
             .allowsHitTesting(false)
+            .transition(GhostReturnTransition(from: g.location, home: g.home))
+            .zIndex(1)
         }
         if let g = model.workspaceGhost {
             RailWorkspaceGhost(model: model, cell: g.cell, size: g.size)
@@ -180,6 +183,8 @@ public struct RailContentView: View {
                 .shadow(color: .black.opacity(0.45), radius: 14, y: 4)
                 .position(g.location)
                 .allowsHitTesting(false)
+                .transition(GhostReturnTransition(from: g.location, home: g.home))
+                .zIndex(1)
         }
     }
 

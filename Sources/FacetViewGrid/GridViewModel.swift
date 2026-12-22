@@ -17,6 +17,7 @@ import AppKit
 import CoreGraphics
 import Foundation
 import Observation
+import SwiftUI
 import FacetCore
 import FacetView
 import PaletteKit
@@ -313,9 +314,21 @@ public final class GridViewModel {
     public var kbSelectedThumb: (cell: GridCellVM, thumb: GridThumbVM, thumbIndex: Int)? {
         guard kbWindowIdx >= 0, let cell = cursorCell, !cell.thumbs.isEmpty
         else { return nil }
-        let slot = max(0, min(cell.kbOrder.count - 1, kbWindowIdx))
-        let ti = cell.kbOrder[slot]
+        let order = drawnKbOrder(cell)
+        guard !order.isEmpty else { return nil }
+        let ti = order[max(0, min(order.count - 1, kbWindowIdx))]
         return (cell, cell.thumbs[ti], ti)
+    }
+
+    /// The cell's reading order without the thumbs its render culls
+    /// (`gridThumbIsDrawn`): a Tab stop on one of those would show no ring,
+    /// and Space would lift a window the user can't see. A cell that has not
+    /// reported its frame yet culls nothing.
+    private func drawnKbOrder(_ cell: GridCellVM) -> [Int] {
+        cell.kbOrder.filter { ti in
+            thumbAbsRect(cellID: cell.id, thumbIndex: ti)
+                .map { gridThumbIsDrawn($0.size) } ?? true
+        }
     }
 
     public func kbSeedToActiveCell() {
@@ -339,7 +352,7 @@ public final class GridViewModel {
     public func kbCycleWindow(forward: Bool) {
         guard zoom == nil, drag == nil, let cell = cursorCell else { return }
         kbWindowIdx = cycleSlotIndex(current: kbWindowIdx,
-                                     windowCount: cell.thumbs.count,
+                                     windowCount: drawnKbOrder(cell).count,
                                      forward: forward)
     }
 
@@ -573,9 +586,15 @@ public final class GridViewModel {
         }
     }
 
+    /// Drop the drag without a commit. The one drag end that animates: the
+    /// ghost flies home (`GhostReturnTransition`), or fades where sill parked
+    /// it for a workspace lift, while the source fades back in.
     public func cancelDrag() {
-        drag = nil
-        hiddenThumbID = nil
+        withAnimation(reduceMotionCheck()
+                      ? nil : .easeOut(duration: overviewGhostReturnDuration)) {
+            drag = nil
+            hiddenThumbID = nil
+        }
         lastSwap = nil
         flushPending()
     }
@@ -609,25 +628,42 @@ public final class GridViewModel {
 
     // MARK: - sill preview seam (kb drag + window drag render through it)
 
-    /// The frozen pose sill renders while a HOST drag is live — the target
-    /// ring / source dim / parked ghost come from the kit, so the affordances
-    /// stay sill-standard. `nil` outside host drags (live hover + the kit's
-    /// own pointer reorder).
+    /// The frozen pose sill renders while a HOST drag is live — a window
+    /// move's target ring, a swap's source dim and parked ghost come from the
+    /// kit, so the affordances stay sill-standard. `nil` outside host drags
+    /// (live hover + the kit's own pointer reorder). A swap's target is NOT
+    /// in it: sill has one ring colour, and the host draws `swapTargetID`'s.
     public var kitPreview: GridPreview<String>? {
         guard let d = drag else { return nil }
         var p = GridPreview<String>(hovered: nil, cursor: nil, focused: false)
-        p.dropTargetID = d.targetCellID
-        if case .workspaceSwap(let src, _) = d.kind { p.dragSource = src }
+        switch d.kind {
+        case .window:                    p.dropTargetID = d.targetCellID
+        case .workspaceSwap(let src, _): p.dragSource = src
+        }
         return p
     }
 
+    /// The cell a lifted workspace would trade contents with. Ringed in the
+    /// foreground ink, not the accent of a window move's target, so the two
+    /// drops can be told apart before Return (rail parity: `dropHighlight`).
+    public var swapTargetID: String? {
+        guard let d = drag, case .workspaceSwap = d.kind else { return nil }
+        return d.targetCellID
+    }
+
     /// The host ghost card for a WINDOW drag (the kit's cell ghost covers the
-    /// swap). Content mirrors the thumb: capture > app icon > blank.
-    public var windowGhost: (image: NSImage?, size: CGSize, location: CGPoint)? {
-        guard let d = drag, case .window(let pid, let id, _, _, let size) = d.kind
+    /// swap). Content mirrors the thumb: capture > app icon > blank. `home` is
+    /// the thumb it was lifted from, where a cancel sends it back.
+    public var windowGhost: (image: NSImage?, size: CGSize, location: CGPoint,
+                             home: CGRect?)? {
+        guard let d = drag,
+              case .window(let pid, let id, _, let cellID, let size) = d.kind
         else { return nil }
         let img = thumbnails[id] ?? AppIcons.icon(forPID: pid)
-        return (image: img, size: size, location: d.location)
+        let home = cells.first { $0.id == cellID }?
+            .thumbs.firstIndex { $0.id == id }
+            .flatMap { thumbAbsRect(cellID: cellID, thumbIndex: $0) }
+        return (image: img, size: size, location: d.location, home: home)
     }
 
     // MARK: - Geometry helpers (menus / zoom / hit tests read these)
