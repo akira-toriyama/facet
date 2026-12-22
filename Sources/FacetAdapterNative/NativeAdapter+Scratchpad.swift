@@ -18,12 +18,12 @@ extension NativeAdapter {
 
     public func stashScratchpad(_ name: String) -> Bool {
         guard let id = focusedWindow() else {
-            Log.debug("native: scratchpad --stash \"\(name)\" — no focus")
+            log.debug("native: scratchpad --stash \"\(name)\" — no focus")
             return false
         }
         let rect = activeDisplayRect()
         guard catalog.stashWindow(name, id: id) else {
-            Log.debug("native: scratchpad --stash \"\(name)\" — "
+            log.debug("native: scratchpad --stash \"\(name)\" — "
                 + "\(id.serverID) not managed")
             return false
         }
@@ -32,7 +32,7 @@ extension NativeAdapter {
         if let slot = catalog.windowMap[id] {
             parkAnchor(WindowRef(id: id, pid: slot.pid))
         }
-        Log.debug("native: scratchpad --stash \"\(name)\" -> \(id.serverID)")
+        log.debug("native: scratchpad --stash \"\(name)\" -> \(id.serverID)")
         reflowActive(rect: rect)
         eventContinuation.yield(.refreshNeeded)
         return true
@@ -41,7 +41,7 @@ extension NativeAdapter {
     public func toggleScratchpad(_ name: String) -> Bool {
         guard let id = catalog.window(forScratchpad: name),
               let slot = catalog.windowMap[id] else {
-            Log.debug("native: scratchpad --toggle \"\(name)\" — unset / gone")
+            log.debug("native: scratchpad --toggle \"\(name)\" — unset / gone")
             return false
         }
         let rect = activeDisplayRect()
@@ -59,7 +59,7 @@ extension NativeAdapter {
                 Focus.assert(win, backend: self)   // focus doesn't auto-jump
             }
         }
-        Log.debug("native: scratchpad --toggle \"\(name)\" -> "
+        log.debug("native: scratchpad --toggle \"\(name)\" -> "
             + "\(id.serverID) stashed=\(catalog.isStashed(id))")
         reflowActive(rect: rect)
         eventContinuation.yield(.refreshNeeded)
@@ -69,7 +69,7 @@ extension NativeAdapter {
     public func releaseScratchpad(_ name: String) -> Bool {
         guard let id = catalog.window(forScratchpad: name),
               let slot = catalog.windowMap[id] else {
-            Log.debug("native: scratchpad --release \"\(name)\" — no such shelf")
+            log.debug("native: scratchpad --release \"\(name)\" — no such shelf")
             return false
         }
         let rect = activeDisplayRect()
@@ -85,7 +85,7 @@ extension NativeAdapter {
         } else {
             catalog.clearParkedState(of: id)
         }
-        Log.debug("native: scratchpad --release \"\(name)\" -> \(id.serverID)")
+        log.debug("native: scratchpad --release \"\(name)\" -> \(id.serverID)")
         reflowActive(rect: rect)
         eventContinuation.yield(.refreshNeeded)
         return true
@@ -122,7 +122,7 @@ extension NativeAdapter {
             guard let pid = catalog.pid(for: id) else { continue }
             parkAnchor(WindowRef(id: id, pid: pid))
         }
-        Log.debug("native: stack WS \(n1Based) "
+        log.debug("native: stack WS \(n1Based) "
             + "top=\(top.serverID) members=\(order.count) "
             + "rect=\(rect)")
     }
@@ -216,7 +216,7 @@ extension NativeAdapter {
                 AXGeom.setSize(ax, r.size)
                 applied += 1
             }
-            Log.debug("native: \(label) live applied=\(applied) "
+            log.debug("native: \(label) live applied=\(applied) "
                 + "skip=\(skip.count)")
             return
         }
@@ -245,7 +245,7 @@ extension NativeAdapter {
             AXGeom.setSize(ax, r.size)
             applied += 1
         }
-        Log.debug("native: \(label) "
+        log.debug("native: \(label) "
             + "frames=\(frames.count) applied=\(applied) "
             + "rect=\(rect)")
     }
@@ -260,7 +260,7 @@ extension NativeAdapter {
         guard let pid = catalog.pid(for: id) else {
             let msg = "closeWindow \(id.serverID): not in catalog "
                 + "(window may have just opened — try again)"
-            Log.debug("native: \(msg)")
+            log.debug("native: \(msg)")
             errorContinuation.yield(msg)
             return
         }
@@ -268,12 +268,12 @@ extension NativeAdapter {
                 for: CGWindowID(id.serverID), pid: pid_t(pid)) else {
             let msg = "closeWindow \(id.serverID): AX element "
                 + "unavailable (app may have died, or has no AX)"
-            Log.debug("native: \(msg)")
+            log.debug("native: \(msg)")
             errorContinuation.yield(msg)
             return
         }
         let pressed = AXGeom.closeButton(ax)
-        Log.debug("native: closeWindow \(id.serverID) "
+        log.debug("native: closeWindow \(id.serverID) "
             + "pressed=\(pressed)")
         if !pressed {
             errorContinuation.yield(
@@ -294,7 +294,7 @@ extension NativeAdapter {
         // the layout on the next reconcile (the AX deminiaturize/shown
         // event already nudged one). Memory: `facet-hide-reclaim-decisions`.
         guard let pid = catalog.pid(for: id) else {
-            Log.debug("native: revealWindow \(id.serverID): not in catalog")
+            log.debug("native: revealWindow \(id.serverID): not in catalog")
             return
         }
         // 1) Cmd+H app-hide → unhide the owning app (macOS has no
@@ -311,7 +311,7 @@ extension NativeAdapter {
             Window(id: id, pid: pid, appName: "", title: "",
                    isFocused: false, isFloating: false, frame: nil),
             backend: self)
-        Log.debug("native: revealWindow \(id.serverID) "
+        log.debug("native: revealWindow \(id.serverID) "
             + "(unhide + unminimize + focus)")
         eventContinuation.yield(.refreshNeeded)
     }
@@ -361,7 +361,7 @@ extension NativeAdapter {
             guard let id = focusedWindow() else { return }
             catalog.toggleFloat(id, focused: id, in: rect)
             let nowFloating = catalog.isFloating(id)
-            Log.debug("native: perform toggleFloat "
+            log.debug("native: perform toggleFloat "
                 + "\(id.serverID) → isFloating=\(nowFloating)")
             // Task 2: a user-toggled float lands centered on the active
             // display (current size preserved). Auto-floats (AX role,
@@ -410,7 +410,7 @@ extension NativeAdapter {
             // Log the *actual* post-state — setSticky no-ops for a
             // window not yet in `windowMap`, so the intended flag would
             // lie about the outcome.
-            Log.debug("native: perform toggleSticky "
+            log.debug("native: perform toggleSticky "
                 + "\(id.serverID) → isSticky=\(catalog.isSticky(id))")
             reflowActive(rect: rect, extra: extra)
         case .toggleOrientation:
@@ -421,7 +421,7 @@ extension NativeAdapter {
             guard catalog.mode(of: catalog.activeIndex) == StatefulMode.bsp,
                   let id = focusedWindow() else { return }
             catalog.toggleOrientation(of: id)
-            Log.debug("native: perform toggleOrientation "
+            log.debug("native: perform toggleOrientation "
                 + "\(id.serverID)")
             reflowActive(rect: rect)
         case .cycleStackNext, .cycleStackPrev:
@@ -436,7 +436,7 @@ extension NativeAdapter {
             } else {
                 let newTop = catalog.cycleStack(
                     workspace: catalog.activeIndex, direction: direction)
-                Log.debug("native: perform \(action) → newTop="
+                log.debug("native: perform \(action) → newTop="
                     + "\(newTop?.serverID.description ?? "nil")")
                 if newTop != nil {
                     applyStack(workspace: catalog.activeIndex, rect: rect)
@@ -449,7 +449,7 @@ extension NativeAdapter {
             guard let id = focusedWindow() else { return }
             let moved = catalog.promoteToMaster(
                 id, workspace: catalog.activeIndex)
-            Log.debug("native: perform promoteToMaster "
+            log.debug("native: perform promoteToMaster "
                 + "\(id.serverID) moved=\(moved)")
             if moved {
                 reflowActive(rect: rect)

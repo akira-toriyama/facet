@@ -946,13 +946,13 @@ behavioral gain). Role names were renamed Tailwind-style in Phase V
 
 ## Logging / observability
 
-### `Log.line`
+### `log.line`
 The **always-ON** logging function, for end-user operational events (AX
 focus mismatch, …).
 - **Don't call it:** info log, always-on log
 
-### `Log.debug`
-**Gated by the `debugMode` global** (set only when the `FACET_DEBUG`
+### `log.debug`
+**Gated by `log.debugEnabled`** (true only when the `FACET_DEBUG`
 environment variable exists). Used freely on Controller / Adapter /
 EventSource hot paths.
 - Output: `/tmp/facet.log` always + a stderr mirror only under

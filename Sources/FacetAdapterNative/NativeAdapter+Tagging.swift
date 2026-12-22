@@ -13,11 +13,11 @@ import FacetCore
 extension NativeAdapter {
     public func markFocusedWindow(_ name: String) -> Bool {
         guard let id = focusedWindow() else {
-            Log.debug("native: mark \"\(name)\" — no focused window")
+            log.debug("native: mark \"\(name)\" — no focused window")
             return false
         }
         catalog.setMark(name, to: id)
-        Log.debug("native: mark \"\(name)\" -> \(id.serverID)")
+        log.debug("native: mark \"\(name)\" -> \(id.serverID)")
         eventContinuation.yield(.refreshNeeded)   // repaint the badge
         return true
     }
@@ -25,7 +25,7 @@ extension NativeAdapter {
     public func focusMark(_ name: String) -> Bool {
         guard let id = catalog.window(forMark: name),
               let slot = catalog.windowMap[id] else {
-            Log.debug("native: focus-mark \"\(name)\" — unset / gone")
+            log.debug("native: focus-mark \"\(name)\" — unset / gone")
             return false
         }
         // Cross-WS jump: switch first (un-parks + tiles the target WS,
@@ -37,21 +37,21 @@ extension NativeAdapter {
         }
         guard let win = enumerateCGWindows().first(where: { $0.id == id })
         else {
-            Log.debug("native: focus-mark \"\(name)\" — window vanished")
+            log.debug("native: focus-mark \"\(name)\" — window vanished")
             return false
         }
         Focus.assert(win, backend: self)
-        Log.debug("native: focus-mark \"\(name)\" -> \(id.serverID) "
+        log.debug("native: focus-mark \"\(name)\" -> \(id.serverID) "
             + "WS \(slot.workspace)")
         return true
     }
 
     public func unmark(_ name: String) -> Bool {
         guard catalog.removeMark(name) else {
-            Log.debug("native: unmark \"\(name)\" — no such mark")
+            log.debug("native: unmark \"\(name)\" — no such mark")
             return false
         }
-        Log.debug("native: unmark \"\(name)\"")
+        log.debug("native: unmark \"\(name)\"")
         eventContinuation.yield(.refreshNeeded)   // repaint — badge gone
         return true
     }
@@ -104,11 +104,11 @@ extension NativeAdapter {
     ) -> Bool {
         guard windowTagReady(verb, name) else { return false }
         guard let id = explicitID ?? focusedWindow() else {
-            Log.debug("native: \(verb) \"\(name)\" — no focused window")
+            log.debug("native: \(verb) \"\(name)\" — no focused window")
             return false
         }
         guard mutate(&catalog, id) else {
-            Log.debug("native: \(verb) \"\(name)\" — rejected (no window / not present)")
+            log.debug("native: \(verb) \"\(name)\" — rejected (no window / not present)")
             return false
         }
         settleWindowRetag(id, logDetail: "\(verb) \"\(name)\" -> \(id.serverID)")
@@ -123,7 +123,7 @@ extension NativeAdapter {
     /// and `window --retag` (#228).
     private func settleWindowRetag(_ id: WindowID, logDetail: String) {
         applyLayout(workspace: catalog.activeIndex, rect: activeDisplayRect())
-        Log.debug("native: \(logDetail)")
+        log.debug("native: \(logDetail)")
         eventContinuation.yield(.refreshNeeded)
     }
 
@@ -136,7 +136,7 @@ extension NativeAdapter {
                                    new: String) -> WindowRetagResult {
         guard windowTagReady("retag", "\(old):\(new)") else { return .noFocus }
         guard let id = focusedWindow() else {
-            Log.debug("native: retag \"\(old)\"->\"\(new)\" — no focused window")
+            log.debug("native: retag \"\(old)\"->\"\(new)\" — no focused window")
             return .noFocus
         }
         switch catalog.retagWindow(id, old: old, new: new) {
@@ -145,13 +145,13 @@ extension NativeAdapter {
                 logDetail: "retag \"\(old)\"->\"\(new)\" -> \(id.serverID)")
             return .retagged
         case .noWindow:
-            Log.debug("native: retag — focused window \(id.serverID) unmanaged")
+            log.debug("native: retag — focused window \(id.serverID) unmanaged")
             return .noFocus
         case .oldUndefined:
-            Log.debug("native: retag \"\(old)\" — no such tag")
+            log.debug("native: retag \"\(old)\" — no such tag")
             return .oldUndefined
         case .vocabFull:
-            Log.debug("native: retag -> \"\(new)\" — vocabulary full")
+            log.debug("native: retag -> \"\(new)\" — vocabulary full")
             return .vocabFull
         }
     }
@@ -166,11 +166,11 @@ extension NativeAdapter {
     public func renameTag(_ old: String, to new: String) -> Bool {
         guard windowTagReady("rename-tag", "\(old):\(new)") else { return false }
         guard catalog.renameTagEverywhere(old, to: new) else {
-            Log.debug("native: rename-tag \"\(old)\"->\"\(new)\" — no window carried it")
+            log.debug("native: rename-tag \"\(old)\"->\"\(new)\" — no window carried it")
             return false
         }
         applyLayout(workspace: catalog.activeIndex, rect: activeDisplayRect())
-        Log.debug("native: rename-tag \"\(old)\"->\"\(new)\"")
+        log.debug("native: rename-tag \"\(old)\"->\"\(new)\"")
         eventContinuation.yield(.refreshNeeded)
         return true
     }
@@ -180,11 +180,11 @@ extension NativeAdapter {
     public func removeTag(_ name: String) -> Bool {
         guard windowTagReady("delete-tag", name) else { return false }
         guard catalog.removeTagEverywhere(name) else {
-            Log.debug("native: delete-tag \"\(name)\" — no window carried it")
+            log.debug("native: delete-tag \"\(name)\" — no window carried it")
             return false
         }
         applyLayout(workspace: catalog.activeIndex, rect: activeDisplayRect())
-        Log.debug("native: delete-tag \"\(name)\"")
+        log.debug("native: delete-tag \"\(name)\"")
         eventContinuation.yield(.refreshNeeded)
         return true
     }
@@ -194,7 +194,7 @@ extension NativeAdapter {
     /// line) when this mac desktop is hands-off.
     private func windowTagReady(_ verb: String, _ name: String) -> Bool {
         guard config.isMacDesktopManaged(ordinal: activeMacDesktopOrdinal) else {
-            Log.debug("native: \(verb) \"\(name)\" — unmanaged mac desktop")
+            log.debug("native: \(verb) \"\(name)\" — unmanaged mac desktop")
             return false
         }
         return true

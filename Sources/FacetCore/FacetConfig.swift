@@ -54,7 +54,7 @@ public struct FacetConfig: Sendable {
     /// wrote?" — as opposed to `schemaWarnings`, which is sill's STRUCTURAL
     /// "is this key spelled right?". A block can be schema-perfect and still be
     /// discarded whole (an isolate desktop with no `match`), which used to be
-    /// invisible: the drop reason went to `Log.line` and `config --validate`
+    /// invisible: the drop reason went to `log.line` and `config --validate`
     /// said "config valid" + exit 0. Recorded here, never acted on: the daemon
     /// LOGS every severity and boots regardless; only `--validate` promotes
     /// `.error` to exit 1. See `ConfigDiagnostic`.
@@ -308,7 +308,7 @@ public struct FacetConfig: Sendable {
     /// standardized forms — so `./config.toml`, `../facet/config.toml`, and a
     /// symlink alias all correctly match config.toml. Used by the snapshot
     /// self-write guards: a snapshot (`export-path`) must never target
-    /// config.toml (it would trip the ConfigWatcher → reload loop and breach
+    /// config.toml (it would trip the FileWatcher → reload loop and breach
     /// the read-only rule).
     public static func isSameFile(_ a: String, _ b: String) -> Bool {
         func canon(_ p: String) -> String {
@@ -554,7 +554,7 @@ public struct FacetConfig: Sendable {
     /// for an unset key. Numeric range-clamps (gaps, cell counts) are
     /// bounds, not typos, so they're intentionally excluded.
     ///
-    /// Call once per load (the server logs each via `Log.line` at
+    /// Call once per load (the server logs each via `log.line` at
     /// startup + hot-reload) — never from an `effective*` accessor,
     /// which runs every refresh tick.
     public func unknownValueWarnings() -> [String] {

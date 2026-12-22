@@ -24,7 +24,7 @@ extension NativeAdapter {
         let oldMode = catalog.mode(of: target)
         let applied = catalog.setMode(workspace: target,
                                       to: mode, in: rect)
-        Log.debug("native: setLayoutMode WS \(target) -> \(applied)")
+        log.debug("native: setLayoutMode WS \(target) -> \(applied)")
         if target == catalog.activeIndex {
             // Frame E Phase 2: animate the reflow only between all-visible
             // layouts. stack parks members (windows appear / disappear),
@@ -56,7 +56,7 @@ extension NativeAdapter {
     ///      we don't notify it from here.)
     @MainActor
     func handleDisplayReconfigure() {
-        Log.debug("native: handleDisplayReconfigure")
+        log.debug("native: handleDisplayReconfigure")
         // P6: NSScreen is main-only, so read the display frames HERE (a
         // value snapshot), then do ALL catalog work + AX on `cliQueue` —
         // the single catalog serialization point. The fired-on-main
@@ -107,7 +107,7 @@ extension NativeAdapter {
                 rescued += 1
             }
             if rescued > 0 {
-                Log.debug("native: reconfig rescued \(rescued) "
+                log.debug("native: reconfig rescued \(rescued) "
                     + "anchor-parked window(s)")
             }
             self.eventContinuation.yield(.refreshNeeded)
@@ -122,7 +122,7 @@ extension NativeAdapter {
         let mode = catalog.mode(of: catalog.activeIndex)
         guard mode == StatefulMode.bsp || mode == StatefulMode.stack
                 || LayoutRegistry.engine(named: mode) != nil else {
-            Log.debug("native: retile noop "
+            log.debug("native: retile noop "
                 + "(WS \(catalog.activeIndex) is \(mode))")
             return
         }
@@ -143,12 +143,12 @@ extension NativeAdapter {
         // bsp split ratios are fixed at 0.5 today. No knob → nothing
         // to reset. Skip the re-tile when already at the baseline.
         guard hasMasterKnob(catalog.activeIndex) else {
-            Log.debug("native: balance noop "
+            log.debug("native: balance noop "
                 + "(WS \(catalog.activeIndex) has no master knob)")
             return
         }
         guard catalog.resetParams(workspace: catalog.activeIndex) else {
-            Log.debug("native: balance noop (already at baseline)")
+            log.debug("native: balance noop (already at baseline)")
             return
         }
         reflowActive(rect: activeDisplayRect())
@@ -157,7 +157,7 @@ extension NativeAdapter {
     public func rotateActiveWorkspace(degrees: Int) {
         guard catalog.rotateTree(workspace: catalog.activeIndex,
                                  degrees: degrees) else {
-            Log.debug("native: rotate noop "
+            log.debug("native: rotate noop "
                 + "(WS \(catalog.activeIndex) not bsp / unchanged)")
             return
         }
@@ -169,7 +169,7 @@ extension NativeAdapter {
             axis == .horizontal ? .horizontal : .vertical
         guard catalog.mirrorTree(workspace: catalog.activeIndex,
                                  axis: treeAxis) else {
-            Log.debug("native: mirror noop "
+            log.debug("native: mirror noop "
                 + "(WS \(catalog.activeIndex) not bsp / unchanged)")
             return
         }

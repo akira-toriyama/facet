@@ -51,7 +51,7 @@ public enum AX {
                 app, kAXWindowsAttribute as CFString, &wr) == .success,
             let wins = wr as? [AXUIElement]
         else {
-            Log.line("focus pid=\(window.pid) wsid=\(window.id.serverID): "
+            log.line("focus pid=\(window.pid) wsid=\(window.id.serverID): "
                 + "no AX windows -> activate only")
             activate(pid: window.pid)
             return false
@@ -81,7 +81,7 @@ public enum AX {
                 }
             }
         }
-        Log.line(
+        log.line(
             "focus pid=\(window.pid) wsid=\(window.id.serverID) "
             + "title=\"\(window.title)\" symOK=\(symOK) "
             + "wins=\(wins.count) match=\(matchBy)")
@@ -114,7 +114,7 @@ public enum AX {
         // Cross-app hand-off (cooperative activation; see activateFront).
         // Off-main here, so hop to the main actor for NSApp / NSWorkspace.
         Task { @MainActor in activateFront(pid: window.pid) }
-        Log.debug("focus applied main+raise+activate "
+        log.debug("focus applied main+raise+activate "
             + "pid=\(window.pid) wsid=\(window.id.serverID)")
         return true
     }

@@ -673,7 +673,7 @@ extension FacetConfig {
         let baseDir = (path as NSString).deletingLastPathComponent
         let snapshotPath = resolvePath(rawExport, relativeTo: baseDir)
         guard !isSameFile(snapshotPath, path) else {
-            Log.line("config: [config] export-path must differ from config.toml "
+            log.line("config: [config] export-path must differ from config.toml "
                 + "— auto-promote skipped")
             return fresh
         }
@@ -700,10 +700,10 @@ extension FacetConfig {
         do {
             try data.write(to: URL(fileURLWithPath: realConfigPath), options: .atomic)
         } catch {
-            Log.line("config: auto-promote could not write \(realConfigPath): \(error)")
+            log.line("config: auto-promote could not write \(realConfigPath): \(error)")
             return fresh                       // fail-soft on unwritable config
         }
-        Log.debug("config: auto-promoted \(snapshotPath) → \(realConfigPath)")
+        log.debug("config: auto-promoted \(snapshotPath) → \(realConfigPath)")
         return load(path: path)                // read #2 — the promoted config (via the link)
     }
 

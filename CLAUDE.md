@@ -71,6 +71,9 @@ facet は、swift app family の共有ライブラリに乗っている（計画
   - `ConfigSchema` — 1 つの宣言的な `Spec` が、config.toml の decode と、
     `config --emit-schema`（taplo の補完）と、`config --validate` を動かす（sill 1.29.0 の bridge、
     t-0029）→ この 3 つはずれようがない。
+  - `LogKit`（純粋）— 2 段の logger。facet 全体の `log` の実体（*ログ* の節を見る）。
+  - `FileWatch` — config.toml の hot reload（`FileWatcher`）。[Main.swift](Sources/FacetApp/Main.swift) が、
+    最初の読み込みより前に始める。
   - `ThemeKit`（AppKit の widget）— `ThemedTextField` は、tree の打ち込んで絞り込む検索欄である
     （facet-3。host の key monitor が、その生きた `isComposing` / `focus()` のハンドルを必要とする）。
   - `ThemeKitUI`（SwiftUI の widget）— SwiftUI への移行（#448 tree / #456 grid / #457 rail）からの、
@@ -407,16 +410,17 @@ FACET_DEBUG=1 .build/release/facet 2>&1 | tee /tmp/facet-bug-$(date +%H%M%S).log
 
 ### ログ
 
-- **`Log` は `FacetCore` にある**。adapter と view の module の両方が、層の規則を破らずに呼べるように
-  するためである。関数は 2 つ: ``Log.line``（常に有効。AX の focus の食い違いのような、利用者に見える運用上の
-  イベント用）と、``Log.debug``（全体変数 ``debugMode`` で制御する。起動時に環境変数 ``FACET_DEBUG`` から設定
-  する — run.sh はこれを設定する。brew / 素の ``open Facet.app`` は静かなまま）。
+- **`log` は sill の `LogKit` の `Log` で、`FacetCore` の [Logging.swift](Sources/FacetCore/Logging.swift) に
+  ある**。adapter と view の module の両方が、層の規則を破らずに呼べるようにするためである。関数は 2 つ:
+  ``log.line``（常に有効。AX の focus の食い違いのような、利用者に見える運用上のイベント用）と、``log.debug``
+  （環境変数 ``FACET_DEBUG`` があるときだけ有効。run.sh はこれを設定する。brew / 素の ``open Facet.app`` は
+  静かなまま）。
 - **どちらも `/tmp/facet.log` に書く**。``FACET_DEBUG`` は stderr にも写すので、foreground の利用者は
   イベントをその場で見られ、不具合の報告では ``2>&1 | tee bug.log`` で取れる。debug でない実行は stderr に
   出さないので、background の ``facet &`` が、起動した shell を汚さない。
-- **``Log.debug`` を惜しまず使う**。場所は Controller / Adapter / EventSource の hot path である。無効のときの
-  費用は、bool の判定 1 回である。view の側の handler（mouseMoved など）には入れない — 頻繁すぎて、gate が
-  あっても役に立たない。
+- **``log.debug`` を惜しまず使う**。場所は Controller / Adapter / EventSource の hot path である。無効のときの
+  費用は、bool の判定 1 回である（メッセージは autoclosure なので、組み立てない）。view の側の handler
+  （mouseMoved など）には入れない — 頻繁すぎて、gate があっても役に立たない。
 
 ### 設定
 
@@ -455,7 +459,7 @@ FACET_DEBUG=1 .build/release/facet 2>&1 | tee /tmp/facet-bug-$(date +%H%M%S).log
     答えることだけが仕事のツールなので、desktop を捨てておいて「config valid」と言うのは嘘だった。
 
   decode の経路を足すときは、1 つの規則で分類する: **書いたのに失われた → `.error`。値を clamp した →
-  `.warning`。** decoder は報告し、自分では `Log.line` しない（それでは `FACET_DEBUG` のときに stderr に届く
+  `.warning`。** decoder は報告し、自分では `log.line` しない（それでは `FACET_DEBUG` のときに stderr に届く
   だけである。黙ってしまったのは、そのせいだった）。
 - **廃止したキーは、黙らずに DROP する — フィールドを消すことは、キーを廃止することではない**（t-6rbc）。
   - 未知の TOML のキーを、decode は無視する。だから、model から消しただけのキーは、ユーザーのファイルからは

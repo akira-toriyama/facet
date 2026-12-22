@@ -25,7 +25,7 @@ extension Controller {
     // focus working (#66). The panel then settles back to passive.
 
     func enterActive() {
-        Log.debug("enterActive")
+        log.debug("enterActive")
         setHidden(false)                           // ensure visible
         // kbMonitor was already installed by setHidden(false); its own
         // `panel.isKeyWindow` guard keeps it inert until we take key
@@ -46,7 +46,7 @@ extension Controller {
     }
 
     func exitActive(restore: Bool) {
-        Log.debug("exitActive restore=\(restore) wasKbNav=\(treeKbNav)")
+        log.debug("exitActive restore=\(restore) wasKbNav=\(treeKbNav)")
         // Don't remove kbMonitor here — it stays installed for the whole
         // session so `s` / nav fire the moment facet is key again (a new
         // `--view tree` show, or the Desktop-header menu's
@@ -590,7 +590,7 @@ extension Controller {
     /// third context-menu surface (panel ▸ workspace ▸ window). Search is
     /// always offered. Each entry self-activates facet via its callback.
     func showDesktopMenu(at scr: NSPoint) {
-        Log.debug("desktopMenu at (\(Int(scr.x)),\(Int(scr.y)))")
+        log.debug("desktopMenu at (\(Int(scr.x)),\(Int(scr.y)))")
         ViewContextMenu.showDesktop(
             at: scr,
             palette: treePaletteBox.pal,

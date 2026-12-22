@@ -58,6 +58,7 @@
 // liveness, and the ``main()`` entry.
 
 import AppKit
+import FileWatch
 import FacetCore
 import FacetAccessibility
 import FacetAdapterNative
@@ -164,15 +165,6 @@ enum FacetApp {
         // Help / version short-circuit everything else.
         if argv.contains("--help") { printHelp() }
         if argv.contains("--version") { printVersion() }
-
-        // Set debug mode first so any subsequent code path (incl.
-        // the validators that fire from client mode) can use
-        // ``Log.debug``. Read from the ``FACET_DEBUG`` env var (set
-        // by run.sh) — there is no CLI flag, so a brew / raw
-        // ``open Facet.app`` launch stays quiet by default.
-        if ProcessInfo.processInfo.environment["FACET_DEBUG"] != nil {
-            debugMode = true
-        }
 
         // Two-pass: collect all flags first so the dispatch below
         // is order-independent (e.g. ``--view tree --theme dracula``
@@ -381,6 +373,19 @@ enum FacetApp {
         // sibling, so no reload churn). Best-effort — never blocks start.
         FacetConfig.installSchema()
 
+        // Hot reload, armed BEFORE the first load: the watcher's baseline is
+        // the file as it is now, so a save landing between the two is a
+        // reload instead of being lost. Its events are delivered on the main
+        // queue, which nothing services before `app.run()`, so `controller`
+        // is set by the time one arrives. An auto-promote below is such a
+        // save too; it costs one reload of the config just loaded.
+        var controller: Controller?
+        let configWatcher = FileWatcher(
+            path: FacetConfig.defaultPath,
+            trace: { log.line("config-watch: \($0)") },
+            onChange: { controller?.reloadConfig() })
+        configWatcher.start()
+
         // Auto-promote (t-hdxb): if the user opted in and a newer snapshot
         // exists, it overwrites config.toml here (the one sanctioned write)
         // before we read. Otherwise identical to `load()`. Startup-only —
@@ -422,13 +427,14 @@ enum FacetApp {
         if let legacy = ProcessInfo.processInfo
             .environment["FACET_BACKEND"], !legacy.isEmpty
         {
-            Log.line("FACET_BACKEND=\(legacy) is no longer used "
+            log.line("FACET_BACKEND=\(legacy) is no longer used "
                 + "(v2.0 retired the rift adapter; native is "
                 + "the only backend) — safe to unset")
         }
         let backend: any WindowBackend = NativeAdapter(config: cfg)
-        let controller = Controller(backend: backend, config: cfg)
-        controller.start()
+        let server = Controller(backend: backend, config: cfg)
+        controller = server
+        server.start()
 
         // Graceful-quit window rescue (mechanism ①): the delegate's
         // `applicationShouldTerminate` restores parked windows before the
@@ -436,7 +442,7 @@ enum FacetApp {
         // delegate for the process lifetime — this `let` lives until
         // `app.run()` returns (i.e. until quit). See FacetAppDelegate.
         let appDelegate = FacetAppDelegate()
-        appDelegate.controller = controller
+        appDelegate.controller = server
         app.delegate = appDelegate
 
         // facet always boots in agent-only mode: no panel, no overlay,
@@ -449,9 +455,10 @@ enum FacetApp {
         // only do so PASSIVELY — facet must not steal focus the instant
         // it starts — which made it keyboard-dead; removing it dissolves
         // that whole class of bug. See memory config-default-behavior.)
-        controller.setHidden(true)
+        server.setHidden(true)
 
-        app.run()
+        // Releasing a FileWatcher stops it, and nothing else holds this one.
+        withExtendedLifetime(configWatcher) { app.run() }
     }
 
     /// Install a minimal main menu (App + Edit) at startup.

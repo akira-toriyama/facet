@@ -36,7 +36,6 @@ final class Controller: NSObject {
     /// extension (Controller+ConfigPersistence.swift) can resolve the snapshot
     /// target against its directory.
     let configPath: String
-    private var configWatcher: ConfigWatcher?
     let panelHost: PanelHost
 
     /// Phase δ: panel-side response to display reconfigure
@@ -442,7 +441,7 @@ final class Controller: NSObject {
         }
         // Hover → thumbnail previews.
         panelHost.onHoverRow = { [weak self] id in
-            Log.debug("tree hover \(id.map { String(describing: $0) } ?? "none")")
+            log.debug("tree hover \(id.map { String(describing: $0) } ?? "none")")
             self?.treeHoverID = id
             self?.previewTargetChanged()
         }
@@ -506,7 +505,7 @@ final class Controller: NSObject {
 
     private func handlePanelKeyChange(isKey: Bool) {
         if isKey {
-            Log.debug("panelKey gained (kbNav=\(treeKbNav))")
+            log.debug("panelKey gained (kbNav=\(treeKbNav))")
             if !treeKbNav {
                 treeKbNav = true
                 previewTargetChanged()
@@ -530,7 +529,7 @@ final class Controller: NSObject {
                 // common trigger: the OS strips key from the shared
                 // `.canJoinAllSpaces` panel. Settle CLEANLY to passive (R12 /
                 // Tommy: facet must NOT auto-grab focus on a switch).
-                Log.debug("panelKey lost (kbNav-active) → passive")
+                log.debug("panelKey lost (kbNav-active) → passive")
                 treeKbNav = false
                 panelHost.isSearching = false    // search dies with nav
                 // Fold the SwiftUI nav state like `exitActive` does — this
@@ -569,7 +568,7 @@ final class Controller: NSObject {
     /// in the sense that calling it twice will leak the previous
     /// event task — don't.
     func start() {
-        Log.debug("controller start")
+        log.debug("controller start")
         logConfigWarnings()
         eventTask = Task { [weak self] in
             guard let self else { return }
@@ -611,7 +610,6 @@ final class Controller: NSObject {
         writeStatus([])     // touch the files so `facet query` /
         writeQuery()        // `facet query --windows` work even before
                             // the first backend reply
-        installConfigWatcher()
         installDisplayObserver()
         installSpaceChangeObserver()
         installRealWindowDrag()
@@ -647,7 +645,7 @@ final class Controller: NSObject {
     func restoreParkedThenExit() {
         guard !isQuitting else { return }
         isQuitting = true
-        Log.debug("controller: graceful quit — restoring parked windows then exit")
+        log.debug("controller: graceful quit — restoring parked windows then exit")
         pollTimer?.invalidate()
         eventTask?.cancel()
         errorTask?.cancel()
@@ -660,18 +658,6 @@ final class Controller: NSObject {
             bk.restoreAllParked()
             exit(0)
         }
-    }
-
-    /// Spin up the FS watcher on ~/.config/facet/config.toml so
-    /// edits land without requiring `facet --reload`. Both the
-    /// watcher (A path) and the DNC `reload` command (B path)
-    /// converge on `reloadConfig()`.
-    private func installConfigWatcher() {
-        configWatcher = ConfigWatcher(path: configPath) {
-            [weak self] in
-            MainActor.assumeIsolated { self?.reloadConfig() }
-        }
-        configWatcher?.start()
     }
 
     /// Phase δ: panel-side reconfigure handler. Fires once
@@ -717,7 +703,7 @@ final class Controller: NSObject {
         guard panelHost.isVisible else { return }
         let ordinal = currentMacDesktopOrdinal()
         guard !config.isMacDesktopManaged(ordinal: ordinal) else { return }
-        Log.debug("space-switch fast-path: unmanaged mac desktop "
+        log.debug("space-switch fast-path: unmanaged mac desktop "
             + "\(ordinal.map(String.init) ?? "nil") → hide tree")
         panelHost.hide()
     }
@@ -804,7 +790,7 @@ final class Controller: NSObject {
         // Rather than silently half-apply, say so LOUD so the user restarts to
         // pick it up (Fail-Fast; the live layout is left untouched). t-63h2.
         for ord in config.desktopTypeFlips(against: fresh) {
-            Log.line("config: [desktop.\(ord)] type changed "
+            log.line("config: [desktop.\(ord)] type changed "
                 + "\(config.desktopType(ordinal: ord)?.rawValue ?? "none") → "
                 + "\(fresh.desktopType(ordinal: ord)?.rawValue ?? "none") — "
                 + "restart facet to apply (hot-reload keeps the current layout)")
@@ -813,7 +799,7 @@ final class Controller: NSObject {
         backend.updateConfig(fresh)   // hot-reload the backend's copy
         for ord in staleIsolateLabelOrdinals {
             isolateLabelOverride.removeValue(forKey: ord)
-            Log.debug("reload: dropped stale isolate label override for desktop \(ord)")
+            log.debug("reload: dropped stale isolate label override for desktop \(ord)")
         }
         for ord in staleIsolateOrdinals {
             isolateMatchOverride.removeValue(forKey: ord)
@@ -823,7 +809,7 @@ final class Controller: NSObject {
             runBackendCommand { bk in
                 bk.setIsolateMatch("", ordinal: ord); return nil
             }
-            Log.debug("reloadConfig: [desktop.\(ord)] match edited — "
+            log.debug("reloadConfig: [desktop.\(ord)] match edited — "
                 + "dropped the session --match override")
         }
         logConfigWarnings()
@@ -832,7 +818,7 @@ final class Controller: NSObject {
         applyPetsFromConfig()
         let newTheme = config.effectiveTheme
         let newPrev = config.effectiveTreePreviewMode
-        Log.debug("reloadConfig: theme=\(oldTheme)→\(newTheme) "
+        log.debug("reloadConfig: theme=\(oldTheme)→\(newTheme) "
             + "preview-mode=\(oldPrev)→\(newPrev)")
         // PR-B: re-resolve all three surface palettes. resolveSurfacePalettes
         // re-rolls only the surfaces whose source changed, so an unrelated
@@ -865,22 +851,22 @@ final class Controller: NSObject {
 
     /// Surface any named-enum config value that silently clamped to a
     /// default (e.g. a layout name carried across a breaking rename:
-    /// `tall` → `master-left` now degrades to `float`). `Log.line` —
+    /// `tall` → `master-left` now degrades to `float`). `log.line` —
     /// always on, so brew / plain `open Facet.app` users see it too,
     /// not just `FACET_DEBUG` runs. Fired once per load (startup +
     /// hot-reload), never from the per-tick `effective*` accessors.
     private func logConfigWarnings() {
-        for warning in config.unknownValueWarnings() { Log.line(warning) }
-        for v in config.schemaWarnings { Log.line("config: \(v.message)") }   // A1
+        for warning in config.unknownValueWarnings() { log.line(warning) }
+        for v in config.schemaWarnings { log.line("config: \(v.message)") }   // A1
         // t-r5yz: the semantic drops (a discarded `[desktop.N]`, a dropped
         // `[[rule]]`, …). The DAEMON logs every severity and boots regardless —
         // a broken config never refuses to start. Only `config --validate`
         // promotes `.error` to a non-zero exit; severity is data, not control
-        // flow. (The decoders no longer `Log.line` for themselves, so this is
+        // flow. (The decoders no longer `log.line` for themselves, so this is
         // the single place they surface — which also means bootstrap's double
         // `load` no longer double-logs them.)
         for d in config.diagnostics {
-            Log.line("config \(d.severity.rawValue): \(d.message)")
+            log.line("config \(d.severity.rawValue): \(d.message)")
         }
     }
 
@@ -896,7 +882,7 @@ final class Controller: NSObject {
                                         against previous: inout [String]) {
         guard diagnostics != previous else { return }
         previous = diagnostics
-        for d in diagnostics { Log.line(prefix + d) }
+        for d in diagnostics { log.line(prefix + d) }
     }
 
     // MARK: - Per-surface palette resolution (PR-B)
@@ -1084,23 +1070,23 @@ final class Controller: NSObject {
         // snap the window back to its slot mid-drag. The drop commit (or
         // the next refresh after release) re-tiles to the final layout.
         if realWindowDrag?.inProgress == true {
-            Log.debug("refresh skipped (real-window drag in progress)")
+            log.debug("refresh skipped (real-window drag in progress)")
             return
         }
         // P6: don't reconcile mid-slide — a reconcile-triggered re-tile
         // would AX-fight the in-flight cosmetic tween. The slide's settle
         // yields a fresh refresh when it lands.
         if backend.isAnimating {
-            Log.debug("refresh skipped (slide animation in progress)")
+            log.debug("refresh skipped (slide animation in progress)")
             return
         }
-        Log.debug("refresh dispatch")
+        log.debug("refresh dispatch")
         let bk = backend
         cliQueue.async {
             let wss = bk.workspaces()
             // Fill in titles the backend left blank (AX, off-main).
             let titles = AXTitles.resolve(wss)
-            Log.debug("refresh fetched wss=\(wss.count) titles=\(titles.count)")
+            log.debug("refresh fetched wss=\(wss.count) titles=\(titles.count)")
             DispatchQueue.main.async { [weak self] in
                 MainActor.assumeIsolated {
                     self?.apply(wss, titles)
@@ -1195,7 +1181,7 @@ final class Controller: NSObject {
         // Instrument a real mac-desktop ordinal change (read against the OLD
         // baseline so the log shows the transition).
         if macDesktopSwapped {
-            Log.debug("apply: mac-desktop swap "
+            log.debug("apply: mac-desktop swap "
                 + "\(lastRenderedMacDesktopOrdinal.map(String.init) ?? "nil")"
                 + "→\(macDesktopOrdinal.map(String.init) ?? "nil")")
         }
@@ -1216,11 +1202,11 @@ final class Controller: NSObject {
         // only surface an isolate desktop keeps.
         if isIsolateDesktop {
             if isGridVisible {
-                Log.debug("isolate desktop: tearing down the travelling grid")
+                log.debug("isolate desktop: tearing down the travelling grid")
                 hideGrid()
             }
             if isRailVisible {
-                Log.debug("isolate desktop: tearing down the travelling rail")
+                log.debug("isolate desktop: tearing down the travelling rail")
                 hideRail()
             }
         }
@@ -1365,7 +1351,7 @@ final class Controller: NSObject {
             let ids = Array(Set(stale))
             for id in ids { wp.invalidate(id) }   // all surfaces; tree = lazy
             pushFreshThumbnails(ids, wp)          // no-op if no overview open
-            Log.debug("preview-refresh: \(ids.count) window(s) "
+            log.debug("preview-refresh: \(ids.count) window(s) "
                 + "(switch=\(newActive?.index != prevActive))")
         }
         // The tree is the only view `userHidden` speaks for; everything above
@@ -1439,7 +1425,7 @@ final class Controller: NSObject {
         // the old mac desktop), and gives way to the first different one.
         if loadingSkeleton.settle(
             on: panelHost.treeVM.shownContent(macDesktop: macDesktopOrdinal)) {
-            Log.debug("tree: skeleton cleared (new content loaded)")
+            log.debug("tree: skeleton cleared (new content loaded)")
         }
         panelHost.setSkeletonVisible(loadingSkeleton.isShown)
         panelHost.setHandleOrdinal(macDesktopOrdinal)
@@ -1455,7 +1441,7 @@ final class Controller: NSObject {
         // `isShown` guards the held mid-switch applies.
         if loadingWantsActive, !loadingSkeleton.isShown {
             loadingWantsActive = false
-            Log.debug("apply: loading settled → enterActive (deferred kb-nav)")
+            log.debug("apply: loading settled → enterActive (deferred kb-nav)")
             enterActive()
         }
     }
@@ -1498,7 +1484,7 @@ final class Controller: NSObject {
                 lastError: lastError,
                 timestamp: ISO8601DateFormatter().string(from: Date()))
             do { try snap.write() } catch {
-                Log.debug("writeStatus failed: \(error)")
+                log.debug("writeStatus failed: \(error)")
             }
         }
     }
@@ -1532,7 +1518,7 @@ final class Controller: NSObject {
             let states = bk.queryFacetStates()
             let entries = bk.queryEntries(facetStates: states)
             do { try WindowQuery.write(entries) }
-            catch { Log.debug("writeQuery failed: \(error)") }
+            catch { log.debug("writeQuery failed: \(error)") }
         }
     }
 
@@ -1549,12 +1535,12 @@ final class Controller: NSObject {
     func setError(_ message: String) {
         let ts = ISO8601DateFormatter().string(from: Date())
         lastError = "\(message) at \(ts)"
-        Log.line("error: \(lastError ?? "")")
+        log.line("error: \(lastError ?? "")")
         writeStatus(lastWorkspaces)
     }
 
     func setHidden(_ hide: Bool) {
-        Log.debug("setHidden hide=\(hide)")
+        log.debug("setHidden hide=\(hide)")
         userHidden = hide
         if hide {
             loadingWantsActive = false   // a hide cancels a pending loading-activate
@@ -1593,7 +1579,7 @@ extension Controller {
     /// Header double-click: reset the panel to its `[tree]` config
     /// geometry, or the built-in default when none is configured.
     func resetPanelGeometry() {
-        Log.debug("panel geometry reset (\(config.effectiveTreeGeometry == nil ? "default" : "[tree]"))")
+        log.debug("panel geometry reset (\(config.effectiveTreeGeometry == nil ? "default" : "[tree]"))")
         if let g = config.effectiveTreeGeometry {
             panelHost.setExplicitFrame(g)
         } else {
@@ -1613,7 +1599,7 @@ extension Controller {
     // -- Focus
 
     func focusWindow(_ window: Window, postSwitch: Bool) {
-        Log.debug("focusWindow id=\(window.id.serverID) "
+        log.debug("focusWindow id=\(window.id.serverID) "
             + "pid=\(window.pid) postSwitch=\(postSwitch)")
         cliQueue.async { [bk = backend] in
             if postSwitch {
@@ -1642,7 +1628,7 @@ extension Controller {
         cliQueue.async {
             if needSwitch { bk.switchWorkspace(toIndex: ws) }
             let ok = Focus.assertBlocking(window, backend: bk)
-            Log.debug("runWindowOps ws=\(ws) needSwitch=\(needSwitch) "
+            log.debug("runWindowOps ws=\(ws) needSwitch=\(needSwitch) "
                 + "target=\(window.id.serverID) focusConfirmed=\(ok) "
                 + "ops=\(ops.count)")
             for a in ops { bk.perform(a); usleep(120_000) }

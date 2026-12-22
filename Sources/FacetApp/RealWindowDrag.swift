@@ -116,7 +116,7 @@ final class RealWindowDragMonitor {
             grabFrame = dragged.flatMap { id in
                 t.first { $0.id == id }?.frame } ?? .zero
             dragging = false
-            Log.debug("rwdrag grab "
+            log.debug("rwdrag grab "
                 + "\(dragged.map { String($0.serverID) } ?? "none") "
                 + "at=(\(Int(liftQuartz.x)),\(Int(liftQuartz.y)))")
         case .leftMouseDragged:
@@ -294,7 +294,7 @@ extension Controller {
                 // Settle: full reflow (incl. the dragged window) snaps it
                 // onto its freshly-computed slot, ≈ where the user left it.
                 bk.resizeWindow(dragged, to: live, reflowDragged: true)
-                Log.debug("rwdrag resize settle dragged=\(dragged.serverID)")
+                log.debug("rwdrag resize settle dragged=\(dragged.serverID)")
             } else {
                 // A feature-1 move. Only commit a drop when the window genuinely
                 // moved (origin travelled) — or when its frame couldn't be
@@ -314,7 +314,7 @@ extension Controller {
                         bk.insertWindow(decision.dragged, beside: decision.target,
                                         edge: edge)
                     }
-                    Log.debug("rwdrag commit \(decision.zone) "
+                    log.debug("rwdrag commit \(decision.zone) "
                         + "dragged=\(dragged.serverID) "
                         + "target=\(decision.target.serverID)")
                 }
@@ -368,7 +368,7 @@ extension Controller {
                     // VM, t-yv9m: the veil stayed after every drop).
                     guard let drag = self.realWindowDrag, drag.inProgress,
                           drag.gesture == gesture else {
-                        Log.debug("rwdrag: a prediction landed after the release — dropped")
+                        log.debug("rwdrag: a prediction landed after the release — dropped")
                         return
                     }
                     self.paintPrediction(decision, prediction)

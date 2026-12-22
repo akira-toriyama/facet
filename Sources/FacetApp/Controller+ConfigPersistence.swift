@@ -55,11 +55,11 @@ extension Controller {
         let baseDir = (configPath as NSString).deletingLastPathComponent
         let snapshotPath = FacetConfig.resolvePath(rawExport, relativeTo: baseDir)
         // Never write the snapshot onto config.toml — that would trip the
-        // ConfigWatcher → reloadConfig loop (and violate the read-only rule).
+        // FileWatcher → reloadConfig loop (and violate the read-only rule).
         // Canonical same-file compare so `./config.toml` / `../facet/config.toml`
         // / a symlink alias can't slip past a raw-string check.
         guard !FacetConfig.isSameFile(snapshotPath, configPath) else {
-            Log.line("config: [config] export-path must differ from config.toml "
+            log.line("config: [config] export-path must differ from config.toml "
                 + "— auto-export skipped")
             return
         }
@@ -68,16 +68,16 @@ extension Controller {
         cliQueue.async {
             guard let text = try? String(contentsOfFile: cfgPath, encoding: .utf8)
             else {
-                Log.debug("config: auto-export could not read \(cfgPath)")
+                log.debug("config: auto-export could not read \(cfgPath)")
                 return
             }
             let rendered = ConfigSnapshot.render(configText: text, overrides: overrides)
             do {
                 try rendered.write(toFile: snapshotPath, atomically: true,
                                    encoding: .utf8)
-                Log.debug("config: auto-exported snapshot → \(snapshotPath)")
+                log.debug("config: auto-exported snapshot → \(snapshotPath)")
             } catch {
-                Log.line("config: auto-export could not write \(snapshotPath): "
+                log.line("config: auto-export could not write \(snapshotPath): "
                     + "\(error)")
             }
         }

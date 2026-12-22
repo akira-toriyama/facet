@@ -26,7 +26,7 @@ extension Controller {
 
     func showRail(edge: RailEdge? = nil) {
         let edge = edge ?? config.effectiveRailEdge
-        Log.debug("showRail request (isVisible=\(isRailVisible) edge=\(edge.rawValue))")
+        log.debug("showRail request (isVisible=\(isRailVisible) edge=\(edge.rawValue))")
         if isRailVisible { return }
         guard let scr = NSScreen.main else { return }
         // No snapshot yet (cold start): fetch, apply, then re-enter with the
@@ -119,7 +119,7 @@ extension Controller {
     }
 
     func hideRail() {
-        Log.debug("hideRail")
+        log.debug("hideRail")
         guard let overlay = railOverlay else { return }
         if let m = railKbMonitor { NSEvent.removeMonitor(m); railKbMonitor = nil }
         if let m = railScrollMonitor { NSEvent.removeMonitor(m); railScrollMonitor = nil }

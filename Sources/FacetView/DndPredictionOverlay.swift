@@ -43,7 +43,7 @@ public final class DndPredictionOverlay {
         let slots = dndPredictionSlots(frames: frames, dragged: dragged,
                                        affected: affected, overlayFrame: screen)
         if !shell.isVisible {
-            Log.debug("dndOverlay show slots=\(slots.count) frame=\(screen)")
+            log.debug("dndOverlay show slots=\(slots.count) frame=\(screen)")
         }
         shell.rootView = DndPredictionView(
             slots: slots,

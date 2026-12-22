@@ -441,7 +441,7 @@ public protocol WindowBackend: Sendable {
     ///
     /// Single-subscriber, same lifetime as `events`. Adapters
     /// only push messages a *user* could act on — internal
-    /// debugging chatter belongs in `Log.debug` instead.
+    /// debugging chatter belongs in `log.debug` instead.
     var errors: AsyncStream<String> { get }
 
     /// True while a cosmetic slide animation is in flight (P6). The

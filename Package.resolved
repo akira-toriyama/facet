@@ -6,8 +6,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/akira-toriyama/sill.git",
       "state" : {
-        "revision" : "146daaeb15ff5f238e161896f9d329d65444e11d",
-        "version" : "10.4.0"
+        "revision" : "1620f836c5296fd18576d4895d44f1f359aafd60",
+        "version" : "10.4.1"
       }
     },
     {

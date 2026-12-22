@@ -45,7 +45,7 @@ public final class SCKWindowCapture: WindowCapturing {
         if inflight.contains(id) {
             // The capture already running for this window answers only
             // its own caller, so this request gets nothing.
-            Log.debug("capture wid=\(id.serverID): already in flight, request dropped")
+            log.debug("capture wid=\(id.serverID): already in flight, request dropped")
             return
         }
         inflight.insert(id)
@@ -63,7 +63,7 @@ public final class SCKWindowCapture: WindowCapturing {
                 guard let scw = content.windows.first(where: {
                     Int($0.windowID) == id.serverID
                 }) else {
-                    Log.debug("capture wid=\(id.serverID): not in the shareable content")
+                    log.debug("capture wid=\(id.serverID): not in the shareable content")
                     return
                 }
                 let cfg = SCStreamConfiguration()
