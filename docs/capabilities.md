@@ -110,7 +110,7 @@ particular).
 | Drag a header | reorder sections (sill's pointer reorder) | reorder sections (host-drawn insertion line) |
 | Keyboard workspace swap | `Space` on the header slot lifts the whole workspace; aim; `Return` swaps contents | same |
 | Drop target colour | a window move rings the cell in the accent, a workspace swap in the foreground colour | same |
-| Cancelled drag or lift (`Esc`, or a release on no target) | the ghost flies back to its source and fades, 0.15 s (at once under Reduce Motion); a lifted workspace fades in place | the ghost flies back, a lifted workspace too |
+| Cancelled window drag (a release on no target) or keyboard lift (`Esc`) | the ghost flies back to its source and fades, 0.15 s (at once under Reduce Motion); a lifted workspace fades in place | the ghost flies back, a lifted workspace too |
 | Scroll wheel | — | rotates the carousel (down = next) |
 | Hover | — | highlights the cell; open-hand cursor over a workspace header; only inside the carousel viewport (a cell rotated past it stays dark, like a click there) |
 | Right-click | header → layout menu; thumbnail → window menu | same |
