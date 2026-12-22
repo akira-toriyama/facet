@@ -626,7 +626,7 @@ extension FacetConfig {
         let url = URL(fileURLWithPath: path)
         if let data = try? Data(contentsOf: url),
            let text = String(data: data, encoding: .utf8) {
-            return load(source: text)
+            return load(source: text, path: path)
         }
         FileHandle.standardError.write(Data(
             "facet: could not read \(path)\n".utf8))
@@ -718,9 +718,13 @@ extension FacetConfig {
     /// text→config half of `load(path:)`, factored out so a caller that
     /// already holds the source (e.g. `facet config --validate`, which reads
     /// the file itself to tell a missing file from an unreadable one) needn't
-    /// re-read the same bytes off disk. No disk I/O; an empty string yields a
-    /// default-init config (the missing-file case).
-    public static func load(source text: String) -> FacetConfig {
+    /// re-read the same bytes off disk. An empty string yields a default-init
+    /// config (the missing-file case).
+    ///
+    /// `path` is the file the text came from. A caller that has one passes it,
+    /// because one diagnostic needs it (`exportPathDiagnostic`). Without it there
+    /// is no disk I/O; with it, only the symlink lookups of `isSameFile`.
+    public static func load(source text: String, path: String? = nil) -> FacetConfig {
         var diags: [ConfigDiagnostic] = []
         var c = FacetConfig.from(toml: parseTOMLSubset(text))
         // `[alias]` decodes FIRST (t-5312): the desktop / rule decoders below
@@ -787,8 +791,24 @@ extension FacetConfig {
                 + "manage NO mac desktop until at least one [desktop.N] / "
                 + "[[desktop.N.section]] block is valid (see the errors above)"))
         }
+        if let path, let d = c.exportPathDiagnostic(configPath: path) { diags.append(d) }
         c.diagnostics = diags + c.layoutDiagnostics()
         return c
+    }
+
+    /// `[config] export-path` naming config.toml itself. The two writers refuse
+    /// that target (`bootstrapWithAutoPromote`, `Controller.exportConfigSnapshot`),
+    /// so the whole `[config]` feature is off; an `.error`, because the user wrote
+    /// a setting and facet does nothing with it. Same resolution and same
+    /// comparison as those guards, so the report and the refusal can't disagree.
+    func exportPathDiagnostic(configPath: String) -> ConfigDiagnostic? {
+        guard let raw = effectiveExportPath else { return nil }
+        let baseDir = (configPath as NSString).deletingLastPathComponent
+        guard Self.isSameFile(Self.resolvePath(raw, relativeTo: baseDir), configPath)
+        else { return nil }
+        return .init(.error, "config: [config] export-path = \"\(raw)\" is "
+            + "config.toml itself — the snapshot must be a different file, so "
+            + "auto-export and auto-promote are disabled")
     }
 
     /// Does this config TEXT declare mac-desktop blocks at all — regardless of

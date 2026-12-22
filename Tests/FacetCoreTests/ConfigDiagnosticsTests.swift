@@ -386,6 +386,43 @@ struct ConfigDiagnosticsTests {
         #expect(c.diagnostics.isEmpty)
     }
 
+    // MARK: - `[config] export-path` = config.toml
+
+    /// Every writer refuses this target, so the `[config]` feature is off, and
+    /// `--validate` used to call the file valid.
+    @Test(arguments: ["config.toml", "./config.toml", "../facet/config.toml",
+                      "/tmp/facet/config.toml"])
+    func exportPathNamingTheConfigIsAnError(raw: String) {
+        let source = "[config]\nexport-path = \"\(raw)\"\n"
+        let found = FacetConfig.load(source: source, path: "/tmp/facet/config.toml").diagnostics
+        #expect(found.map(\.severity) == [.error])
+        #expect(found.first?.message.contains("is config.toml itself") == true, "\(found)")
+    }
+
+    @Test func exportPathToAnotherFileIsClean() {
+        for raw in ["config.snapshot.toml", "~/facet/snap.toml", ""] {
+            let source = "[config]\nexport-path = \"\(raw)\"\nauto-promote = true\n"
+            #expect(FacetConfig.load(source: source, path: "/tmp/facet/config.toml")
+                .diagnostics.isEmpty, "\(raw)")
+        }
+    }
+
+    /// The daemon's own load reports it too, through a symlink as well: the
+    /// guards compare resolved paths.
+    @Test func loadFromDiskReportsAnExportPathLinkedToTheConfig() throws {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("facet-export-self-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let path = dir.appendingPathComponent("config.toml").path
+        try Data("[config]\nexport-path = \"link.toml\"\n".utf8)
+            .write(to: URL(fileURLWithPath: path))
+        try FileManager.default.createSymbolicLink(
+            atPath: dir.appendingPathComponent("link.toml").path,
+            withDestinationPath: path)
+        #expect(FacetConfig.load(path: path).diagnostics.hasErrors)
+    }
+
     // MARK: - a clean config stays clean
 
     /// The whole point of the severity split: everything facet ships as an

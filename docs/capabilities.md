@@ -255,7 +255,7 @@ on `daemon --reload`.
 | `[border]` | `width` | 0.5–30 | `1.5` |
 | `[border]` | `min-width`, `max-width` | 0.5–30 (width breathing) | — |
 | `[border]` | `color-cycle-ms` | 1000–120000 | — |
-| `[config]` | `export-path` | path (snapshot target) | — |
+| `[config]` | `export-path` | path (snapshot target); `config.toml` itself is an error | — |
 | `[config]` | `auto-promote` | bool | `false` |
 | `[tags]` | `defined` | array of tag names | — |
 | `[alias]` | `NAME = 'expr'` | open map of facet filter aliases | — |
