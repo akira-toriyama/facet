@@ -30,7 +30,7 @@ permissions:
 
 jobs:
   release:
-    uses: akira-toriyama/glyph/.github/workflows/release.yml@v8.1.0
+    uses: akira-toriyama/glyph/.github/workflows/release.yml@v8.1.1
     with:
       app: Facet
       dry-run: ${{ github.event.inputs.dry_run == 'true' }}
