@@ -1,7 +1,7 @@
 # CLI migration
 
-Two hard cutovers, newest first. Neither left a compatibility form: an old
-spelling exits `2`.
+Two breaking changes to the command line, newest first. Neither left a
+compatibility form: an old spelling exits `2`.
 
 ## Every command has a domain (v9)
 
