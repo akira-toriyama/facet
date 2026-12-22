@@ -540,15 +540,18 @@ final class PanelHost: NSObject {
     /// flags — without this gate a ⌘+drag silently committed a real
     /// cross-workspace window move. `performDrag` is the native window-server
     /// move (the "Desktop N" band's path); `windowDidMove` keeps `anchorTL` synced, and
-    /// a bare click is a harmless no-op. Returns false to fall through to
-    /// SwiftUI (row tap / row drag).
+    /// a bare click is a harmless no-op. A ⌘ press is a panel move only once
+    /// it travels: a ⌘-click that stays put is the same click without ⌘.
+    /// Returns false to fall through to SwiftUI (row tap / row drag).
     private func routeTreeMouseDown(_ event: NSEvent) -> Bool {
-        let isCommandDrag = event.modifierFlags.contains(.command)
-        if !isCommandDrag {
-            guard let win = treeHost.window else { return false }
-            let scr = win.convertPoint(toScreen: event.locationInWindow)
-            guard rowID(atScreenPoint: scr) == nil else { return false }
-        }
+        guard let win = treeHost.window else { return false }
+        let scr = win.convertPoint(toScreen: event.locationInWindow)
+        let row = rowID(atScreenPoint: scr)
+        let isCommand = event.modifierFlags.contains(.command)
+        if row != nil, !isCommand { return false }
+        // What moves the panel: the ⌘ drag past the threshold, or the blank
+        // press itself. nil = a ⌘-click, which moves nothing.
+        let mover = isCommand ? commandDrag(from: event, in: win) : event
         // This mousedown is CONSUMED below (the monitor returns nil), so the
         // transient surfaces' own "a click anywhere but my panel closes me"
         // local monitors never see it — a menu opened from the tree outlived
@@ -558,20 +561,41 @@ final class PanelHost: NSObject {
         let menuWasOpen = PopupMenu.shared.isOpen
         if menuWasOpen { PopupMenu.shared.close() } else { TagEditPanel.shared.close() }
         SectionRenamePanel.shared.close()
-        if !isCommandDrag {
+        if row == nil, !isCommand || mover == nil {
             // Wake BEFORE the (blocking) drag loop: a bare blank click is
             // then the R12 wake, and a blank drag both wakes and moves.
             onBlankMouseDown?()
         }
-        log.debug("treeMouseDown: \(isCommandDrag ? "⌘" : "blank") → performDrag")
+        guard let mover else {
+            // The release is already read, so SwiftUI cannot see this click:
+            // it ignored one re-sent to it (measured in the capsule VM).
+            if let row { onActivateRow?(row) }
+            return true
+        }
+        log.debug("treeMouseDown: \(isCommand ? "⌘" : "blank") → performDrag")
         // Grab feedback for the whole move: closed hand now (the modal drag
         // loop resets to arrow otherwise — t-xrkr), re-asserted every
         // `windowDidMove` tick, open hand when the loop returns (the pointer
         // rides the panel, so it lands where it grabbed).
         NSCursor.closedHand.set()
-        panel.performDrag(with: event)
+        panel.performDrag(with: mover)
         NSCursor.openHand.set()
         return true
+    }
+
+    /// Follow a ⌘ press on the tree: the drag event that takes it past the drag
+    /// threshold, or nil once it is released short of that. Blocks in the
+    /// event-tracking mode, as the `performDrag` it may lead to does.
+    private func commandDrag(from down: NSEvent, in win: NSWindow) -> NSEvent? {
+        let start = down.locationInWindow
+        while let ev = win.nextEvent(matching: [.leftMouseDragged, .leftMouseUp]) {
+            if ev.type == .leftMouseUp { return nil }
+            let p = ev.locationInWindow
+            if hypot(p.x - start.x, p.y - start.y) >= pointerDragThreshold {
+                return ev
+            }
+        }
+        return down     // not reached: the call waits without a limit
     }
 
     /// Screen point just past the panel's right edge, level with the tree row
