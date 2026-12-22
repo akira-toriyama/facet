@@ -152,7 +152,7 @@ FACET_DEBUG=1 .build/release/facet 2>&1 | tee /tmp/facet-bug-$(date +%H%M%S).log
 
 - **3 つの層は譲れない**: `FacetCore` は純粋なロジック（CoreGraphics は可。AppKit なし / backend なし /
   OS とのやり取りなし）。`FacetAdapter*` は backend（今は AX/CGS）を包み、その型が現れてよい*唯一の*
-  場所である。`FacetView*` は GUI だけを持つ。層をまたぎたくなったら、それは必ず、protocol が欠けている
+  場所である。`FacetView*` は GUI だけを持つ。層をまたいでいるなら、それは必ず、protocol が欠けている
   ことを意味する。
 - **backend 固有の型は、その adapter の module の中にとどめる**。backend に依存しない
   [Sources/FacetCore/Models.swift](Sources/FacetCore/Models.swift) の型への変換は、境界で行う。view と
@@ -450,7 +450,7 @@ FACET_DEBUG=1 .build/release/facet 2>&1 | tee /tmp/facet-bug-$(date +%H%M%S).log
   キーは `.warning` を足す。**severity はデータであって、制御の流れではない** — 2 つの利用者がこれを違う
   ように読む。それが設計のすべてである:
   - **daemon**（`Controller.logConfigWarnings`）は、すべての severity をログに出し、**それでも起動する**。
-    壊れた設定が起動を拒むことは決してない。
+    壊れた設定のせいで起動しないことは決してない。
   - **`facet config --validate`** は、`.error` を **exit 1** に上げる。「facet はこのファイルをどう扱うか」に
     答えることだけが仕事のツールなので、desktop を捨てておいて「config valid」と言うのは嘘だった。
 
