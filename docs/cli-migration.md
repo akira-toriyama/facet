@@ -1,7 +1,22 @@
 # CLI migration
 
-Two breaking changes to the command line, newest first. Neither left a
-compatibility form: an old spelling exits `2`.
+Three breaking changes to the command line, newest first. None left a
+compatibility form: a spelling from before v9 exits `2`.
+
+## `query --tags` prints objects (v10)
+
+Each element was a tag's name. It is an object with the name and the number of
+windows that carry the tag:
+
+| | `facet query --tags` |
+|---|---|
+| Old | `["190", "web"]` |
+| New | `[{"name": "190", "windows": 2}, {"name": "web", "windows": 5}]` |
+
+- `jq '.[].name'` prints what `jq '.[]'` printed.
+- The tags come from the rows of `facet query --windows`, so those of every
+  mac desktop are listed. The old form listed the active mac desktop's only.
+- `/tmp/facet-status.json` has no `tags` key.
 
 ## Every command has a domain (v9)
 

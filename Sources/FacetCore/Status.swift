@@ -64,12 +64,6 @@ public struct StatusSnapshot: Codable, Sendable, Equatable {
     /// absent here. Mac-desktop-global (the shelf isn't per-WS), so it's a
     /// top-level field rather than a per-`WorkspaceStatusEntry` count.
     public let stashed: [String]
-    /// The session tag VOCABULARY (`facet query --tags`, #228) — every
-    /// defined tag name in declaration order. `[]` in workspace mode
-    /// (no vocabulary) and the data source for `query --tags`, which a
-    /// `query --windows` sweep can't supply (a defined-but-unused tag
-    /// appears on no window).
-    public let tags: [String]
     public let lastError: String?        // nil = no error since startup
     public let timestamp: String         // ISO8601, for staleness check
 
@@ -77,22 +71,19 @@ public struct StatusSnapshot: Codable, Sendable, Equatable {
                 theme: String,
                 workspaces: [WorkspaceStatusEntry],
                 stashed: [String] = [],
-                tags: [String] = [],
                 lastError: String?,
                 timestamp: String) {
         self.backend = backend
         self.theme = theme
         self.workspaces = workspaces
         self.stashed = stashed
-        self.tags = tags
         self.lastError = lastError
         self.timestamp = timestamp
     }
 
-    // Tolerate a status file written before `stashed` / `tags`
-    // existed (a stale `/tmp/facet-status.json` lingering across an
-    // in-place upgrade): a missing array key decodes to []. (`Encodable`
-    // stays synthesized.)
+    // Tolerate a status file written before `stashed` existed (a stale
+    // `/tmp/facet-status.json` lingering across an in-place upgrade): a
+    // missing array key decodes to []. (`Encodable` stays synthesized.)
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         backend = try c.decode(String.self, forKey: .backend)
@@ -100,7 +91,6 @@ public struct StatusSnapshot: Codable, Sendable, Equatable {
         workspaces = try c.decode([WorkspaceStatusEntry].self,
                                   forKey: .workspaces)
         stashed = try c.decodeIfPresent([String].self, forKey: .stashed) ?? []
-        tags = try c.decodeIfPresent([String].self, forKey: .tags) ?? []
         lastError = try c.decodeIfPresent(String.self, forKey: .lastError)
         timestamp = try c.decode(String.self, forKey: .timestamp)
     }

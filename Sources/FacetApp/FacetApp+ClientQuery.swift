@@ -25,7 +25,8 @@ extension FacetApp {
         do {
             switch verb {
             case "--status": return .ok(try StatusSnapshot.read(from: statusPath).render())
-            case "--tags": return .ok(try json(StatusSnapshot.read(from: statusPath).tags))
+            case "--tags":
+                return .ok(try json(TagQueryEntry.inUse(in: WindowQuery.read(from: windowsPath))))
             case "--windows": return try windowsOutcome(path: windowsPath, filter: filter)
             default: preconditionFailure("facet: `query \(verb)` reads nothing")
             }
@@ -78,7 +79,7 @@ extension FacetApp {
         return outcome
     }
 
-    /// The shape of both files: pretty-printed, sorted keys.
+    /// Pretty-printed with sorted keys, like the server's files.
     private static func json(_ value: some Encodable) throws -> String {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]

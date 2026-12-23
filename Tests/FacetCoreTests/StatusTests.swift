@@ -160,31 +160,6 @@ struct StatusTests {
             "last error: Window 7: AX permission failed"))
     }
 
-    // MARK: - Tag projection (#228; `facet query --tags`)
-
-    @Test func snapshotRoundTripsTags() throws {
-        let snap = StatusSnapshot(
-            backend: "native", theme: "terminal",
-            workspaces: [], stashed: [],
-            tags: ["work", "web", "media"],
-            lastError: nil, timestamp: "ts")
-        let data = try JSONEncoder().encode(snap)
-        let back = try JSONDecoder().decode(StatusSnapshot.self, from: data)
-        #expect(back == snap)
-        #expect(back.tags == ["work", "web", "media"])
-    }
-
-    @Test func snapshotDecodesMissingTags() throws {
-        // A status file written by a pre-#228 server (no `tags` key) must
-        // decode to [] rather than throw, so `facet query` survives an
-        // in-place upgrade until the next reconcile.
-        let json = Data("""
-        {"backend":"native","theme":"terminal","workspaces":[],"timestamp":"ts"}
-        """.utf8)
-        let snap = try JSONDecoder().decode(StatusSnapshot.self, from: json)
-        #expect(snap.tags == [])
-    }
-
     private func tempPath() -> String {
         NSTemporaryDirectory()
             + "facet-status-test-\(UUID().uuidString).json"
