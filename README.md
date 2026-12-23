@@ -606,8 +606,12 @@ facet query --windows --filter EXPR  # post-filter that array with a
                                   # all windows (exit 0). e.g.:
                                   #   facet query --windows \
                                   #     --filter 'tag~=web and not floating'
-facet query --tags                # every tag currently in use, as a sorted
-                                  # JSON array ([] until a window is tagged)
+facet query --tags                # every tag in use, sorted by name, with
+                                  # the number of windows that carry it:
+                                  #   [{"name":"190","windows":2}]
+                                  # It counts the rows of `query --windows`,
+                                  # so a hidden window and one on another mac
+                                  # desktop count. [] until a window is tagged
 
 # Config — the STRICT counterpart to the lenient loader. It answers "what will
 # facet actually DO with this file?", so it reports BOTH what is malformed
@@ -680,7 +684,7 @@ facet window --tag NAME           # add a tag to the focused window
 facet window --untag NAME         # remove a tag from the focused window
 facet window --toggle-tag NAME    # flip a tag on the focused window
 facet window --retag OLD NEW      # replace one tag with another on it
-facet query --tags                # every tag currently in use (sorted JSON)
+facet query --tags                # every tag in use + its window count (JSON)
 ```
 
 ### Hotkey integration

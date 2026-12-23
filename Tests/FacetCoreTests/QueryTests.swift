@@ -94,4 +94,39 @@ struct QueryTests {
         let back = try WindowQuery.read(from: path)
         #expect(back == entries)
     }
+
+    // MARK: - Tags in use (`facet query --tags`, #228)
+
+    private func tagged(_ id: Int, _ tags: [String]?, desktop: Int = 1,
+                        onscreen: Bool = true) -> WindowQueryEntry {
+        WindowQueryEntry(
+            id: id, pid: 1, app: "x", title: "", bundleId: nil, desktop: desktop,
+            frame: nil, onscreen: onscreen, focused: false,
+            facet: tags.map {
+                .init(workspace: "", workspaceIndex: 1, tags: $0, floating: false,
+                      sticky: false, master: false, parked: false,
+                      mark: nil, scratchpad: nil)
+            })
+    }
+
+    /// Every row counts, wherever its window is: a hidden one and one on
+    /// another mac desktop are rows of `--windows` too.
+    @Test func tagsInUseCountTheWindowRowsByName() {
+        let rows = [
+            tagged(1, ["190", "web"]),
+            tagged(2, ["web"], onscreen: false),
+            tagged(3, ["area/cli", "web"], desktop: 2),
+            tagged(4, []),
+            tagged(5, nil),
+        ]
+        #expect(TagQueryEntry.inUse(in: rows) == [
+            .init(name: "190", windows: 1),
+            .init(name: "area/cli", windows: 1),
+            .init(name: "web", windows: 3),
+        ])
+    }
+
+    @Test func noTagInUseIsAnEmptyArray() {
+        #expect(TagQueryEntry.inUse(in: [tagged(1, []), tagged(2, nil)]) == [])
+    }
 }
