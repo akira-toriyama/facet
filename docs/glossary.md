@@ -972,7 +972,7 @@ Drag state **clears on backend round-trip completion** (never on
 ### bundle id `com.facet.app`
 The key to TCC grants and the self-signed cert identity. **Never change
 it** (settled in M2).
-- Config: [`package.sh`](../package.sh)
+- Config: [`Info.plist`](../Info.plist)
 - **Don't call it:** app identifier, app id
 
 ### sole backend (`rift` retired)
