@@ -112,9 +112,10 @@ final class PanelHost: NSObject {
     /// panel as a child window `petPad` LARGER than it on every side
     /// (`ChildOverlayGlue`), with sill's `LinePetsView` walking the panel's
     /// outer border (inset `petPad`). A separate window because the panel's
-    /// own content is clipped to its rounded shape, which would cut a border-centred sprite in half. Attached only while a pet
-    /// is configured (`setPets`); the glue follows every move and resize,
-    /// and the panel's own show / hide carries it.
+    /// own content is clipped to its rounded shape, which would cut a
+    /// border-centred sprite in half. Attached only while a pet is configured
+    /// (`setPets`); the glue follows every move and resize, and the panel's own
+    /// show / hide carries it.
     private let petPad: CGFloat = 24
     private let petShell: OverlayShell<LinePetsView>
     private let petGlue = ChildOverlayGlue()

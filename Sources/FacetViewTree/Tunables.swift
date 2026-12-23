@@ -1,5 +1,5 @@
-// Layout metrics for the tree panel's chrome — the pinned "Desktop N"
-// band (`DesktopBandView`). The tree's rows are sill's `ThemedListView`
+// Layout metrics for the tree panel around its list, shared by
+// `TreePanelView` and the panel host. The tree's rows are sill's `ThemedListView`
 // and take their metrics from sill's `ListMetrics`.
 
 import CoreGraphics

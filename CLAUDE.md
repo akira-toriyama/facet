@@ -79,10 +79,11 @@ facet は、swift app family の共有ライブラリに乗っている（計画
   - `ThemeKit`（AppKit の widget）— `ThemedTextField` は、tree の打ち込んで絞り込む検索欄である
     （facet-3。host の key monitor が、その生きた `isComposing` / `focus()` のハンドルを必要とする）。
   - `ThemeKitUI`（SwiftUI の widget）— SwiftUI への移行（#448 tree / #456 grid / #457 rail）からの、
-    3 つの view すべての描画面。tree の下に `ThemedListView`、grid の下に `ThemedGrid`、grid と rail の
-    `[border]` の枠に `AnimatedBorderView`、loading skeleton の棒に `ThemedSkeletonView` を使う（tree の
-    border は、今も `CALayer` の上の facet 自前の `BorderFX`）。3 つの view target がすべて link する。sill を
-    上げるときに最も影響の大きい module である（Package.swift の pin のコメントを見る）。
+    3 つの view すべての描画面。tree の下に `ThemedListView`、grid の下に `ThemedGrid`、3 つの view の
+    `[border]` の枠に `AnimatedBorderView`（設定からの写しは `FacetView` の `SurfaceBorder` だけ）、tree の
+    パネルの背景と blur に `ThemedBackdropView`、loading skeleton の棒に `ThemedSkeletonView` を使う。
+    `FacetView`・`FacetViewTree`・`FacetViewGrid`・`FacetApp` が link する。sill を上げるときに
+    最も影響の大きい module である（Package.swift の pin のコメントを見る）。
   - `ListCore`（純粋）— tree の DnD の計算（`DragContext` / `DropTarget` / drag の候補）。drop の経路の
     ために、`FacetApp` も link する。
   - `GridCore`（純粋）— grid の計算（`nextGridIndex` / fit のサイズ決め）。host が動かす、grid の

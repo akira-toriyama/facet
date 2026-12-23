@@ -292,8 +292,8 @@ cases in `FacetApp.canonicalViews` + `Controller.dispatchView/Hide/Toggle` —
 ### tree view
 The **hierarchical list of [[facet workspace]]s** shown in the left
 sidebar. Rendered in SwiftUI on sill's `ThemedListView` since #448.
-- Code: `TreeContentView` / `TreeViewModel` (`FacetViewTree`), hosted by
-  `PanelHost` (`FacetApp`). The AppKit tree (`SidebarView`) was retired
+- Code: `TreeContentView` / `TreeViewModel` (`FacetViewTree`), in the
+  panel's `TreePanelView`, hosted by `PanelHost` (`FacetApp`). The AppKit tree (`SidebarView`) was retired
   by t-67th
 - **Don't call it:** sidebar, outline, list
 
@@ -572,7 +572,7 @@ switch keypress** (macOS exposes no pre-mac-desktop-switch hook, so no
 auto-trigger).
 - Code: `Controller.showLoading` → `LoadingSkeleton` (held over the
   tree's `TreeShownContent`; `Controller.apply` lowers it on the first
-  different content) → `PanelHost.setSkeletonVisible` /
+  different content) → `TreePanelModel.skeletonVisible` /
   `TreeSkeletonView` (the ghost that draws it, over the tree)
 - **Don't call it:** placeholder, loader, spinner
 

@@ -21,7 +21,6 @@ import SwiftUI
 import FacetCore
 import FacetView
 import PaletteKit
-import Effects
 import ThemeKitUI
 
 // MARK: - View-facing value types

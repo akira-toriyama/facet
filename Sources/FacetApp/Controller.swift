@@ -447,9 +447,9 @@ final class Controller: NSObject {
         }
         applyBorderFromConfig()
         resolveSurfacePalettes()      // PR-B: seed all three boxes from config
-        // PanelHost.init painted its bg / border / vibrancy layers from the
-        // box's terminal seed; re-apply now that the tree box holds the
-        // configured theme so the first frame is correct.
+        // The panel's view was built with the box's terminal seed; re-apply
+        // now that the tree box holds the configured theme so the first frame
+        // is correct.
         panelHost.applyTheme()
         updateThemeAnimator()
         seedTreeGeometry()

@@ -168,6 +168,8 @@ let package = Package(
             // ThemeKitUI: the tag editor and the section editor are SwiftUI
             // on sill parts (t-2d89) — ThemedTextFieldView and its handle,
             // ThemedListView, ThemedBackdropView, ThemedDividerView.
+            // AnimatedBorderView, through `SurfaceBorder`, is the `[border]` of
+            // the three facet views.
             .product(name: "ThemeKitUI", package: "sill"),
         ]),
         .target(name: "FacetViewTree", dependencies: [
@@ -181,7 +183,6 @@ let package = Package(
             "FacetView", "FacetCore",
             .product(name: "Palette", package: "sill"),
             .product(name: "PaletteKit", package: "sill"),
-            .product(name: "Effects", package: "sill"),
             .product(name: "ThemeKitUI", package: "sill"),
             // GridCore: the pure grid math (nextGridIndex / fit sizing) behind
             // the host-driven keyboard nav, mirroring the tree's ListCore role.
@@ -191,13 +192,10 @@ let package = Package(
             "FacetView", "FacetCore",
             .product(name: "Palette", package: "sill"),
             .product(name: "PaletteKit", package: "sill"),
-            .product(name: "Effects", package: "sill"),
-            // Motion: the carousel slide's easing curve.
+            // Motion: the carousel slide's easing curve. The carousel itself
+            // is host-side (t-n3be: no sill grid kit under the rail —
+            // rule-of-three fails).
             .product(name: "Motion", package: "sill"),
-            // ThemeKitUI: AnimatedBorderView renders the `[border]` neon
-            // frame; the carousel itself is host-side (t-n3be: no sill
-            // grid kit under the rail — rule-of-three fails).
-            .product(name: "ThemeKitUI", package: "sill"),
         ]),
         // Capture adapter: the sole ScreenCaptureKit consumer, behind
         // FacetCore's `WindowCapturing` port (so FacetView stays free of

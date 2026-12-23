@@ -18,8 +18,6 @@ import FacetCore
 import FacetView
 import Palette
 import PaletteKit
-import Effects
-import ThemeKitUI
 
 /// The named coordinate space every drag location uses — owned by the
 /// root stack (the overlay is full-screen, so it equals rail space).

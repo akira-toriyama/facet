@@ -68,11 +68,14 @@ views render in **SwiftUI on [sill](https://github.com/akira-toriyama/sill)'s
 owns. The per-view wiring:
 
 - **tree** — `PanelHost` (`FacetApp`) owns the panel (sill's window
-  shell, `ShellPanel`) + chrome (search band, the "Desktop N" band
-  `DesktopBandView`, border, skeleton overlay, the line-pets
-  `OverlayShell`) and hosts
-  `TreeContentView` (`FacetViewTree`) via an `NSHostingView`
-  (`TreeHostingView`). `TreeContentView` renders on sill's
+  shell, `ShellPanel`), the search field and the line-pets
+  `OverlayShell`, and hosts `TreePanelView` (`FacetViewTree`) in one
+  `NSHostingView`: sill's `ThemedBackdropView`, the "Desktop N" band
+  `DesktopBandView`, `TreeContentView` with its skeleton, and the
+  border. A local mouse monitor in `PanelHost` moves the panel and runs
+  the band's gestures, because `performDrag` needs the AppKit event.
+  `TreePanelModel` (`@Observable`) holds what surrounds the list.
+  `TreeContentView` renders on sill's
   `ThemedListView`; `TreeViewModel` (`@Observable`) is fed by the
   Controller (`apply(sections:)`) and re-themed by repointing its
   `palette` (no re-flatten). Row activation funnels
@@ -96,10 +99,10 @@ owns. The per-view wiring:
 
 The tree's search field is sill's AppKit `ThemedTextField`
 (`ThemeKit`); palettes come from sill's `Palette` / `PaletteKit`
-(the `pal` var), and the grid's and the rail's `[border]` frames are
-sill's `AnimatedBorderView` — the tree's border is still a `CALayer`
-driven by facet's own `BorderFX`. Which sill product each target links
-is declared (with the bump-risk record) in `Package.swift`.
+(the `pal` var). The `[border]` of all three views is sill's
+`AnimatedBorderView`; `SurfaceBorder` (`FacetView`) maps the config to
+its inputs. Which sill product each target links is declared (with the
+bump-risk record) in `Package.swift`.
 
 What each surface can do today, and which of them still render through
 facet's own AppKit classes, is listed in

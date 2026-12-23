@@ -41,7 +41,7 @@ public struct TreeContentView: View {
     /// commits (window move / workspace swap); `[]` keeps the line/ring.
     var dropBand: (ListCore.DropTarget<TreeItemID>) -> [TreeItemID] = { _ in [] }
 
-    /// Public so `PanelHost` (FacetApp) can host this in an `NSHostingView`.
+    /// Public so `PanelHost` (FacetApp) can build the panel around it.
     /// Callbacks default to no-ops — the host wires real #66 activation
     /// (Task 12), the drop commits (facet-2), and hover-preview as they land.
     /// `onRowRects` streams the LIVE per-row viewport frames (scroll-true) —

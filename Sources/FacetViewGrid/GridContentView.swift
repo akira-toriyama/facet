@@ -18,7 +18,6 @@ import AppKit
 import FacetCore
 import FacetView
 import PaletteKit
-import Effects
 import GridCore
 import ThemeKitUI
 
