@@ -103,7 +103,7 @@ extension ProjectedSection: Equatable {
     }
 }
 
-/// Is render group `g` an isolate desktop's HOLDING row (t-63h2)?
+/// Is section `id` of `sections` an isolate desktop's HOLDING section (t-63h2)?
 ///
 /// A holding row lists a window the desktop's `match` REJECTED — anchor-parked
 /// at the sliver, listed only under `show-non-matching`. It is DISPLAY-ONLY:
@@ -118,8 +118,8 @@ extension ProjectedSection: Equatable {
 /// predicate once shipped BROKEN (t-mqqw) — it asked for `.unassigned`, which
 /// an isolate desktop never projects, so it was constant-false — precisely
 /// because it lived as an untestable AppKit view method.
-public func isHoldingSection(_ sections: [ProjectedSection], group g: Int) -> Bool {
-    g >= 0 && g < sections.count && sections[g].sectionType == .holding
+public func isHoldingSection(_ sections: [ProjectedSection], id: String) -> Bool {
+    sections.first { $0.id == id }?.sectionType == .holding
 }
 
 /// Set on a window-move commit; consumed by the next view-model `apply` pass

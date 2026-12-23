@@ -43,7 +43,7 @@ func resolvedTitle(_ w: Window, _ titles: [WindowID: String]) -> String {
 /// The fuzzy filter, kept pure (app name + title only — WS/section names are
 /// NOT searched). Empty query matches everything.
 /// Internal (not private): `TreeViewModel.focusedRowID` walks the same
-/// filter + group numbering to scope the focus fill — one predicate, no drift.
+/// filter to scope the focus fill — one predicate, no drift.
 /// `titles` is the same AX fallback map the rows render, so a window is
 /// findable by the title the user can actually SEE.
 func matches(_ query: String, _ w: Window,
@@ -101,19 +101,11 @@ private func headerPrimary(_ s: ProjectedSection, displayIndex: Int) -> String {
     return "\(kind) · \(sectionDisplayLabel(index: displayIndex + 1, label: s.label))"
 }
 
-/// Flatten `[ProjectedSection]` → ordered `[TreeRowSpec]`. `group` names the
-/// row's section, which is how a click resolves back to the section it acted
-/// on. A section whose windows all fail the filter is dropped whole (its
-/// header does not render); an empty query keeps every section (even one with
-/// no windows).
-///
-/// ⚠️ `group` counts EMITTED sections, so under a non-empty query it is NOT an
-/// index into the caller's `sections` — resolve it against
-/// `TreeViewModel.renderedSections` (the emitted list), NEVER against an
-/// unfiltered `lastSections` (S2: that one-off renamed — and persisted — the
-/// wrong workspace). The row menus resolve the emitted ordinal to the
-/// section's stable id first and hand the editors (`beginSectionRename` /
-/// `beginSectionMatchEdit`) the resolved section, never an ordinal.
+/// Flatten `[ProjectedSection]` → ordered `[TreeRowSpec]`. Every row id names
+/// its section by `ProjectedSection.id`, which is how a click resolves back to
+/// the section it acted on. A section whose windows all fail the filter is
+/// dropped whole (its header does not render); an empty query keeps every
+/// section (even one with no windows).
 ///
 /// `layoutMode` supplies the layout-engine abbrev shown as a header subtitle,
 /// and is consulted for `.workspace` sections only (an isolate desktop's
@@ -127,7 +119,6 @@ public func buildTreeRows(
     isActive: (ProjectedSection) -> Bool = { _ in false }
 ) -> [TreeRowSpec] {
     var rows: [TreeRowSpec] = []
-    var group = 0
     for (originalIndex, s) in sections.enumerated() {
         let wins = s.windows.filter { matches(query, $0, titles) }
         if !query.isEmpty && wins.isEmpty { continue }   // zero-match drop
@@ -137,9 +128,7 @@ public func buildTreeRows(
             kind: .header(sectionType: s.sectionType, subtitle: subtitle),
             // The CAPTION keeps the ORIGINAL position — the address
             // `--focus index:N` speaks, invariant across a search filter
-            // (the old tree's documented contract). `group` stays the
-            // EMITTED ordinal (see the ⚠ note above): rows route against
-            // `renderedSections`, captions speak the unfiltered order.
+            // (the old tree's documented contract).
             primary: headerPrimary(s, displayIndex: originalIndex),
             secondary: nil, badges: [],
             // Accent + semibold on the ACTIVE workspace header — the old
@@ -147,7 +136,7 @@ public func buildTreeRows(
             emphasized: isActive(s)))
         for w in wins {
             rows.append(TreeRowSpec(
-                id: .window(group: group, w.id),
+                id: .window(section: s.id, w.id),
                 kind: .window(pid: w.pid),
                 primary: w.appName,
                 secondary: resolvedTitle(w, titles).isEmpty
@@ -157,7 +146,6 @@ public func buildTreeRows(
                 // tree's 0.45-ink dim, now sill's standing `isDimmed` veil.
                 dimmed: !w.isOnscreen))
         }
-        group += 1
     }
     return rows
 }

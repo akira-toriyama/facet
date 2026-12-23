@@ -71,9 +71,8 @@ final class Controller: NSObject {
     /// Whether the tree's last feed rendered config sections (vs the
     /// by-workspace degrade) — `treeDrop` gates the section-only commits
     /// (applyMove / reorderSection) on this. Set in `renderTree()`. The section
-    /// LIST itself is resolved via `treeVM.renderedSections` (the emitted
-    /// array aligned with the rows' group ordinals — query-safe by
-    /// construction, which is what killed the facet-3 ordinal bug).
+    /// LIST itself is resolved via `treeVM.renderedSections` (the sections on
+    /// screen, without the ones a search filter dropped).
     var treeRenderIsSectionMode = false
     /// Whether the tree is rendering an ISOLATE desktop's synthesized sections
     /// (matched + optional holding). Their order is fixed, so chunk reorder is
