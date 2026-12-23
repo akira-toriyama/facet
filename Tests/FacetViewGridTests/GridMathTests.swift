@@ -1,7 +1,7 @@
 import Testing
 import CoreGraphics
 import GridCore
-import Palette
+import ThemeKitUI
 @testable import FacetViewGrid
 
 /// Pure layout-math contract tests. These are the bits of the grid
@@ -126,16 +126,16 @@ struct GridMathTests {
 ///
 /// What this suite cannot reach, written down instead of faked: the call
 /// itself lives inside `ThemedGridView.recomputeLayout` (sill, private) —
-/// that it passes `available = size − 2·pad` with the kit's private
-/// `pad`/`gap` (= `Space.md`, which `GridContentView` mirrors), and the cell
-/// frames the layout then reports through the `GridGeomKey` preference into
+/// that it passes `available = size − 2·padding`, and the cell frames the
+/// layout then reports through the `GridGeomKey` preference into
 /// `GridViewModel.cellFrames`. Those come only from a SwiftUI layout pass:
 /// `GridGeometryRenderTests` hosts the real view for the drag-ghost case
 /// (t-67hz ⑤), and the fit itself stays with the VM gate.
 struct GridFitMetricsTests {
 
-    /// The kit's spacing token, exactly as `GridContentView` passes it.
-    private let space = CGFloat(Space.md)
+    /// The kit's own spacing, exactly as `GridContentView` passes it.
+    private let pad = GridLayout.padding
+    private let gap = GridLayout.gap
 
     /// Floating-point noise only. The round-trip is a closed form, so the
     /// real fit lands within ~1e-15; a changed rule lands ≥ 1e-3 away even
@@ -147,13 +147,13 @@ struct GridFitMetricsTests {
                                  sourceLocation: SourceLocation = #_sourceLocation) {
         let m = gridFitMetrics(availW: availW, availH: availH, cols: cols,
                                count: count, screenAspect: aspect,
-                               pad: space, gap: space)
+                               pad: pad, gap: gap)
         // The kit's call, argument for argument (`recomputeLayout`, vertical
         // axis, `.fixed(columns:)` layout).
         let cell = gridFittedCellSize(
-            available: CGSize(width: availW - 2 * space,
-                              height: availH - 2 * space),
-            count: count, columns: cols, gap: space, aspectRatio: m.aspect)
+            available: CGSize(width: availW - 2 * pad,
+                              height: availH - 2 * pad),
+            count: count, columns: cols, gap: gap, aspectRatio: m.aspect)
         let miniH = cell.height - m.labelH - gridLabelGap
         #expect(miniH > 1, "mini-screen collapsed", sourceLocation: sourceLocation)
         #expect(abs(cell.width / miniH - aspect) < aspectTolerance,
@@ -182,7 +182,7 @@ struct GridFitMetricsTests {
     /// yet the mini-screen still keeps aspect.
     @Test func manyRowsClampBandAtFloor() {
         let m = gridFitMetrics(availW: 1200, availH: 800, cols: 3, count: 12,
-                               screenAspect: 16.0 / 9.0, pad: space, gap: space)
+                               screenAspect: 16.0 / 9.0, pad: pad, gap: gap)
         #expect(m.labelH == gridHeaderMinH)
         assertRoundTrip(availW: 1200, availH: 800, cols: 3, count: 12,
                         aspect: 16.0 / 9.0)
@@ -199,14 +199,14 @@ struct GridFitMetricsTests {
     /// A single huge cell rides the 64 pt ceiling.
     @Test func singleCellClampBandAtCeiling() {
         let m = gridFitMetrics(availW: 1920, availH: 1200, cols: 1, count: 1,
-                               screenAspect: 16.0 / 9.0, pad: space, gap: space)
+                               screenAspect: 16.0 / 9.0, pad: pad, gap: gap)
         #expect(m.labelH == gridHeaderMaxH)
     }
 
     /// Degenerate inputs stay positive (the old `max(1, …)` discipline).
     @Test func degenerateInputsStayPositive() {
         let m = gridFitMetrics(availW: 10, availH: 10, cols: 4, count: 9,
-                               screenAspect: 1, pad: space, gap: space)
+                               screenAspect: 1, pad: pad, gap: gap)
         #expect(m.aspect > 0)
     }
 }

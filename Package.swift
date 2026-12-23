@@ -91,8 +91,12 @@ let package = Package(
         //          panel's shell) and ThemeKitUI `LinePetsView(lapSeconds:)`
         //          (the tree's pets), with Effects `linePetSpeed`
         //          (sill#250, t-yv9m)
-        //   11.0.0 Palette, PaletteKit, Effects, ListCore, ThemeKit,
+        //   11.0.0 Palette, PaletteKit, Effects, Motion, ListCore, ThemeKit,
         //          ThemeKitUI
+        //   11.2.0 (minor) ThemeKitUI `ListItem.laidOutHeight` and
+        //          `contentHeight(of:collapsed:metrics:)`, which size the tree
+        //          panel, and `GridLayout.gap` / `.padding`, which the grid's
+        //          fit needs (sill#278, t-886s)
         //   11.2.1 (patch) ThemeKit `ThemedTextField` names a content type,
         //          so macOS 26's one-time-code AutoFill window, which takes
         //          key, stays off facet's fields (sill#282, t-sy7k)
@@ -274,6 +278,8 @@ let package = Package(
                         "FacetView",          // overviewDropAckTimeout (t-88qt)
                         .product(name: "Palette", package: "sill"),
                         .product(name: "PaletteKit", package: "sill"),
+                        // ThemeKitUI: the grid spacing the fit test passes on.
+                        .product(name: "ThemeKitUI", package: "sill"),
                         // GridCore: the fit test drives sill's REAL
                         // `gridFittedCellSize`, so a sill change to the fit
                         // rule fails this suite on the pin bump (t-4tjz).
