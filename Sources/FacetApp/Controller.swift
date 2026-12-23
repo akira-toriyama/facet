@@ -1434,7 +1434,7 @@ final class Controller: NSObject {
     /// t-qwn7) and once during `start()` so the file exists even before
     /// the first backend event lands. Errors are swallowed (debug-logged):
     /// a failed write must never take the daemon down.
-    private func writeStatus(_ wss: [Workspace]) {
+    func writeStatus(_ wss: [Workspace]) {
         // P6: the catalog reads (stashedScratchpads / definedTagNames)
         // run on `cliQueue` — the single catalog
         // serialization point — alongside the file write. `wss` is an
@@ -1443,7 +1443,9 @@ final class Controller: NSObject {
         // eventual-consistency window from deferring the catalog read is
         // fine (it never tears against the cliQueue mutators).
         let bk = backend
-        let theme = config.effectiveTheme
+        // What the views show, not what config.toml says: `daemon --theme`
+        // overrides all three. `random` is reported as `random`.
+        let theme = themeOverride ?? config.effectiveTheme
         let lastError = self.lastError
         cliQueue.async {
             let entries = wss.map { w in
