@@ -48,7 +48,7 @@ public struct FacetConfig: Sendable {
     public var theme: String?               // [theme].name; see effectiveTheme
     /// A1: strict schema violations found on the LOAD path, recorded (not
     /// rejected) by `load(source:)`; emitted at startup/hot-reload by
-    /// `Controller.logConfigWarnings()`. `[]` when clean or unparseable.
+    /// `Controller.logConfigWarnings()`. `[]` when clean or `isRejected`.
     public internal(set) var schemaWarnings: [ValidationError] = []
     /// t-r5yz: SEMANTIC decode findings — "did facet actually keep what you
     /// wrote?" — as opposed to `schemaWarnings`, which is sill's STRUCTURAL
@@ -66,6 +66,12 @@ public struct FacetConfig: Sendable {
     /// with no desktop blocks at all, and facet would flip from opt-in to
     /// managing EVERY mac desktop (t-r5yz).
     public internal(set) var declaresDesktopBlocks: Bool = false
+    /// The file exists but is unreadable or not TOML, so nothing here comes from
+    /// it. A reload keeps the config in force instead (`Controller.reloadConfig`).
+    public internal(set) var isRejected: Bool = false
+    /// Rules and desktops between the decode and the checks that need more than
+    /// one table. Empty once `load` returns.
+    var staged = StagedConfig()
     /// Theme color-cycle period (`[theme].color-cycle-ms`, integer ms) —
     /// animatable themes (rainbow / chomp) rotate their accents over
     /// this period. Set → animate; unset → static. Independent of the
@@ -211,44 +217,41 @@ public struct FacetConfig: Sendable {
     /// Per-mac-desktop `[[desktop.N.section]]` definitions (the section model).
     /// Outer key is the mac desktop ordinal (Mission Control order,
     /// 1-based); value is that desktop's sections in config-declaration (=
-    /// tree display) order. `nil`/empty when none configured. Parsed from the
-    /// raw TOML text (nested array-of-tables) by `load`, like
-    /// `exclusionRules`. Read through `effectiveMacDesktopSectionConfigs`.
+    /// tree display) order. Empty when none configured. Read through `effectiveMacDesktopSectionConfigs`.
     /// Consumed in production: `FilterProjection` (the single display path for
     /// tree/grid/rail) and `effectiveWorkspaceList` (workspace count + layout).
     /// Shipped #296–#301.
     public var macDesktopSectionConfigs: [Int: [DesktopSection]] = [:]
 
+    /// The same sections with the place each has in the file, for the snapshot
+    /// writer. Filled by `load`.
+    public internal(set) var macDesktopSectionOrigins: [Int: [DesktopSectionOrigin]] = [:]
+
     /// Per-mac-desktop `[desktop.N]` typed-table definitions (board abolition,
     /// t-0sbm). Outer key is the mac desktop ordinal (1-based); value is that
-    /// desktop's single `DesktopMeta` (`type` + `label`, plus lens-only `match` /
-    /// `layout` / `show-non-matching`). Parsed from the FLAT `parseTOMLSubset`
-    /// map by `load` (via `decodeDesktopTables`). Read through `desktopType` /
+    /// desktop's single `DesktopMeta` (`type` + `label`, plus isolate-only `match` /
+    /// `layout` / `show-non-matching`). Read through `desktopType` /
     /// `desktopIsolate`. This is the successor to the retired `[[desktop.N.tab]]`
     /// boards — a mac desktop is typed directly rather than grouped.
     public var macDesktopMetaConfigs: [Int: DesktopMeta] = [:]
 
     /// `[alias]` filter aliases (t-5312) — lowercase kebab name → verbatim
     /// `facet filter` expression, referenced as `@name` anywhere a filter
-    /// appears. Decode (`decodeFilterAliases`) already dropped invalid
+    /// appears. `load` already dropped invalid
     /// names / empty / unparseable / unresolvable entries LOUD, so every
-    /// entry here fully resolves. `nil` when the config declares none.
-    /// Read through `effectiveFilterAliases`.
-    public var filterAliasConfigs: [String: String]?
+    /// entry here fully resolves. Read through `effectiveFilterAliases`.
+    public var filterAliasConfigs: [String: String] = [:]
 
     /// `[[exclude]]` rules — windows matching one are floated or
     /// ignored instead of tiled (unnamed popups, auxiliary panels).
-    /// `nil` when the config specifies none. Parsed from the raw TOML
-    /// text (array-of-tables), not the flattened `[section]` dict, so
-    /// it's filled by `load`, not `from(toml:)`.
-    public var exclusionRules: [ExclusionRule]?
+    /// Read through `effectiveExclusionRules`.
+    public var exclusionRules: [ExclusionRule] = []
 
     /// `[[rule]]` adopt-rules (#282/#286 Phase 3) — a new window matching a
     /// rule's `match` gets the rule's facets set on adoption (the declarative
-    /// successor to `[[assign]]`, #191). Global (not per-mac-desktop). `nil`
-    /// when none configured. Parsed from the raw TOML text (array-of-tables)
-    /// by `load`, like `exclusionRules`. Read through `effectiveRules`.
-    public var rules: [Rule]?
+    /// successor to `[[assign]]`, #191). Global (not per-mac-desktop).
+    /// Read through `effectiveRules`.
+    public var rules: [Rule] = []
 
     /// `[window] raise-on-open` — how a freshly-opened floating window
     /// (sheet / dialog / palette / `[[exclude]]` `action="float"`) is
@@ -731,8 +734,13 @@ public struct FacetConfig: Sendable {
     /// `Controller.reloadConfig` uses this to warn LOUD rather than silently
     /// half-apply a type flip (which would strand windows). Sorted for a
     /// deterministic warning order. t-63h2.
+    ///
+    /// None after a refused file: it is only ever in force from launch (a reload
+    /// refuses one), so facet has managed no mac desktop and seeded no catalog,
+    /// and the repaired file applies in full.
     public func desktopTypeFlips(against other: FacetConfig) -> [Int] {
-        Set(macDesktopMetaConfigs.keys)
+        guard !isRejected else { return [] }
+        return Set(macDesktopMetaConfigs.keys)
             .union(macDesktopSectionConfigs.keys)
             .union(other.macDesktopMetaConfigs.keys)
             .union(other.macDesktopSectionConfigs.keys)
@@ -794,33 +802,33 @@ public struct FacetConfig: Sendable {
     {
         // EVERY decoded section is a workspace cell now — the `unassigned`
         // receptacle it used to filter out no longer decodes at all (t-6rbc:
-        // `DesktopSection.parse` drops an `unassigned = true` row, loud). That is
+        // `SectionRow.finish` drops an `unassigned = true` row, loud). That is
         // why the filter can go without changing a single user's workspace count:
         // a receptacle was never part of the substrate, and now it never reaches
         // this list.
         //
         // Both halves of that are load-bearing, in OPPOSITE directions:
-        //   • make `parse` merely IGNORE the retired key and this line silently
+        //   • make `finish` merely IGNORE the retired key and this line silently
         //     GROWS every affected desktop by a workspace;
-        //   • make `parse` drop the row on any `unassigned` value (not just
+        //   • make `finish` drop the row on any `unassigned` value (not just
         //     `true`) and it silently SHRINKS one — an `unassigned = false` row
         //     was always an ordinary workspace cell.
         effectiveMacDesktopSectionConfigs[ordinal] ?? []
     }
 
     /// Effective `[[exclude]]` rule set (empty when none configured).
-    /// Always read through this, never the raw Optional.
+    /// Always read through this, never the raw list.
     public var effectiveExclusionRules: ExclusionRules {
-        ExclusionRules(exclusionRules ?? [])
+        ExclusionRules(exclusionRules)
     }
 
     /// Effective `[[rule]]` adopt-rule set (empty when none configured).
-    /// Always read through this, never the raw Optional.
-    public var effectiveRules: [Rule] { rules ?? [] }
+    /// Always read through this, never the raw list.
+    public var effectiveRules: [Rule] { rules }
 
     /// Effective `[alias]` filter-alias table (empty when none configured).
-    /// Always read through this, never the raw Optional.
-    public var effectiveFilterAliases: [String: String] { filterAliasConfigs ?? [:] }
+    /// Always read through this, never the raw table.
+    public var effectiveFilterAliases: [String: String] { filterAliasConfigs }
 
     /// Effective `[[desktop.N.section]]` definitions (the section model).
     /// Always read through this, never the raw dict.
@@ -860,11 +868,11 @@ public struct FacetConfig: Sendable {
                 + "falling back to the default; nothing will tile here"))
         }
         for ordinal in macDesktopMetaConfigs.keys.sorted() {
-            check(macDesktopMetaConfigs[ordinal]?.layout, at: "[desktop.\(ordinal)]")
+            check(macDesktopMetaConfigs[ordinal]?.layout, at: "desktop.\(ordinal)")
         }
-        for ordinal in effectiveMacDesktopSectionConfigs.keys.sorted() {
-            for (i, s) in (effectiveMacDesktopSectionConfigs[ordinal] ?? []).enumerated() {
-                check(s.layout, at: "[[desktop.\(ordinal).section]] #\(i + 1)")
+        for ordinal in macDesktopSectionOrigins.keys.sorted() {
+            for s in macDesktopSectionOrigins[ordinal] ?? [] {
+                check(s.section.layout, at: "\(s.headerName)[\(s.rawOrdinal)]")
             }
         }
         return out

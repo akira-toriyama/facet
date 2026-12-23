@@ -19,7 +19,7 @@
 // There is no second kind. The `unassigned = true` MARKER — the lost-and-found
 // receptacle that collected the leftover (universe − shown) — went with the
 // orphan concept (t-6rbc): the leftover was provably always empty. It is now a
-// RETIRED KEY that DROPS the row loudly (see `DesktopSection.parse`); don't
+// RETIRED KEY that DROPS the row loudly (see `SectionRow.finish`); don't
 // re-add it as a silently-ignored one.
 //
 // A stray `type` / `match` / `apply` on a section (from the retired section-lens
@@ -40,7 +40,7 @@ import Foundation
 /// nothing. The runtime had already converged on the honest word on its own
 /// (`IsolatePark` / `applyIsolatePark` / `isolateParked` / `facet query`'s
 /// `parked`); the config vocabulary now agrees with it. A `type = "lens"` config
-/// is a LOUD reject (`DesktopMeta.parse`), never a silent alias.
+/// is a LOUD reject, like any other unknown type, never a silent alias.
 public enum DesktopType: String, Sendable, Equatable, CaseIterable {
     case workspace
     case isolate
@@ -124,7 +124,7 @@ public extension ApplyOp {
 /// mac desktop is config-declaration order (= tree display order). Since the
 /// section-lens type was retired (t-ec9s), a section carries only a display
 /// `label` and an optional `layout` seed. (The `unassigned` receptacle MARKER
-/// went with the orphan concept — t-6rbc; see `parse`.)
+/// went with the orphan concept — t-6rbc; see `SectionRow.finish`.)
 public struct DesktopSection: Sendable, Equatable {
     /// Display header — an **optional** name (§A): `""` when unset. A non-empty
     /// label NAMES the workspace from config; an empty one leaves it UNNAMED
@@ -137,61 +137,6 @@ public struct DesktopSection: Sendable, Equatable {
     public init(label: String = "", layout: String? = nil) {
         self.label = label
         self.layout = layout
-    }
-
-    /// Parse one `[[desktop.N.section]]` row into a workspace-cell section.
-    /// `label` (optional, §A) names the workspace; `layout` seeds its tiling
-    /// engine. A stray `type` / `match` / `apply` (from the retired section-lens
-    /// era) is IGNORED here — `config --validate` flags it via the strict schema.
-    ///
-    /// ## `unassigned` is a RETIRED KEY — and the VALUE decides what happens
-    ///
-    /// t-6rbc retired the orphan concept: nothing in facet could put a window in
-    /// the lost-and-found receptacle, so it was a section that could only ever be
-    /// empty — a permanent lie in the tree.
-    ///
-    /// The ONE rule this parse obeys: **the same config text must still yield the
-    /// same workspaces.** The retirement removes a concept, never a workspace. And
-    /// the value is what decides which row was which, because on the old parse the
-    /// receptacle marker was set on `true` ALONE:
-    ///
-    /// - **`unassigned = true`** — this row WAS the receptacle. It never seeded a
-    ///   workspace (`workspaceSubstrateSections` filtered it out), so DROP it: no
-    ///   workspace before, no workspace after. Dropping rather than ignoring is
-    ///   the whole point — an unknown key is IGNORED by decode, so merely deleting
-    ///   the field would have silently PROMOTED this row to an ordinary workspace
-    ///   cell, growing the desktop by one workspace and changing the user's layout
-    ///   under them. `.error`.
-    /// - **`unassigned = false`** (or any non-`true` value) — this row was NEVER a
-    ///   receptacle. It was already an ordinary workspace cell, with its own label
-    ///   and layout, and it stays one. Dropping it would DELETE a workspace the
-    ///   user has today — the exact harm above, in the opposite direction. Keep the
-    ///   row, ignore the dead key, say so. `.warning`.
-    ///
-    /// (The severity is derived by the caller from `section == nil` — a note with a
-    /// section means "kept, with a caveat".)
-    static func parse(fromTOMLRow t: [String: TOMLValue])
-        -> (section: DesktopSection?, note: String?)
-    {
-        var note: String? = nil
-        if let raw = t["unassigned"] {
-            if case .bool(true) = raw {
-                return (nil, "`unassigned = true` was retired (t-6rbc) — no window "
-                    + "can ever reach the lost-and-found receptacle, so it could "
-                    + "only ever be an empty section. DELETE this section block; "
-                    + "keeping the key would turn this row into a workspace cell "
-                    + "and change your layout")
-            }
-            note = "`unassigned` was retired (t-6rbc) and is IGNORED here — but it "
-                + "was never a receptacle unless it was `true`, so this row stays "
-                + "the workspace cell it already is. Just delete the key"
-        }
-        let label: String = {
-            if case .string(let s)? = t["label"] { return s } else { return "" }
-        }()
-        var layout: String? = nil
-        if case .string(let l)? = t["layout"], !l.isEmpty { layout = l }
-        return (DesktopSection(label: label, layout: layout), note)
     }
 }
 

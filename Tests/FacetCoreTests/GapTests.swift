@@ -100,10 +100,7 @@ struct GapConfigTests {
     }
 
     @Test func parseFromTOML() {
-        let c = FacetConfig.from(toml: [
-            "layout": ["inner-gap": .int(8), "outer-gap": .int(12),
-                       "outer-gap-left": .int(24)],
-        ])
+        let c = FacetConfig.load(source: "[layout]\ninner-gap = 8\nouter-gap = 12\nouter-gap-left = 24")
         #expect(abs(c.effectiveInnerGap - 8) < 0.001)
         #expect(abs(c.effectiveOuterGapTop - 12) < 0.001)
         #expect(abs(c.effectiveOuterGapLeft - 24) < 0.001)
@@ -115,9 +112,9 @@ struct GapConfigTests {
     }
 
     @Test func smartGapsParsedFromTOML() {
-        let on = FacetConfig.from(toml: ["layout": ["smart-gaps": .bool(true)]])
+        let on = FacetConfig.load(source: "[layout]\nsmart-gaps = true")
         #expect(on.effectiveSmartGaps)
-        let off = FacetConfig.from(toml: ["layout": ["smart-gaps": .bool(false)]])
+        let off = FacetConfig.load(source: "[layout]\nsmart-gaps = false")
         #expect(!off.effectiveSmartGaps)
     }
 }

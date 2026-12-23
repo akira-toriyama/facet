@@ -594,10 +594,12 @@ DROPPED, loudly.** An unknown TOML key is IGNORED on decode, so simply deleting
 the field would have let a stale `unassigned = true` row **silently become an
 ordinary workspace cell**: the desktop gains a workspace and the user's LAYOUT
 CHANGES, with no message anywhere. Silence is the worst available answer, so
-`DesktopSection.parse` returns `(nil, "…retired…")` for it (`= false` too — it is
-just as retired) and `config --validate` **exits 1 from both channels**: the
-semantic diagnostic names the key as retired, and the strict schema reports it as
-an unknown key. The daemon stays permissive as always — it logs and boots.
+`SectionRow.finish` reports the key as retired and returns nil for the row, and
+`config --validate` **exits 1 from both channels**: the semantic diagnostic names
+the key as retired, and the strict schema reports it as an unknown key. A row with
+`unassigned = false` was never a receptacle, so it stays the workspace cell it is:
+the diagnostic is a warning, and the schema's report still makes `--validate` exit
+1. The daemon stays permissive as always — it logs and boots.
 Because the row is dropped rather than promoted, **the effective workspace
 substrate is byte-identical to before**: `workspaceSubstrateSections` used to
 filter receptacles out of the workspace list, and that filter is exactly what got
@@ -653,9 +655,13 @@ switcher bands — was retired by t-0sbm as one concept too many.)
 
 - **`DesktopMeta`** (`DesktopMeta.swift`) — the `[desktop.N]` SINGLE-table
   declaration: `type` + optional `label`, plus the isolate-only `match` /
-  `layout` / `show-non-matching`. Decoded by `decodeDesktopTables`
-  (`FacetConfig+Decode.swift`), read via `desktopType(ordinal:)` /
-  `desktopIsolate(ordinal:)`. A sections-only config implies `.workspace`.
+  `layout` / `show-non-matching`. `configSpec` (`FacetConfig+Spec.swift`) decodes
+  it with its section rows, `DesktopRow.finish` (`FacetConfig+Rows.swift`) judges
+  the table, and `FacetConfig.resolveDesktops` (`FacetConfig+Decode.swift`) merges
+  two spellings of one ordinal. Read via `desktopType(ordinal:)` /
+  `desktopIsolate(ordinal:)`. A sections-only config implies `.workspace`. A table
+  that breaks a rule takes its section rows along: what would be left is a
+  workspace desktop nobody declared.
 - **Workspace desktop** — the classic path: `desktopSections(forMacDesktopOrdinal:)`
   returns the flat `[[desktop.N.section]]` list; an empty list makes
   `FilterProjection.project` map each workspace 1:1 (`FilterProjection.swift`).

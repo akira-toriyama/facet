@@ -100,16 +100,11 @@ public extension FacetFilter {
     }
 }
 
-/// Is `name` a valid `[alias]` key? Kebab-case, lowercase:
-/// `[a-z][a-z0-9-]*`. The shape keeps names shell-safe and unambiguous
-/// after the `@` in a filter expression (an operator-lead or space would
-/// split the bareword). Enforced at decode — refs merely lowercase.
-public func isValidFilterAliasName(_ name: String) -> Bool {
-    guard let first = name.first, first >= "a", first <= "z" else { return false }
-    return name.allSatisfy {
-        ($0 >= "a" && $0 <= "z") || ($0 >= "0" && $0 <= "9") || $0 == "-"
-    }
-}
+/// What an `[alias]` key must look like: lowercase kebab-case. The shape keeps names
+/// shell-safe and unambiguous after the `@` in a filter expression (an
+/// operator-lead or space would split the bareword). References lowercase, so an
+/// uppercase definition could never be addressed. `configSpec` enforces it.
+let filterAliasNamePattern = "^[a-z][a-z0-9-]*$"
 
 // MARK: - Alias checklist composition (t-kywh)
 //

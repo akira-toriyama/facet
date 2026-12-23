@@ -34,24 +34,24 @@ struct SlideAnimationTests {
 
     @Test func animationDefaultsOff() {
         // Opt-in: a fresh install animates nothing until enabled = true.
-        let c = FacetConfig.from(toml: [:])
+        let c = FacetConfig.load(source: "")
         #expect(!(c.effectiveAnimationsEnabled))
     }
 
     @Test func animationEnabledParsed() {
-        let on = FacetConfig.from(toml: ["animation": ["enabled": .bool(true)]])
+        let on = FacetConfig.load(source: "[animation]\nenabled = true")
         #expect(on.effectiveAnimationsEnabled)
-        let off = FacetConfig.from(toml: ["animation": ["enabled": .bool(false)]])
+        let off = FacetConfig.load(source: "[animation]\nenabled = false")
         #expect(!(off.effectiveAnimationsEnabled))
     }
 
     @Test func animationCurveDefaultsToCubic() {
-        #expect(FacetConfig.from(toml: [:]).effectiveAnimationCurve == "cubic")
+        #expect(FacetConfig.load(source: "").effectiveAnimationCurve == "cubic")
     }
 
     @Test func animationCurveParsedAndClamped() {
         func curve(_ s: String) -> String {
-            FacetConfig.from(toml: ["animation": ["curve": .string(s)]])
+            FacetConfig.load(source: "[animation]\ncurve = \"\(s)\"")
                 .effectiveAnimationCurve
         }
         #expect(curve("spring") == "spring")
@@ -62,29 +62,23 @@ struct SlideAnimationTests {
 
     @Test func animationEventDrivenFollowsMasterByDefault() {
         // Sub-key unset: tracks master `enabled`.
-        let off = FacetConfig.from(toml: [:])
+        let off = FacetConfig.load(source: "")
         #expect(!(off.effectiveAnimationEventDriven))
-        let on = FacetConfig.from(toml: ["animation": ["enabled": .bool(true)]])
+        let on = FacetConfig.load(source: "[animation]\nenabled = true")
         #expect(on.effectiveAnimationEventDriven)
     }
 
     @Test func animationEventDrivenOptOut() {
         // Master on + sub-key off → master animations work but
         // background open/close stays a snap.
-        let c = FacetConfig.from(toml: ["animation": [
-            "enabled": .bool(true),
-            "event-driven": .bool(false),
-        ]])
+        let c = FacetConfig.load(source: "[animation]\nenabled = true\nevent-driven = false")
         #expect(c.effectiveAnimationsEnabled)
         #expect(!(c.effectiveAnimationEventDriven))
     }
 
     @Test func animationEventDrivenCannotOverrideMasterOff() {
         // Sub-key alone can't turn animation on — master is the floor.
-        let c = FacetConfig.from(toml: ["animation": [
-            "enabled": .bool(false),
-            "event-driven": .bool(true),
-        ]])
+        let c = FacetConfig.load(source: "[animation]\nenabled = false\nevent-driven = true")
         #expect(!(c.effectiveAnimationEventDriven))
     }
 }

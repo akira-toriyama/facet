@@ -11,10 +11,14 @@ import Testing
 /// `swift test`).
 struct SectionDecodeTests {
 
+    private func sections(_ toml: String) -> [Int: [DesktopSection]] {
+        FacetConfig.load(source: toml).macDesktopSectionConfigs
+    }
+
     // MARK: - workspace-cell decode
 
     @Test func decodesWorkspaceCells() {
-        let s = FacetConfig.decodeDesktopSectionSections(fromTOML: """
+        let s = sections("""
         [[desktop.1.section]]
         layout = "bsp"
         [[desktop.1.section]]
@@ -29,19 +33,21 @@ struct SectionDecodeTests {
     /// A stray `type` / `match` / `apply` (retired section-lens keys) is IGNORED —
     /// the row decodes as a plain workspace cell, no drop, no note.
     @Test func straySectionLensKeysIgnored() {
-        let (section, note) = DesktopSection.parse(fromTOMLRow: [
-            "type": .string("lens"), "label": .string("Web"),
-            "match": .string("tag~=web"),
-            "apply": .table(["tags": .array([.string("web")])]),
-        ])
-        #expect(section == DesktopSection(label: "Web"))
-        #expect(note == nil)
+        let c = FacetConfig.load(source: """
+        [[desktop.1.section]]
+        type = "lens"
+        label = "Web"
+        match = "tag~=web"
+        apply = { tags = ["web"] }
+        """)
+        #expect(c.macDesktopSectionConfigs[1] == [DesktopSection(label: "Web")])
+        #expect(c.diagnostics.isEmpty)
     }
 
     /// A section with no `type` (the new normal) decodes as a workspace cell —
     /// the old "absent type drops the row" behavior is gone with section-lens.
     @Test func absentTypeDecodesAsWorkspaceCell() {
-        let s = FacetConfig.decodeDesktopSectionSections(fromTOML: """
+        let s = sections("""
         [[desktop.1.section]]
         label = "Web"
         """)
@@ -52,10 +58,12 @@ struct SectionDecodeTests {
     /// An empty-string `layout` is treated as absent (stored nil) so callers see
     /// "no layout authored" rather than the empty string leaking through.
     @Test func emptyLayoutIsNil() {
-        let (section, _) = DesktopSection.parse(fromTOMLRow: [
-            "label": .string("Tools"), "layout": .string(""),
-        ])
-        #expect(section?.layout == nil)
+        let s = sections("""
+        [[desktop.1.section]]
+        label = "Tools"
+        layout = ""
+        """)
+        #expect(s[1] == [DesktopSection(label: "Tools")])
     }
 
     // MARK: - §A label uniqueness (non-empty unique per mac desktop)
@@ -63,7 +71,7 @@ struct SectionDecodeTests {
     /// Within one mac desktop a NON-EMPTY label must be unique: a duplicate is
     /// dropped (loud + first-wins), keeping the first.
     @Test func duplicateNonEmptyLabelFirstWins() {
-        let s = FacetConfig.decodeDesktopSectionSections(fromTOML: """
+        let s = sections("""
         [[desktop.1.section]]
         label = "Web"
         layout = "bsp"
@@ -77,7 +85,7 @@ struct SectionDecodeTests {
 
     /// EMPTY labels are exempt from uniqueness — they may repeat freely.
     @Test func emptyLabelsMayRepeat() {
-        let s = FacetConfig.decodeDesktopSectionSections(fromTOML: """
+        let s = sections("""
         [[desktop.1.section]]
         layout = "bsp"
         [[desktop.1.section]]
@@ -91,7 +99,7 @@ struct SectionDecodeTests {
 
     /// Uniqueness is PER mac desktop — the same label on two desktops is fine.
     @Test func sameLabelOnDifferentDesktopsAllowed() {
-        let s = FacetConfig.decodeDesktopSectionSections(fromTOML: """
+        let s = sections("""
         [[desktop.1.section]]
         label = "Web"
         [[desktop.2.section]]
@@ -105,7 +113,7 @@ struct SectionDecodeTests {
     /// `desktop.1` + `desktop.01` are de-duped together (first-wins by sorted
     /// header order — "01" sorts before "1", so it wins).
     @Test func duplicateLabelDedupedAcrossOrdinalSpellings() {
-        let s = FacetConfig.decodeDesktopSectionSections(fromTOML: """
+        let s = sections("""
         [[desktop.1.section]]
         label = "Web"
         layout = "bsp"
@@ -120,7 +128,7 @@ struct SectionDecodeTests {
     // MARK: - ordering / ordinals
 
     @Test func arrayPreservesDeclarationOrder() {
-        let s = FacetConfig.decodeDesktopSectionSections(fromTOML: """
+        let s = sections("""
         [[desktop.1.section]]
         label = "A"
         [[desktop.1.section]]
@@ -132,7 +140,7 @@ struct SectionDecodeTests {
     }
 
     @Test func multipleDesktopsKeyedByOrdinal() {
-        let s = FacetConfig.decodeDesktopSectionSections(fromTOML: """
+        let s = sections("""
         [[desktop.1.section]]
         label = "One"
         [[desktop.3.section]]
@@ -144,7 +152,7 @@ struct SectionDecodeTests {
     }
 
     @Test func outOfRangeAndMalformedOrdinalsSkipped() {
-        let s = FacetConfig.decodeDesktopSectionSections(fromTOML: """
+        let s = sections("""
         [[desktop.0.section]]
         label = "Zero"
         [[desktop.-1.section]]
@@ -169,10 +177,10 @@ struct SectionDecodeTests {
         [[desktop.01.section]]
         label = "ZeroPad"
         """
-        let first = FacetConfig.decodeDesktopSectionSections(fromTOML: text)
+        let first = sections(text)
         for _ in 0..<8 {
             #expect(
-                FacetConfig.decodeDesktopSectionSections(fromTOML: text) == first)
+                sections(text) == first)
         }
         // Both spellings land in desktop 1; sorted header order = "01" < "1".
         #expect(first[1]?.map(\.label) == ["ZeroPad", "Plain"])
@@ -191,7 +199,7 @@ struct SectionDecodeTests {
         [[desktop.01.section]]
         label = "Zero"
         """
-        let origins = FacetConfig.decodeDesktopSectionOrigins(fromTOML: text)
+        let origins = FacetConfig.load(source: text).macDesktopSectionOrigins
         #expect(origins[1]?.count == 2)
         // Sorted header order: "desktop.01.section" < "desktop.1.section".
         #expect(origins[1]?[0].section.label == "Zero")
@@ -208,23 +216,28 @@ struct SectionDecodeTests {
     }
 
     @Test func noSectionsAtAll() {
-        #expect(FacetConfig.decodeDesktopSectionSections(
-            fromTOML: "[desktop.1]\n1 = { name = \"Dev\" }\n").isEmpty)
+        #expect(sections( "[desktop.1]\n1 = { name = \"Dev\" }\n").isEmpty)
     }
 
-    /// A bare `[desktop.N]` table sits in the same file as a
-    /// `[[desktop.N.section]]` array; the section decode keys off the `.section`
-    /// suffix only, so the bare table never shadows or pollutes it.
-    @Test func sectionDecodeIgnoresBareDesktopTable() {
-        let text = """
+    /// A junk key on `[desktop.N]` is reported and costs the section rows nothing.
+    @Test func sectionRowsSurviveAnUnknownKeyOnTheirDesktop() {
+        let s = sections("""
         [desktop.1]
         1 = { name = "Dev" }
         [[desktop.1.section]]
         label = "Web"
-        """
-        let sections = FacetConfig.decodeDesktopSectionSections(fromTOML: text)
-        #expect(sections[1]?.count == 1)
-        #expect(sections[1]?[0].label == "Web")
+        """)
+        #expect(s[1]?.map(\.label) == ["Web"])
+    }
+
+    /// Rows written inline are the same rows (`x = [{ … }]`), as they are to the
+    /// editor's schema.
+    @Test func inlineRowsAreSectionsToo() {
+        let s = sections("""
+        [desktop]
+        1 = { section = [{ label = "Web" }, { layout = "bsp" }] }
+        """)
+        #expect(s[1] == [DesktopSection(label: "Web"), DesktopSection(layout: "bsp")])
     }
 
     // MARK: - effective accessor + load wiring

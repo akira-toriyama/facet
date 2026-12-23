@@ -107,6 +107,22 @@ import Testing
         })
         #expect(posted.isDisjoint(with: local))
         #expect(posted.union(local) == declared)
+
+        // CLIKit cannot catch a missing `needsDaemon` here: facet gives exit 3 a
+        // meaning of its own.
+        let needsDaemon = Set(FacetApp.grammar.domains.flatMap { d in
+            d.verbs.filter(\.needsDaemon).map { "\(d.name) \($0.flag)" }
+        })
+        #expect(needsDaemon == posted.union(local.filter { $0.hasPrefix("query ") }))
+    }
+
+    /// Only a flag that some domain knows is told to name its domain.
+    @Test @MainActor func aFlagBeforeTheDomainIsNamedForWhatItIs() {
+        func reason(_ flag: String) -> String {
+            CLIKit.dispatch([flag], FacetApp.grammar)?.stderr ?? ""
+        }
+        #expect(reason("--foo").contains("unknown flag '--foo'"))
+        #expect(reason("--reload").contains("needs a domain before it: `facet daemon --reload`"))
     }
 
     @Test func theLinkKeepsTheFrozenNames() {

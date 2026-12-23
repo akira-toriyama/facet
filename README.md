@@ -350,6 +350,12 @@ edit the file to make a change stick — or opt into config
 auto-persistence (`[config]` below) to have facet keep your session
 edits for you.
 
+facet takes nothing from a file that is not valid TOML. A running facet keeps
+the config it has and logs why in `/tmp/facet.log`; one that starts with such a
+file manages no mac desktop until the file is fixed. In a file that is valid
+TOML, a bad value or block costs only itself. `facet config --validate` lists
+every problem in the file.
+
 Frequently-touched keys:
 
 - `[theme] name` — any name `facet --help` lists under `daemon --theme`
@@ -481,7 +487,9 @@ Frequently-touched keys:
   leaves them floating), optional `show-non-matching` (default `false`;
   `true` adds a "holding" tree section listing the parked rest), optional
   `label`. It has no `[[desktop.N.section]]` blocks and no sub-workspaces,
-  and renders in the tree only.
+  and renders in the tree only. A table that has keys but no `type`, or an
+  isolate desktop without `match`, is dropped, and so are the
+  `[[desktop.N.section]]` rows under it.
 - **Per-window tags** are free-form strings attached at **runtime**
   (session-only) with `facet window --tag NAME` (and `--untag` /
   `--toggle-tag` / `--retag`). An isolate desktop or `[[rule]]` whose `match`
@@ -614,16 +622,15 @@ facet query --tags                # every tag in use, sorted by name, with
                                   # desktop count. [] until a window is tagged
 
 # Config — the STRICT counterpart to the lenient loader. It answers "what will
-# facet actually DO with this file?", so it reports BOTH what is malformed
-# (wrong type / bad enum / out-of-range / unknown key) AND what facet threw
-# AWAY: an `[desktop.N] type = "isolate"` with no `match`, a `[[rule]]` with no
-# apply key, an `[[exclude]]` with no constraint — each of those is
-# schema-perfect and each is discarded whole, and used to vanish in silence.
+# facet actually DO with this file?", so it reports BOTH what breaks the schema
+# (wrong type / bad enum / out-of-range / unknown key or table / a `[[rule]]`
+# with no apply key / an `[[exclude]]` with no constraint) AND what facet throws
+# AWAY although the schema allows it: an `[desktop.N] type = "isolate"` with no
+# `match`, a `match` that names an alias you never defined. The schema is the one
+# that powers editor completion, so the editor (taplo) marks the same violations.
 # CI-friendly exit codes: 0 valid, 1 violation, dropped block or unparseable
-# TOML. Clamped values are WARNINGS — they print but never fail the check,
-# because a typo can never break the layout. Driven by the SAME schema that
-# powers editor completion, so "editor green (taplo)" and "loader accepts it"
-# can't diverge.
+# TOML. WARNINGS print but never fail the check: a layout name facet does not
+# know, a partial `[tree]` geometry, a key that does nothing where it stands.
 facet config --validate           # lint the config file
 
 # Server controls

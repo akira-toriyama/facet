@@ -173,4 +173,20 @@ final class ConfigAutoPromoteTests {
         #expect(cfg.effectiveTheme == "terminal",
                        "strictly-newer gate: equal mtime does not promote")
     }
+
+    // MARK: - a snapshot that is not TOML is never promoted
+
+    /// facet uses nothing from such a file, so promoting it would trade a working
+    /// config for none.
+    @Test func unparseableSnapshotIsNotPromoted() throws {
+        let snapPath = dir.appendingPathComponent("snap.toml").path
+        let configPath = try writeFile("config.toml",
+            configText(exportPath: snapPath, autoPromote: true, theme: "terminal"),
+            mtime: old)
+        try writeFile("snap.toml", "[theme\nname = \"dracula\"\n", mtime: new)
+
+        let cfg = FacetConfig.bootstrapWithAutoPromote(path: configPath)
+        #expect(cfg.effectiveTheme == "terminal")
+        #expect(read(configPath).contains("terminal"), "config.toml is untouched")
+    }
 }
