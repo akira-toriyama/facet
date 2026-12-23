@@ -1,79 +1,119 @@
-#!/bin/zsh
-# Build a release binary and assemble the .app bundle.
+#!/bin/bash
+# Canonical standard file managed by fleet-sync (.github/workflows/fleet-sync.yml).
+# Do NOT edit per-repo copies — edit THIS file; fleet-sync propagates it to every
+# owned, non-fork, non-archived repo whose ROOT carries both an app.vars and an
+# Info.plist (the probe on its MANIFEST entry). Synced to: package.sh
 #
-# Modes:
-#   ./package.sh           release → Facet.app     / com.facet.app
-#   ./package.sh --dev     dev     → Facet-dev.app / com.facet.app.dev
+# Build this app's release binary, then assemble, version and sign its bundle.
 #
-# Why two flavors: the dev build (run from the repo) and a co-installed
-# Homebrew release would otherwise share the same bundle id, so macOS
-# would treat them as one app for TCC and the System Settings list
-# would show two indistinguishable "facet" entries. The dev variant
-# gets its own bundle id + display name "facet (dev)" so each side
-# keeps its own Accessibility / Screen Recording grant.
+#   ./package.sh         <APP>.app, with the bundle id in Info.plist
+#   ./package.sh --dev   <APP>-dev.app, with that id plus .dev
 #
-# The RELEASE bundle id is com.facet.app — keep it stable across
-# versions: macOS keys the Accessibility (TCC) grant + the self-signed
-# cert to it.
+#   RELEASE_TAG   the release this build is for; without it, git describe answers
+#   CODESIGN_ID   the signing identity, "-" for ad-hoc; without it, the name in
+#                 .signing-id (setup-signing-cert.sh writes it), else ad-hoc
 #
-# TCC: ad-hoc signing is not a stable identity → re-grant on every
-# rebuild. Persist with a self-signed cert via
-# ./setup-signing-cert.sh (writes .signing-id).
-set -e
+# Exits 2 on an unknown argument, or when app.vars does not name the app; any
+# other failure is that of the command that failed.
+#
+# The names come from the app.vars beside this script, read at run time, so every
+# app carries the same bytes: APP is the bundle, EXE the executable (Info.plist's
+# CFBundleExecutable), and ICON the path of the .icns file.
+#
+# The dev bundle has an id of its own, so that macOS (TCC) keeps its permissions
+# apart from those of an installed release. Both flavors hold the same binary.
+
+set -euo pipefail
 cd "$(dirname "$0")"
 
-MODE="release"
-PLIST="Info.plist"
-APP="Facet.app"
-if [[ "${1:-}" == "--dev" ]]; then
-  MODE="dev"; PLIST="Info.plist.dev"; APP="Facet-dev.app"
+usage="usage: $0 [--dev]"
+dev=0
+case "$#:${1:-}" in
+    0:) ;;
+    1:--dev) dev=1 ;;
+    1:-h|1:--help) echo "$usage"; exit 0 ;;
+    *) echo "$usage" >&2; exit 2 ;;
+esac
+
+if [ ! -r app.vars ]; then
+    echo "package.sh: $PWD/app.vars is missing — it names this app (APP=…, EXE=…) and its icon (ICON=…)" >&2
+    exit 2
+fi
+# Cleared first, so that a value exported by the caller cannot stand in for one
+# that app.vars lacks.
+APP=
+EXE=
+ICON=
+# shellcheck source=/dev/null
+. ./app.vars
+if [ -z "$APP" ] || [ -z "$EXE" ] || [ -z "$ICON" ]; then
+    echo "package.sh: $PWD/app.vars must set APP, EXE and ICON" >&2
+    exit 2
 fi
 
-swift build -c release
+# CI builds a draft release before its tag exists in git, and there git describe
+# names the previous release (measured 2026-09-25: the draft of halo v4.1.0 held
+# an app that said 4.0.0-34-g1b9aaf7). The version in the committed Info.plist is
+# the last resort, for a tree without tags.
+version="${RELEASE_TAG:-$(git describe --tags --dirty 2>/dev/null || true)}"
+version="${version#v}"
+[ -n "$version" ] || version="$(plutil -extract CFBundleShortVersionString raw Info.plist)"
 
-# Clean up any prior bundle of either flavor before re-assembling.
-rm -rf "$APP"
-mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp "$PLIST" "$APP/Contents/Info.plist"
-cp .build/release/facet "$APP/Contents/MacOS/facet"   # = CFBundleExecutable
+# The binary carries the version as well: started through a symlink, as Homebrew's
+# bin/ does, it does not find its bundle, and Bundle.main reads this plist instead.
+# The version is in the file's name because SwiftPM's native build system links
+# again only when the arguments change, not when the file does (measured with
+# Swift 6.4.2, 2026-12-23).
+embedded="$PWD/.build/version/$version.plist"
+rm -rf .build/version
+mkdir -p .build/version
+plutil -create xml1 "$embedded"
+plutil -insert CFBundleShortVersionString -string "$version" "$embedded"
 
-# No SwiftPM resource bundle goes into the app: since sill 9.0.0 no
-# dependency builds one. Don't copy .build/release/*.bundle here. SwiftPM
-# leaves a bundle that an earlier build produced in the build dir, and CI
-# restores that dir from its cache: the glob put sill 8.9.2's
-# sill_ThemeKit.bundle into a v8.0.0 draft's Facet.zip (2026-12-09). If a
-# dependency ships a bundle again, copy that one by name into
-# Contents/Resources before codesign (the app root is no option: codesign
-# rejects unsealed contents there).
+swift build -c release \
+    -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __info_plist -Xlinker "$embedded"
 
-# Stamp the bundle's marketing version so `facet --version` is accurate.
-# The tag this build is FOR arrives as RELEASE_TAG (glyph's release.yml
-# states it on the build step): the draft's tag exists as a git ref only
-# once a human publishes, so `git describe` in CI can only name the
-# PREVIOUS release — measured 2026-09-25, the v7.0.2 draft carried an app
-# printing 7.0.1-48-g729d4a7. Without RELEASE_TAG (a local build) `git
-# describe` stays: v4.0.0-3-g1e77545 → 4.0.0-3-g1e77545, a clean tagged
-# build is just 4.0.0, and the committed Info.plist value is only a
-# fallback for a tag-less tarball build.
-VERSION="${RELEASE_TAG:-$(git describe --tags --dirty 2>/dev/null || true)}"
-VERSION="${VERSION#v}"
-if [[ -n "$VERSION" ]]; then
-  /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" \
-    "$APP/Contents/Info.plist" >/dev/null 2>&1 || true
+bundle="$APP.app"
+[ "$dev" = 0 ] || bundle="$APP-dev.app"
+plist="$bundle/Contents/Info.plist"
+rm -rf "$bundle"
+mkdir -p "$bundle/Contents/MacOS" "$bundle/Contents/Resources"
+cp Info.plist "$plist"
+cp ".build/release/$EXE" "$bundle/Contents/MacOS/$EXE"
+cp "$ICON" "$bundle/Contents/Resources/$(plutil -extract CFBundleIconFile raw Info.plist).icns"
+
+# No SwiftPM resource bundle goes into the app: since sill 9.0.0 no dependency
+# builds one. Do not copy .build/release/*.bundle here. SwiftPM leaves a bundle
+# that an earlier build produced in the build directory, and CI restores that
+# directory from its cache: the glob put sill 8.9.2's sill_ThemeKit.bundle into the
+# Facet.zip of a v8.0.0 draft (facet#501, 2026-12-09). If a dependency ships a
+# bundle again, copy that one by name into Contents/Resources, before codesign,
+# which rejects a bundle at the app's root.
+
+plutil -replace CFBundleShortVersionString -string "$version" "$plist"
+if [ "$dev" = 1 ]; then
+    id="$(plutil -extract CFBundleIdentifier raw Info.plist)"
+    plutil -replace CFBundleIdentifier -string "$id.dev" "$plist"
+    plutil -replace CFBundleName -string "$EXE (dev)" "$plist"
+    plutil -replace CFBundleDisplayName -string "$EXE (dev)" "$plist"
+    # The texts of the permission dialogs name the app too.
+    for key in $(/usr/libexec/PlistBuddy -c Print "$plist" | sed -n 's/^ *\(NS[A-Za-z]*UsageDescription\) = .*/\1/p'); do
+        text="$(plutil -extract "$key" raw "$plist")"
+        plutil -replace "$key" -string "${text/$EXE/$EXE (dev)}" "$plist"
+    done
 fi
 
-# App icon: AppIcon.icns is generated by scripts/build-icon.sh and
-# committed to the repo (regenerate when the symbol / palette
-# changes). Referenced by Info.plist's CFBundleIconFile = AppIcon.
-if [[ -f AppIcon.icns ]]; then
-  cp AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
+# A failure stops here instead of falling back to ad-hoc: macOS would drop the
+# permissions granted to the app, and the app would look broken.
+identity="${CODESIGN_ID:-}"
+if [ -z "$identity" ] && [ -f .signing-id ]; then identity="$(cat .signing-id)"; fi
+identity="${identity:--}"
+if ! codesign --force --sign "$identity" "$bundle"; then
+    if [ "$identity" != - ]; then
+        echo "package.sh: cannot sign $bundle as \"$identity\". Run ./setup-signing-cert.sh in a terminal, or build with CODESIGN_ID=- to sign ad-hoc." >&2
+    fi
+    exit 1
 fi
 
-# Identity precedence: $CODESIGN_ID > .signing-id file > ad-hoc ("-").
-ID="${CODESIGN_ID:-}"
-if [[ -z "$ID" && -f .signing-id ]]; then ID="$(cat .signing-id)"; fi
-ID="${ID:--}"
-codesign --force --sign "$ID" "$APP"
-
-echo "built $APP  ($MODE, signed: $ID)"
-echo "launch: open $APP   |   quit: pkill -f /Contents/MacOS/facet"
+echo "built $bundle $version (signed: $identity)"
+echo "launch: open $bundle   |   quit: ./stop.sh"

@@ -12,6 +12,7 @@ import Foundation
 import QuartzCore
 import FacetAccessibility
 import FacetCore
+import Motion
 
 /// NSObject shim so a `CADisplayLink` (target/selector only on macOS)
 /// can drive `NativeAdapter.slideTick`, which isn't an NSObject. The
@@ -133,7 +134,7 @@ extension NativeAdapter {
     /// (spring | silky | snappy | cubic) is a dev override for A/B'ing
     /// the feel; default = ease-out cubic at the configured duration.
     private func resolveAnimPreset()
-        -> (curve: (Double) -> Double, duration: TimeInterval)
+        -> (curve: ThemedTransition.Easing, duration: TimeInterval)
     {
         let env = ProcessInfo.processInfo.environment
         // Curve: env (dev A/B) → config → default. "random" → pick one
@@ -142,22 +143,30 @@ extension NativeAdapter {
         if name == "random" {
             name = ["cubic", "spring", "silky", "snappy"].randomElement() ?? "cubic"
         }
+        // FACET_SPRING_ZETA: lower = bouncier (more overshoot).
+        let preset = Self.animPreset(
+            named: name,
+            springZeta: Double(env["FACET_SPRING_ZETA"] ?? "") ?? 0.5)
         // Duration: env override → config (if set, clamped) → per-curve default.
-        func ms(_ perCurveMs: Double) -> TimeInterval {
-            if let e = Double(env["FACET_ANIM_MS"] ?? "") { return e / 1000 }
-            if let c = config.animationDurationMs {
-                return Double(min(800, max(80, c))) / 1000
-            }
-            return perCurveMs / 1000
+        if let e = Double(env["FACET_ANIM_MS"] ?? "") {
+            return (preset.curve, e / 1000)
         }
+        if let c = config.animationDurationMs {
+            return (preset.curve, Double(min(800, max(80, c))) / 1000)
+        }
+        return (preset.curve, preset.defaultMs / 1000)
+    }
+
+    /// The curve behind an animation-curve name and the duration it reads
+    /// best at. Any other name is `cubic`, the default.
+    static func animPreset(named name: String, springZeta: Double)
+        -> (curve: ThemedTransition.Easing, defaultMs: Double)
+    {
         switch name {
-        case "spring":
-            // FACET_SPRING_ZETA: lower = bouncier (more overshoot).
-            let z = Double(env["FACET_SPRING_ZETA"] ?? "") ?? 0.5
-            return ({ SlideCurve.spring($0, zeta: z) }, ms(420))
-        case "silky":  return (SlideCurve.easeInOutCubic, ms(420))
-        case "snappy": return (SlideCurve.easeOutQuint, ms(220))
-        default:       return (SlideCurve.easeOutCubic, ms(280))
+        case "spring": return (.spring(zeta: springZeta), 420)
+        case "silky":  return (.easeInOutCubic, 420)
+        case "snappy": return (.easeOutQuint, 220)
+        default:       return (.easeOutCubic, 280)
         }
     }
 

@@ -21,9 +21,8 @@
 // What else changed at the seam:
 //   * `paletteFor(name)` returns a pure `ThemeSpec`; resolve it with
 //     `resolve(_:)` (PaletteKit) before assigning to `pal`.
-//   * `animatedPalette(...)` returns an `AnimatedFrame` (the live
-//     primary / secondary / selection); the caller folds it onto the
-//     base `ResolvedPalette`.
+//   * `ResolvedPalette.animated(forTheme:at:)` returns the base palette
+//     with its live primary / secondary / selection folded in.
 //   * `borderEffectFor(name)` returns a pure `EffectSpec` (UInt32 hex);
 //     `BorderFX` resolves it to `NSColor` at configure time.
 //   * `pal.tertiary` is a promoted stored field (was a method);

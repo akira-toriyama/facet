@@ -1079,5 +1079,6 @@ extension Controller {
         themeOverride = key
         resolveSurfacePalettes()
         reapplyThemes()
+        writeStatus(lastWorkspaces)
     }
 }

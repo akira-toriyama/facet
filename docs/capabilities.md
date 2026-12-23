@@ -34,7 +34,7 @@ core, the non-activating window shell, selectable rich text) still has to move.
 | tree view panel | the long-lived panel: pinned "Desktop N" band, search field, sections and window rows | sill `makeWindowShell` panel (`ShellPanel`, `resizable`, key gated by `keyMode`; t-yv9m) → `NSVisualEffectView` + plain `NSView` background + `CALayer` border driven by `BorderFX` → `TreeHostingView` (own `NSHostingView` subclass) hosting `TreeContentView` → sill `ThemedListView` | SwiftUI for the rest |
 | "Desktop N" band | grip dots + desktop label + hairline; drag moves the panel, double-click resets it, right-click opens the desktop menu | SwiftUI `DesktopBandView` (`GripDots`) in `DesktopBandHostingView` (own `NSHostingView` subclass: first mouse, the three gestures, hover; t-yv9m) | done |
 | search field | type-to-filter, IME-aware, clear button | sill `ThemedTextField` (AppKit IME floor) | stays (floor) |
-| loading skeleton | grey bars over the tree while a mac-desktop switch settles | `TreeSkeletonView` (own `NSView`, `draw(_:)`) | sill skeleton |
+| loading skeleton | grey bars over the tree while a mac-desktop switch settles | SwiftUI `TreeSkeletonView` over sill `ThemedSkeletonView`, in an `NSHostingView` that lives while the skeleton is up (t-czwh) | done |
 | line pets | arcade sprites walking the tree panel's border | sill `LinePetsView(lapSeconds:)` in a sill `OverlayShell` riding the panel through `ChildOverlayGlue` (t-yv9m) | done |
 | hover preview | a captured image of the window under the tree cursor / pointer | `PreviewOverlay`: SwiftUI `PreviewCard` in a sill `OverlayShell` (t-yv9m) | done |
 | real-window DnD prediction | while a real window is dragged: the layout the drop would produce | `DndPredictionOverlay`: SwiftUI `DndPredictionView` (`Canvas`) over the pure `dndPredictionSlots`, in a sill `OverlayShell` (t-yv9m) | done |
@@ -296,7 +296,7 @@ sill part.
 | `SidebarView` | `FacetViewTree/SidebarView*.swift` | removed by t-67th: its live outputs moved to `Controller` (`treeKbNav`, `loadingSkeleton`, `showTreeRowMenu`), `PanelHost` (`isSearching`, `handleOrdinal`) and `TreeViewModel` (`captionIndex`) | deleted | t-67th |
 | `SearchBar` (+ `SearchFieldDelegate`) | `FacetViewTree/SearchBar.swift` | removed by t-67th (never instantiated) | deleted | t-67th |
 | `HandleBar` | `FacetViewTree/HandleBar.swift` | removed by t-yv9m: SwiftUI `DesktopBandView` | deleted | t-yv9m |
-| `TreeSkeletonView` | `FacetApp/PanelHost.swift` | loading skeleton | sill `ThemedSkeletonView` | t-czwh |
+| `TreeSkeletonView` | `FacetApp/PanelHost.swift` | removed by t-czwh: a SwiftUI view of the same name over sill `ThemedSkeletonView` | deleted | t-czwh |
 | `PetWindowView` | `FacetApp/PetWindowView.swift` | removed by t-yv9m: sill `LinePetsView` in a sill `OverlayShell` | deleted | t-yv9m |
 | `PredictionView` | `FacetView/DndPredictionOverlay.swift` | removed by t-yv9m: SwiftUI `DndPredictionView` in a sill `OverlayShell` | deleted | t-yv9m |
 | `KeyablePanel` | `FacetView/KeyablePanel.swift` | removed by t-yv9m: the tree panel is sill's `makeWindowShell` / `ShellPanel` (floor) | deleted | t-yv9m |
