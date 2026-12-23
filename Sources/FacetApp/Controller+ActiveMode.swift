@@ -228,7 +228,6 @@ extension Controller {
     }
 
     func activateTreeRow(_ id: TreeItemID) {
-        let secs = panelHost.treeVM.renderedSections
         // R12: the first click on a PASSIVE tree (keyboard nav off — after a
         // mac-desktop switch, or after acting dropped key via exitActive)
         // WAKES keyboard nav and parks the cursor on the clicked row instead
@@ -247,35 +246,14 @@ extension Controller {
         // `exitActive` so acting on it doesn't silently drop keyboard nav for
         // a no-op.
         guard !panelHost.treeVM.isHoldingRow(id) else { return }
-        // Capture the STABLE half of the identity BEFORE exitActive: leaving
-        // active mode ends the search filter, which reprojects the tree — the
-        // ordinal in `id` (and the `secs` capture above) then indexes the
-        // filtered list, not the one on screen, so the optimistic fill and
-        // the cursor memory land on the wrong row (t-65nf T4).
-        let stableSectionID: String? = {
-            guard case .window(let g, _) = id,
-                  g >= 0, g < secs.count else { return nil }
-            return secs[g].id
-        }()
+        // Ends the search filter too, which re-projects the tree.
         exitActive(restore: false)
-        let liveSecs = panelHost.treeVM.renderedSections
-        let liveID: TreeItemID
+        guard let sec = panelHost.treeVM.renderedSections
+            .first(where: { $0.id == id.sectionID }) else { return }
+        // Next nav entry resumes on the acted-on row (t-beqn).
+        panelHost.treeVM.rememberCursor(id)
         switch id {
         case .header:
-            liveID = id                    // a header id carries no ordinal
-        case .window(_, let wid):
-            guard let sid = stableSectionID,
-                  let g = liveSecs.firstIndex(where: { $0.id == sid })
-            else { return }
-            liveID = .window(group: g, wid)
-        }
-        // Next nav entry resumes on the acted-on row (t-beqn).
-        panelHost.treeVM.rememberCursor(liveID)
-        switch liveID {
-        case .header(let sectionID):
-            guard let g = liveSecs.firstIndex(where: { $0.id == sectionID })
-            else { return }
-            let sec = liveSecs[g]
             if let i = sec.sourceWorkspaceIndex {
                 // Workspace header: claim the workspace's predicted focus AND
                 // the active-workspace paint optimistically — an EMPTY
@@ -286,7 +264,7 @@ extension Controller {
                 let pred = lastWorkspaces.first(where: { $0.index == i })?
                     .windows.predictedFocus()?.id
                 panelHost.treeVM.setOptimistic(
-                    pred.map { .window(group: g, $0) }, activeWorkspace: i)
+                    pred.map { .window(section: sec.id, $0) }, activeWorkspace: i)
                 activateSection(.workspace(i + 1), autoFocus: true)
             } else {
                 // An isolate desktop's matched / holding header: nothing to
@@ -294,9 +272,7 @@ extension Controller {
                 // focus the section's FIRST window, the unified §G helper.
                 focusFirstWindow(inSectionID: sec.id)
             }
-        case .window(let g, let wid):
-            guard g >= 0, g < liveSecs.count else { return }
-            let sec = liveSecs[g]
+        case .window(_, let wid):
             // The row's REAL workspace (a matched-section row lives in its
             // real ws — the `realWS` resolution), else the section's source,
             // else the active ws.
@@ -312,7 +288,7 @@ extension Controller {
             let needSwitch = (i != activeIdx)
             // Claim the fill AND the target workspace's active paint (the old
             // `setOptimistic(windowID:workspaceIndex:)` carried both).
-            panelHost.treeVM.setOptimistic(liveID, activeWorkspace: i)
+            panelHost.treeVM.setOptimistic(id, activeWorkspace: i)
             // A HIDDEN row (Cmd+H'd / minimized — hide-reclaim pulled its
             // tile slot) is restored on activation; a normal row just
             // focuses. Off main so the click never hitches (handleClick
@@ -408,12 +384,11 @@ extension Controller {
             // Holding header: deliberately no menu (t-63h2). It is synthesized
             // by subtraction from the `match`, so it has no label to rename and
             // no layout of its own; the CLI carries the loud reject.
-        case .window(let g, let wid):
+        case .window(let sectionID, let wid):
             guard case .window(let pid) = row.kind else { return }
             let i = lastWorkspaces
                 .first { $0.windows.contains { $0.id == wid } }?.index
-                ?? (g >= 0 && g < secs.count
-                        ? secs[g].sourceWorkspaceIndex : nil)
+                ?? secs.first(where: { $0.id == sectionID })?.sourceWorkspaceIndex
                 ?? lastWorkspaces.first(where: { $0.isActive })?.index ?? 0
             // Per-window tag editing (R10): the "Tag…" item opens the tag
             // checklist panel. Section model only.

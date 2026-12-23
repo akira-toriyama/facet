@@ -2,7 +2,7 @@
 //
 // `TreeViewModel.moveCursor`/`jumpSection` keep the cursor rules the AppKit
 // tree navigated with (retired t-67th): anchor at the top when there is no
-// cursor, clamp at the ends, jump lands on a group's first window else its
+// cursor, clamp at the ends, jump lands on a section's first window else its
 // header. `apply()` derives `selection` (the fill) from
 // the projection's focused window scoped to the active section, unless the
 // 0.85 s optimistic claim (`setOptimistic`) still holds — cursor ≠ selection,
@@ -46,7 +46,7 @@ final class TreeCursorTests: XCTestCase {
     func testMoveAnchorsAtTopWithoutACursor() {
         let m = vm(ladder)
         m.moveCursor(1)
-        XCTAssertEqual(m.highlight, .window(group: 0, WindowID(serverID: 1)),
+        XCTAssertEqual(m.highlight, .window(section: "ws:0", WindowID(serverID: 1)),
                        "no cursor anchors at position 0, so +1 lands on row 1")
     }
 
@@ -57,24 +57,24 @@ final class TreeCursorTests: XCTestCase {
         m.moveCursor(-1)
         XCTAssertEqual(m.highlight, .header("ws:0"), "clamped at the top")
         for _ in 0..<10 { m.moveCursor(1) }                // way past the end
-        XCTAssertEqual(m.highlight, .window(group: 2, WindowID(serverID: 3)),
+        XCTAssertEqual(m.highlight, .window(section: "ws:2", WindowID(serverID: 3)),
                        "clamped at the bottom")
     }
 
     // MARK: - jumpSection
 
-    func testJumpLandsOnNextGroupsFirstWindowElseHeader() {
+    func testJumpLandsOnNextSectionsFirstWindowElseHeader() {
         let m = vm(ladder)
-        m.seedCursor()                                     // header ws:0 (group 0)
+        m.seedCursor()                                     // header ws:0
         m.jumpSection(1)
         XCTAssertEqual(m.highlight, .header("ws:1"),
-                       "an empty group's target is its header")
+                       "an empty section's target is its header")
         m.jumpSection(1)
-        XCTAssertEqual(m.highlight, .window(group: 2, WindowID(serverID: 3)),
-                       "a populated group's target is its FIRST window")
+        XCTAssertEqual(m.highlight, .window(section: "ws:2", WindowID(serverID: 3)),
+                       "a populated section's target is its FIRST window")
         m.jumpSection(1)
-        XCTAssertEqual(m.highlight, .window(group: 2, WindowID(serverID: 3)),
-                       "clamped at the last group")
+        XCTAssertEqual(m.highlight, .window(section: "ws:2", WindowID(serverID: 3)),
+                       "clamped at the last section")
         m.jumpSection(-1)
         XCTAssertEqual(m.highlight, .header("ws:1"))
     }
@@ -87,11 +87,11 @@ final class TreeCursorTests: XCTestCase {
                             win(2, "Terminal", "zsh", focused: true)], src: 0)]
         let m = vm(focused, active: 0)
         m.seedCursor()
-        XCTAssertEqual(m.highlight, .window(group: 0, WindowID(serverID: 2)),
+        XCTAssertEqual(m.highlight, .window(section: "ws:0", WindowID(serverID: 2)),
                        "the focused (selected) row seeds the cursor")
         m.moveCursor(-1)                                   // one row up → w1
         m.seedCursor()
-        XCTAssertEqual(m.highlight, .window(group: 0, WindowID(serverID: 1)),
+        XCTAssertEqual(m.highlight, .window(section: "ws:0", WindowID(serverID: 1)),
                        "a still-valid cursor survives re-entry")
     }
 
@@ -103,7 +103,7 @@ final class TreeCursorTests: XCTestCase {
             sec("ws:1", "2", .workspace, [win(2, "Mail", "I", focused: true)], src: 1),
         ]
         let m = vm(sections, active: 1)
-        XCTAssertEqual(m.selection, [.window(group: 1, WindowID(serverID: 2))],
+        XCTAssertEqual(m.selection, [.window(section: "ws:1", WindowID(serverID: 2))],
                        "only the ACTIVE workspace's focused window fills")
     }
 
@@ -111,7 +111,8 @@ final class TreeCursorTests: XCTestCase {
         let m = vm([sec("section:0:dev", "dev", .matched,
                         [win(1, "Safari", "G", focused: true)], src: nil)],
                    active: nil)
-        XCTAssertEqual(m.selection, [.window(group: 0, WindowID(serverID: 1))],
+        XCTAssertEqual(m.selection,
+                       [.window(section: "section:0:dev", WindowID(serverID: 1))],
                        "a sourceless (isolate) section keeps its focused fill")
     }
 
@@ -119,7 +120,7 @@ final class TreeCursorTests: XCTestCase {
 
     func testOptimisticClaimWinsOverTheProjectionWhileHeld() {
         let m = vm(ladder, active: 0)
-        let claim = TreeItemID.window(group: 2, WindowID(serverID: 3))
+        let claim = TreeItemID.window(section: "ws:2", WindowID(serverID: 3))
         m.setOptimistic(claim)
         XCTAssertEqual(m.selection, [claim], "the claim fills immediately")
         // A re-projection with a DIFFERENT focused window arrives inside the
@@ -135,7 +136,7 @@ final class TreeCursorTests: XCTestCase {
 
     func testOptimisticClaimOnAVanishedRowClearsTheFill() {
         let m = vm(ladder, active: 0)
-        m.setOptimistic(.window(group: 2, WindowID(serverID: 99)))
+        m.setOptimistic(.window(section: "ws:2", WindowID(serverID: 99)))
         m.apply(sections: ladder, activeWorkspaceIndex: 0)
         XCTAssertEqual(m.selection, [],
                        "a claim whose row vanished mid-hold shows no fill")
@@ -145,8 +146,8 @@ final class TreeCursorTests: XCTestCase {
 
     func testLiftWindowRowAimsAndCommits() {
         let m = vm(ladder)
-        m.seedCursor(); m.moveCursor(1)                    // w1 (group 0)
-        let w1 = TreeItemID.window(group: 0, WindowID(serverID: 1))
+        m.seedCursor(); m.moveCursor(1)                    // w1
+        let w1 = TreeItemID.window(section: "ws:0", WindowID(serverID: 1))
         XCTAssertEqual(m.highlight, w1)
         m.liftCursor()
         XCTAssertTrue(m.isKbDragging)
@@ -167,8 +168,8 @@ final class TreeCursorTests: XCTestCase {
         XCTAssertEqual(ctx.sourceID, .header("ws:0"))
         XCTAssertEqual(ctx.memberIDs,
                        [.header("ws:0"),
-                        .window(group: 0, WindowID(serverID: 1)),
-                        .window(group: 0, WindowID(serverID: 2))],
+                        .window(section: "ws:0", WindowID(serverID: 1)),
+                        .window(section: "ws:0", WindowID(serverID: 2))],
                        "a header lifts its whole section chunk")
         // Chunk candidates are section gaps only — the first is a BETWEEN.
         guard case .between = target.placement else {
@@ -205,18 +206,61 @@ final class TreeCursorTests: XCTestCase {
         XCTAssertNotNil(p.dropTarget)
     }
 
-    // MARK: - renderedSections (the query-safe ordinal source)
+    // MARK: - renderedSections + row ids under a filter
 
-    func testRenderedSectionsAlignWithEmittedGroupOrdinals() {
+    func testAFilterKeepsTheIDsOfTheRowsItLeaves() {
         let m = vm(ladder)
         m.setQuery("mail")                                 // only ws2's window matches
         XCTAssertEqual(m.renderedSections.map(\.id), ["ws:2"],
                        "zero-match sections drop from the rendered array too")
         XCTAssertEqual(m.rows.map(\.id),
-                       [.header("ws:2"), .window(group: 0, WindowID(serverID: 3))],
-                       "…so group 0 correctly indexes ws:2 in renderedSections")
+                       [.header("ws:2"), .window(section: "ws:2", WindowID(serverID: 3))],
+                       "the sections dropped above do not renumber the row")
         m.setQuery("")
         XCTAssertEqual(m.renderedSections.count, 3, "empty query restores all")
+        XCTAssertEqual(m.rows.last?.id, .window(section: "ws:2", WindowID(serverID: 3)))
+    }
+
+    /// Under a filter, a section above comes and goes as its windows start and
+    /// stop to match. The rows below it keep their ids, so the cursor (Enter's
+    /// target) stays on the row it was on.
+    func testTheCursorStaysOnItsRowWhenASectionAboveComesAndGoes() {
+        let w3 = TreeItemID.window(section: "ws:2", WindowID(serverID: 3))
+        var matching = ladder
+        matching[0] = sec("ws:0", "1", .workspace,
+                          [win(1, "Safari", "Mail — web")], src: 0)
+        let m = vm(ladder)
+        m.setQuery("mail")
+        m.parkCursor(on: w3)
+        for (sections, rendered) in [(matching, ["ws:0", "ws:2"]), (ladder, ["ws:2"])] {
+            m.apply(sections: sections)
+            XCTAssertEqual(m.renderedSections.map(\.id), rendered)
+            XCTAssertEqual(m.rows.last?.id, w3)
+            XCTAssertEqual(m.highlight, w3)
+        }
+    }
+
+    func testReorderedSectionsKeepTheirRowIDs() {
+        let m = vm(ladder)
+        let before = Set(m.rows.map(\.id))
+        let w1 = TreeItemID.window(section: "ws:0", WindowID(serverID: 1))
+        m.parkCursor(on: w1)
+        m.apply(sections: [ladder[2], ladder[0], ladder[1]])
+        XCTAssertEqual(Set(m.rows.map(\.id)), before)
+        XCTAssertEqual(m.highlight, w1)
+    }
+
+    /// A window that moved to another section is another row: the lift ends.
+    func testAWindowThatChangesSectionEndsItsLift() {
+        let m = vm(ladder)
+        m.parkCursor(on: .window(section: "ws:0", WindowID(serverID: 1)))
+        m.liftCursor()
+        m.apply(sections: [
+            sec("ws:0", "1", .workspace, [win(2, "Terminal", "zsh")], src: 0),
+            sec("ws:1", "2", .workspace, [win(1, "Safari", "GitHub")], src: 1),
+            ladder[2],
+        ])
+        XCTAssertFalse(m.isKbDragging)
     }
 
     // MARK: - rowTop (the m-menu anchor)
@@ -228,6 +272,6 @@ final class TreeCursorTests: XCTestCase {
         XCTAssertEqual(tops.count, m.rows.count)
         XCTAssertEqual(tops, tops.sorted(), "offsets grow down the ladder")
         XCTAssertEqual(Set(tops).count, tops.count, "each row has its own offset")
-        XCTAssertNil(m.rowTop(of: .window(group: 9, WindowID(serverID: 9))))
+        XCTAssertNil(m.rowTop(of: .window(section: "ws:9", WindowID(serverID: 9))))
     }
 }

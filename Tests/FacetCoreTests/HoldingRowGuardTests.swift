@@ -27,28 +27,28 @@ struct HoldingRowGuardTests {
         Workspace(index: index, name: "", isActive: index == 0,
                   layoutMode: "float", windows: wins)
     }
-    private func sec(_ type: ProjectedSectionType) -> ProjectedSection {
-        ProjectedSection(id: "x", label: "", windows: [],
+    private func sec(_ id: String, _ type: ProjectedSectionType) -> ProjectedSection {
+        ProjectedSection(id: id, label: "", windows: [],
                          sourceWorkspaceIndex: nil, sectionType: type)
     }
 
     @Test func onlyHoldingIsInert() {
-        let sections = [sec(.workspace), sec(.matched), sec(.holding)]
-        #expect(!isHoldingSection(sections, group: 0), "workspace cells are fully interactive")
-        #expect(!isHoldingSection(sections, group: 1),
+        let sections = [sec("ws:0", .workspace), sec("section:0:Web", .matched),
+                        sec("holding:1", .holding)]
+        #expect(!isHoldingSection(sections, id: "ws:0"), "workspace cells are fully interactive")
+        #expect(!isHoldingSection(sections, id: "section:0:Web"),
                 "a MATCHED row is a real tiled window — click focuses it")
-        #expect(isHoldingSection(sections, group: 2))
+        #expect(isHoldingSection(sections, id: "holding:1"))
     }
 
-    @Test func outOfRangeGroupIsNotHolding() {
-        let sections = [sec(.holding)]
-        #expect(!isHoldingSection(sections, group: -1))
-        #expect(!isHoldingSection(sections, group: 1))
-        #expect(!isHoldingSection([], group: 0))
+    @Test func aSectionThatIsNotThereIsNotHolding() {
+        #expect(!isHoldingSection([sec("holding:1", .holding)], id: "ws:0"))
+        #expect(!isHoldingSection([], id: "holding:1"))
     }
 
     /// ⬅ THE regression pin. Drive the guard with what `projectIsolateDesktop`
-    /// actually emits: group 0 = matched (interactive), group 1 = holding (inert).
+    /// actually emits: the matched section (interactive), then the holding one
+    /// (inert).
     /// If a future change re-mints the leftover bucket as some other case, this
     /// goes red — the hand-built rows above would not.
     @Test func realIsolateProjectionMarksItsLeftoverRowInert() {
@@ -57,8 +57,9 @@ struct HoldingRowGuardTests {
             workspaces: wss, match: "app~=Chrome",
             label: "Web", showNonMatching: true)
         #expect(r.sections.count == 2)
-        #expect(!isHoldingSection(r.sections, group: 0), "matched row stays interactive")
-        #expect(isHoldingSection(r.sections, group: 1),
+        #expect(!isHoldingSection(r.sections, id: r.sections[0].id),
+                "matched row stays interactive")
+        #expect(isHoldingSection(r.sections, id: r.sections[1].id),
                 "the non-matching leftover row is display-only (t-63h2)")
     }
 
@@ -69,6 +70,6 @@ struct HoldingRowGuardTests {
             workspaces: wss, match: "app~=Chrome",
             label: "Web", showNonMatching: false)
         #expect(r.sections.count == 1)
-        #expect(!isHoldingSection(r.sections, group: 0))
+        #expect(!isHoldingSection(r.sections, id: r.sections[0].id))
     }
 }
