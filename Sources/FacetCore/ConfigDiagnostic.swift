@@ -3,22 +3,19 @@
 // facet has two config channels, and they answer different questions:
 //
 //   • `schemaWarnings` ([ValidationError], sill's `Spec.validate`) — STRUCTURAL.
-//     "Is this key spelled right? Is this value the right type / in range?"
+//     "Is this key spelled right? Is this value the right type / in range? Does
+//     this row have the keys it needs?" A row or a table that breaks one of
+//     `configSpec`'s table rules is dropped, and this is the ONLY channel that
+//     says so (a `[[rule]]` with no apply key, a zero-constraint `[[exclude]]`).
 //   • `diagnostics` (this type) — SEMANTIC. "Did facet actually KEEP what you
 //     wrote?" A block can be perfectly well-formed and still be discarded whole
-//     (an `[desktop.N] type = "isolate"` with no `match`, a `[[rule]]` with no
-//     apply key, a zero-constraint `[[exclude]]`).
-//
-// The second question had no answer at all. Every drop already produced a
-// human-readable reason, but it went to `log.line` — which mirrors to stderr
-// only under `FACET_DEBUG` — so `facet config --validate` printed
-// "config valid" + exit 0 while a whole desktop had been thrown away. That is
-// the exact "silent fallback" CLAUDE.md forbids.
+//     (an `[desktop.N] type = "isolate"` with no `match`, a `match` naming an
+//     alias that does not exist).
 //
 // SEVERITY IS DATA, not control flow. The decoders classify; each CONSUMER
 // decides what to do:
 //   • the daemon (`Controller.logConfigWarnings`) LOGS every severity and
-//     never rejects — a broken config still boots (unchanged contract).
+//     never refuses to start over one.
 //   • `facet config --validate` promotes `.error` to **exit 1** — it is the
 //     tool whose entire job is answering "what will facet do with this file?".
 //
@@ -37,8 +34,8 @@ public struct ConfigDiagnostic: Sendable, Equatable {
     }
 
     public let severity: Severity
-    /// Already user-facing, already located (e.g. `[desktop.2]: isolate desktop
-    /// needs a non-empty \`match\``). Printed verbatim.
+    /// Already user-facing, already located (e.g. `config: desktop.2: isolate
+    /// desktop needs a non-empty \`match\``). Printed verbatim.
     public let message: String
 
     public init(_ severity: Severity, _ message: String) {
