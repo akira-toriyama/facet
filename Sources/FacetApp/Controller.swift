@@ -1431,8 +1431,9 @@ final class Controller: NSObject {
     /// are impossible.
     ///
     /// Called from `apply()` (every reconcile, whichever view is up —
-    /// t-qwn7) and once during `start()` so the file exists even before
-    /// the first backend event lands. Errors are swallowed (debug-logged):
+    /// t-qwn7), when the config or the theme changes, and once during
+    /// `start()` so the file exists even before the first backend event
+    /// lands. Errors are swallowed (debug-logged):
     /// a failed write must never take the daemon down.
     func writeStatus(_ wss: [Workspace]) {
         // P6: the catalog reads (stashedScratchpads / definedTagNames)
@@ -1443,8 +1444,8 @@ final class Controller: NSObject {
         // eventual-consistency window from deferring the catalog read is
         // fine (it never tears against the cliQueue mutators).
         let bk = backend
-        // What the views show, not what config.toml says: `daemon --theme`
-        // overrides all three. `random` is reported as `random`.
+        // `daemon --theme` overrides the config in every view. `random` is
+        // reported as `random`, not as the theme it drew.
         let theme = themeOverride ?? config.effectiveTheme
         let lastError = self.lastError
         cliQueue.async {
