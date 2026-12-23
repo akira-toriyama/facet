@@ -16,12 +16,9 @@
 //                that open under a *different* app — it fronts the app
 //                for any fresh float, not only buried ones.
 //   - `off`:     do nothing — leave it where the app placed it.
-//
-// An unknown value clamps to `raise` (the default), like every other
-// TOML key — a typo never breaks the layout.
 
 /// How a freshly-opened floating window is surfaced (`[window]
-/// raise-on-open`). Read via `FacetConfig.effectiveRaiseOnOpen`.
+/// raise-on-open`).
 public enum RaiseOnOpen: String, Sendable, Equatable, CaseIterable {
     case raise
     case activate

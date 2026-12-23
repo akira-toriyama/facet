@@ -1,29 +1,26 @@
-// FacetConfig+Spec — the ONE declarative description of facet's
-// `config.toml` surface. sill's `ConfigSchema.Spec` turns it into ALL THREE:
+// FacetConfig+Spec — the ONE declaration of facet's `config.toml`. sill's
+// `ConfigSchema` decodes the file into `FacetConfig` by it, reports what is wrong
+// with the file, and emits the JSON Schema that taplo uses in the editor (`facet
+// config --emit-schema`), so a key cannot be in one of the three and missing from
+// another. `ConfigSchemaDriftTests` holds the committed `config.schema.json` to it.
 //
-//   • the decode (`FacetConfig.load` → `configSpec.decode`)
-//   • the JSON Schema (`facet config --emit-schema`) taplo uses for editor
-//     completion + validation
-//   • runtime validation (`facet config --validate` → `configSpec.validate`)
+// The rules of every key are sill's (its `FieldBuilders.swift`): a number out of
+// range stops at the nearest bound, a value the key cannot hold keeps the default,
+// and each such correction is one report of `ConfigFile.load`. So a range, and the
+// names a key takes, are written here and nowhere else.
 //
-// so a key can never be in the parser but missing from the schema (or
-// vice-versa).
-//
-// Enum DOMAINS come from the single sources of truth: sill's
-// `canonical*Names` (theme / effect / pet) and facet's own enums
-// (`RailEdge`, `RaiseOnOpen`). Numeric `min`/`max` mirror the clamps in
-// the `effective*` accessors (advisory in the editor; the app still
-// clamps at runtime so a typo can't break the layout).
+// The names come from where they live: sill's `canonical*Names` (theme / effect /
+// pet), facet's own enums, and `LayoutRegistry`. The defaults come from
+// `FacetConfig()`.
 //
 // A row or a named table that lacks a required key or breaks one of its
 // table's `rules` is dropped by the decode without a word, because
 // `validate` reports it. `finish` (FacetConfig+Rows.swift) sees only what is left.
 
-import CoreGraphics
 import ConfigSchema
-import Foundation
 import Palette
-import Toml
+
+private let defaults = FacetConfig()
 
 // Per-view theme keys (`[tree]/[grid]/[rail].theme`) accept any catalog
 // theme OR `""` (= inherit `[theme].name`). Including `""` in the enum
@@ -31,15 +28,14 @@ import Toml
 private let perViewThemeDomain = canonicalThemeNames + [""]
 
 // One `[[desktop.N.section]]` row: a workspace SPATIAL cell. A stray `type` /
-// `match` / `apply` (the retired section-lens, t-ec9s) is an unknown key.
-// `unassigned` (t-6rbc) is too, and `SectionRow.finish` says what becomes of the
-// row.
+// `match` / `apply` belongs to `[desktop.N]` or `[[rule]]`, and is an unknown key.
 private var sectionTable: ConfigSchema.Table<SectionRow> {
     .init(
         doc: "One workspace spatial cell.",
         fields: [
             .string("label", \.label, doc: "Display name; unset shows the section's 1-based index."),
-            .string("layout", \.layout, doc: "Layout-engine name for this workspace cell."),
+            .string("layout", \.layout, domain: LayoutRegistry.allModeNames,
+                    doc: "Layout-engine name for this workspace cell."),
         ])
 }
 
@@ -52,7 +48,8 @@ private var desktopTable: ConfigSchema.Table<DesktopRow> {
     let settings: [ConfigSchema.Field<DesktopRow>] = [
         .string("label", \.label, doc: "Display name for this mac desktop."),
         .string("match", \.match, doc: "isolate desktop only — a facet-filter WHERE-clause selecting the tiled windows. Everything it does not select is anchor-parked off-screen."),
-        .string("layout", \.layout, doc: "isolate desktop only — layout-engine name for the matched windows."),
+        .string("layout", \.layout, domain: LayoutRegistry.allModeNames,
+                doc: "isolate desktop only — layout-engine name for the matched windows."),
         .bool("show-non-matching", \.showNonMatching, doc: "isolate desktop only — also show the parked non-matching windows as a second tree section (the `holding` section). They are parked either way; this only decides whether the tree lists them."),
     ]
     return ConfigSchema.Table(
@@ -61,10 +58,7 @@ private var desktopTable: ConfigSchema.Table<DesktopRow> {
             + settings.map { .dependency(key: $0.key, needs: "type") },
         fields: [
             .enumeration("type", \.type, doc: "REQUIRED on a `[desktop.N]` table. workspace = spatial sections you file windows into (tree/grid/rail); isolate = membership comes from `match`: facet tiles the matched windows with `layout` and ANCHOR-PARKS the rest, for as long as you are on that desktop (tree only)."),
-        ] + settings + [
-            .rejected("tab", "boards were retired (t-0sbm) and this block is IGNORED. "
-                + "Type the desktop with [desktop.N], or give it [[desktop.N.section]] rows"),
-        ],
+        ] + settings,
         sections: [
             .rows("section", \.sections, seed: SectionRow(), row: sectionTable) { row, entry in
                 row.finish(&entry)
@@ -74,135 +68,132 @@ private var desktopTable: ConfigSchema.Table<DesktopRow> {
 
 public extension FacetConfig {
 
-    /// The single declarative spec. Drives `load`,
-    /// `config --emit-schema`, and `config --validate`. Sections mirror the
-    /// `[blocks]` in `config.toml`.
-    /// Computed (not a stored `let`) so it needn't be `Sendable` — the
-    /// `apply` closures capture keypaths; rebuilding ~80 small fields on
-    /// the rare config (re)load is free.
+    /// Sections mirror the `[blocks]` in `config.toml`. Computed, because a `Spec`
+    /// holds closures and is not `Sendable`; rebuilding ~80 small fields on the
+    /// rare config (re)load is free.
     static var configSpec: ConfigSchema.Spec<FacetConfig> {
         ConfigSchema.Spec<FacetConfig>(
         title: "facet config.toml",
         sections: [
             .init("theme", doc: "App-default palette.", fields: [
-                .str("name", \.theme, enum: canonicalThemeNames, default: "terminal",
-                     doc: "Theme name (sill catalog); `random` picks one per launch."),
+                .string("name", \.theme, domain: canonicalThemeNames, default: defaults.theme,
+                        doc: "Theme name (sill catalog); `random` picks one per launch.")
+                    .hint { themeNameHint($0) },
                 .int("color-cycle-ms", \.themeColorCycleMs, min: 1000, max: 120000,
                      doc: "Accent-rotation period for animated themes (ms). Unset = static."),
             ]),
 
             .init("window", fields: [
-                .str("raise-on-open", \.raiseOnOpen,
-                     enum: RaiseOnOpen.allCases.map(\.rawValue),
-                     enumDocs: [  // index-aligned to RaiseOnOpen.allCases (raise/activate/off)
-                        "Lift the float to the front of its own app, without stealing focus (default).",
-                        "Bring the owning app frontmost on every fresh float (steals focus each time).",
-                        "Do nothing — leave the float where the app placed it.",
-                     ],
-                     default: "raise",
-                     doc: "How a freshly-opened floating window is surfaced."),
+                .enumeration("raise-on-open", \.raiseOnOpen,
+                             enumDocs: [  // index-aligned to RaiseOnOpen.allCases (raise/activate/off)
+                                "Lift the float to the front of its own app, without stealing focus (default).",
+                                "Bring the owning app frontmost on every fresh float (steals focus each time).",
+                                "Do nothing — leave the float where the app placed it.",
+                             ],
+                             default: defaults.raiseOnOpen,
+                             doc: "How a freshly-opened floating window is surfaced."),
             ]),
 
             .init("grid", fields: [
-                .int("cols", \.gridCols, min: 1, max: 12, default: 4),
-                .str("label-position", \.gridLabelPosition, enum: ["up", "down"],
-                     default: "up"),
+                .int("cols", \.gridCols, min: 1, max: 12, default: defaults.gridCols),
+                .string("label-position", \.gridLabelPosition, domain: ["up", "down"],
+                        default: defaults.gridLabelPosition),
                 .int("thumbnail-refresh-seconds", \.thumbnailRefreshSeconds,
-                     min: 0, max: 60, default: 4,
+                     min: 0, max: 60, default: defaults.thumbnailRefreshSeconds,
                      doc: "Background thumbnail capture interval; 0 disables."),
-                .str("theme", \.gridTheme, enum: perViewThemeDomain, default: "",
-                     doc: "Per-view theme; `\"\"` inherits `[theme].name`."),
+                perViewTheme(\.gridTheme, default: defaults.gridTheme),
             ]),
 
             .init("rail", fields: [
-                .str("edge", \.railEdge, enum: RailEdge.allCases.map(\.rawValue),
-                     enumDocs: [  // index-aligned to RailEdge.allCases (top/bottom/left/right)
-                        "Dock the rail against the top edge (horizontal strip).",
-                        "Dock against the bottom edge (horizontal strip; default).",
-                        "Dock against the left edge (vertical strip).",
-                        "Dock against the right edge (vertical strip).",
-                     ],
-                     default: "bottom", doc: "Screen edge the rail docks against."),
-                .int("cells", \.railCells, min: 1, max: 20, default: 7,
+                .enumeration("edge", \.railEdge,
+                             enumDocs: [  // index-aligned to RailEdge.allCases (top/bottom/left/right)
+                                "Dock the rail against the top edge (horizontal strip).",
+                                "Dock against the bottom edge (horizontal strip; default).",
+                                "Dock against the left edge (vertical strip).",
+                                "Dock against the right edge (vertical strip).",
+                             ],
+                             default: defaults.railEdge, doc: "Screen edge the rail docks against."),
+                .int("cells", \.railCells, min: 1, max: 20, default: defaults.railCells,
                      doc: "Max strip cells shown at once."),
-                .int("strip", \.railStrip, min: 8, max: 50, default: 30,
+                .int("strip", \.railStrip, min: 8, max: 50, default: defaults.railStrip,
                      doc: "Strip band size, % of the short screen edge."),
-                .str("theme", \.railTheme, enum: perViewThemeDomain, default: "",
-                     doc: "Per-view theme; `\"\"` inherits `[theme].name`."),
+                perViewTheme(\.railTheme, default: defaults.railTheme),
             ]),
 
             .init("tree", fields: [
-                .str("preview-mode", \.treePreviewMode, enum: ["popover", "mirror"],
-                     enumDocs: [
-                        "Show the preview next to the source row (default).",
-                        "Show the preview at the window's own on-screen frame.",
-                     ],
-                     default: "popover", doc: "How the hover preview is sized/placed."),
-                .str("theme", \.treeTheme, enum: perViewThemeDomain, default: "",
-                     doc: "Per-view theme; `\"\"` inherits `[theme].name`."),
+                .string("preview-mode", \.treePreviewMode, domain: ["popover", "mirror"],
+                        enumDocs: [
+                            "Show the preview next to the source row (default).",
+                            "Show the preview at the window's own on-screen frame.",
+                        ],
+                        default: defaults.treePreviewMode, doc: "How the hover preview is sized/placed."),
+                perViewTheme(\.treeTheme, default: defaults.treeTheme),
                 .int("pos-x", \.treePosX, doc: "Panel seed X (top-left origin, px). All four needed."),
                 .int("pos-y", \.treePosY, doc: "Panel seed Y (top-left origin, px)."),
                 .int("width", \.treeWidth, doc: "Panel seed width (px)."),
                 .int("height", \.treeHeight, doc: "Panel seed height (px)."),
-                .strArray("line-pets", \.treeLinePets, item: canonicalLinePetNames,
-                          doc: "Arcade pets walking the panel border; `[]` = off."),
-                .dbl("pet-scale", \.treePetScale, min: 0.1, default: 0.9,
-                     doc: "Pet size multiplier."),
-                .dbl("pet-lap-seconds", \.treePetLapSeconds, min: 0.5, default: 8,
-                     doc: "Seconds for a pet to circle a row once."),
+                .strings("line-pets", \.treeLinePets, domain: canonicalLinePetNames,
+                         default: defaults.treeLinePets,
+                         doc: "Arcade pets walking the panel border; `[]` = off."),
+                .number("pet-scale", \.treePetScale, min: 0.1, default: defaults.treePetScale,
+                        doc: "Pet size multiplier."),
+                .number("pet-lap-seconds", \.treePetLapSeconds, min: 0.5,
+                        default: defaults.treePetLapSeconds,
+                        doc: "Seconds for a pet to circle a row once."),
             ]),
 
             .init("layout", fields: [
-                // No enum: registered layout-engine names are dynamic, so a
-                // strict enum would false-flag a valid engine.
-                .str("default", \.defaultLayout, default: "float",
-                     doc: "Startup layout: float | bsp | stack | a registered engine."),
-                .cgInt("inner-gap", \.innerGap, min: 0, max: 1000, default: 0,
-                       doc: "Gap between adjacent tiled windows (px)."),
-                .cgInt("outer-gap", \.outerGap, min: 0, max: 1000, default: 0,
-                       doc: "Inset from screen edges (px); per-edge keys override."),
-                .cgInt("outer-gap-top", \.outerGapTop, min: 0, max: 1000),
-                .cgInt("outer-gap-bottom", \.outerGapBottom, min: 0, max: 1000),
-                .cgInt("outer-gap-left", \.outerGapLeft, min: 0, max: 1000),
-                .cgInt("outer-gap-right", \.outerGapRight, min: 0, max: 1000),
-                .bool("smart-gaps", \.smartGaps, default: false,
+                .string("default", \.defaultLayout, domain: LayoutRegistry.allModeNames,
+                        default: defaults.defaultLayout,
+                        doc: "Startup layout of every workspace."),
+                .int("inner-gap", \.innerGap, min: 0, max: 1000, default: Int(defaults.innerGap),
+                     doc: "Gap between adjacent tiled windows (px)."),
+                .int("outer-gap", \.outerGap, min: 0, max: 1000, default: Int(defaults.outerGap),
+                     doc: "Inset from screen edges (px); per-edge keys override."),
+                .int("outer-gap-top", \.outerGapTop, min: 0, max: 1000),
+                .int("outer-gap-bottom", \.outerGapBottom, min: 0, max: 1000),
+                .int("outer-gap-left", \.outerGapLeft, min: 0, max: 1000),
+                .int("outer-gap-right", \.outerGapRight, min: 0, max: 1000),
+                .bool("smart-gaps", \.smartGaps, default: defaults.smartGaps,
                       doc: "Drop the outer gap for a lone tiled window."),
             ]),
 
             .init("animation", fields: [
-                .bool("enabled", \.animationsEnabled, default: false,
+                .bool("enabled", \.animationsEnabled, default: defaults.animationsEnabled,
                       doc: "Animate window-geometry transitions (opt-in)."),
                 .int("duration-ms", \.animationDurationMs, min: 80, max: 800,
                      doc: "Slide duration (ms). Unset = per-curve default."),
-                .str("curve", \.animationCurve,
-                     enum: ["cubic", "spring", "silky", "snappy", "random"],
-                     default: "cubic", doc: "Easing curve."),
-                .bool("event-driven", \.animationEventDriven, default: true,
+                .string("curve", \.animationCurve,
+                        domain: ["cubic", "spring", "silky", "snappy", "random"],
+                        default: defaults.animationCurve, doc: "Easing curve."),
+                .bool("event-driven", \.animationEventDriven, default: defaults.animationEventDriven,
                       doc: "Also animate window open/close reflow."),
             ]),
 
             .init("border", doc: "Tree-panel border effect.", fields: [
-                .str("effect", \.borderEffect, enum: canonicalEffectNames, default: "off"),
-                .bool("glow", \.borderGlow, default: true, doc: "Neon bloom under the stroke."),
-                .cgDbl("width", \.borderWidth, min: 0.5, max: 30, default: 1.5),
+                .string("effect", \.borderEffect, domain: canonicalEffectNames,
+                        default: defaults.borderEffect),
+                .bool("glow", \.borderGlow, default: defaults.borderGlow,
+                      doc: "Neon bloom under the stroke."),
+                .number("width", \.borderWidth, min: 0.5, max: 30, default: defaults.borderWidth),
                 .int("color-cycle-ms", \.borderColorCycleMs, min: 1000, max: 120000,
                      doc: "Border animation period (ms)."),
-                .cgDbl("min-width", \.borderMinWidth, min: 0.5, max: 30,
-                     doc: "Width-breathing floor (set with max-width)."),
-                .cgDbl("max-width", \.borderMaxWidth, min: 0.5, max: 30,
-                     doc: "Width-breathing ceil."),
+                .number("min-width", \.borderMinWidth, min: 0.5, max: 30,
+                        doc: "Width-breathing floor (set with max-width)."),
+                .number("max-width", \.borderMaxWidth, min: 0.5, max: 30,
+                        doc: "Width-breathing ceil."),
             ]),
 
             .init("config", doc: "Config auto-persistence (session edits → "
                 + "config.toml, no UI). See CLAUDE.md `### 設定`.",
                   fields: [
-                .str("export-path", \.exportPath,
-                     doc: "Auto-export snapshot target. Set = ON: every session "
-                        + "edit (rename / isolate match / layout / tag vocab) writes "
-                        + "the full effective config here, surgically — config.toml "
-                        + "is left untouched. MUST be a different file from "
-                        + "config.toml. `~` and config-dir-relative paths resolve."),
-                .bool("auto-promote", \.autoPromote, default: false,
+                .string("export-path", \.exportPath,
+                        doc: "Auto-export snapshot target. Set = ON: every session "
+                           + "edit (rename / isolate match / layout / tag vocab) writes "
+                           + "the full effective config here, surgically — config.toml "
+                           + "is left untouched. MUST be a different file from "
+                           + "config.toml. `~` and config-dir-relative paths resolve."),
+                .bool("auto-promote", \.autoPromote, default: defaults.autoPromote,
                       doc: "Promote a NEWER snapshot onto config.toml at startup "
                          + "(overwrite + load) — the one sanctioned write to your "
                          + "config file. A hand-edit between sessions still wins "
@@ -211,10 +202,10 @@ public extension FacetConfig {
 
             .init("tags", doc: "Tag vocabulary (names only — colors are runtime).",
                   fields: [
-                .strArray("defined", \.definedTags,
-                          doc: "Tag names offered in the tag editor before any "
-                             + "window uses them (`[]` = none). Grown by "
-                             + "auto-export as you create tags."),
+                .strings("defined", \.definedTags, default: defaults.definedTags,
+                         doc: "Tag names offered in the tag editor before any "
+                            + "window uses them (`[]` = none). Grown by "
+                            + "auto-export as you create tags."),
             ]),
 
             .map("alias", \.filterAliasConfigs, keyPattern: filterAliasNamePattern,
@@ -296,10 +287,7 @@ public extension FacetConfig {
                      + "`label` names it, else it shows its 1-based index; "
                      + "membership changes via DnD / `facet window --move-to N` "
                      + "(sections have NO `type` / `match` / `apply` — a stray "
-                     + "one fails --validate). EVERY row is a workspace cell — "
-                     + "the `unassigned = true` lost-and-found MARKER was retired "
-                     + "(t-6rbc: nothing could put a window in it, so it could "
-                     + "only ever be an empty section). An `isolate` desktop writes "
+                     + "one fails --validate). An `isolate` desktop writes "
                      + "`match` (REQUIRED — a facet-filter WHERE-clause) plus "
                      + "`layout` / `show-non-matching` / `label` directly on the "
                      + "`[desktop.N]` table and declares NO sections: while that "
@@ -314,106 +302,12 @@ public extension FacetConfig {
         )
     }
 
-    // MARK: - JSON Schema (taplo) — emitted from the SAME `configSpec`
-
-    /// The `config.toml` JSON Schema (Draft-07). Drives `facet config
-    /// --emit-schema` and the sidecar install — generated from the one
-    /// `configSpec`, so it can never drift from the decode.
-    static var jsonSchema: String { configSpec.jsonSchema() }
-
-    /// Where the schema sidecar lives — next to the user config, so a
-    /// `#:schema ./config.schema.json` directive resolves on the user's
-    /// machine (taplo reads it relative to the .toml's own directory).
-    static var schemaPath: String {
-        (defaultPath as NSString).deletingLastPathComponent
-            + "/config.schema.json"
-    }
-
-    /// Write the schema next to the user config. IDEMPOTENT (writes only
-    /// when the content differs) so it never churns the file or trips the
-    /// watcher (which watches `config.toml`, not this sibling). Creates
-    /// `~/.config/facet/` if absent. Best-effort: a failure is non-fatal
-    /// (completion just won't resolve), so the daemon never fails to
-    /// start over it. Returns true if it actually wrote.
-    @discardableResult
-    static func installSchema() -> Bool {
-        let path = schemaPath
-        let dir = (path as NSString).deletingLastPathComponent
-        let fm = FileManager.default
-        try? fm.createDirectory(atPath: dir, withIntermediateDirectories: true)
-        let want = jsonSchema
-        if let current = try? String(contentsOfFile: path, encoding: .utf8),
-           current == want {
-            return false
-        }
-        return (try? want.write(toFile: path, atomically: true, encoding: .utf8)) != nil
-    }
-}
-
-// MARK: - Field builders (keypath + Toml accessor → declarative field)
-//
-// Unlike sill's builders they store the number the file holds, unclamped, and
-// show a default for an Optional property: the `effective*` accessors clamp and
-// default. The bounds are `Int` where sill's are, or a call without `default:`
-// would pick sill's builder.
-
-private extension ConfigSchema.Field where Root == FacetConfig {
-    static func str(_ key: String, _ kp: WritableKeyPath<FacetConfig, String?>,
-                    enum domain: [String]? = nil, enumDocs: [String?]? = nil,
-                    default def: String? = nil, doc: String? = nil) -> Self {
-        .init(key: key, kind: .scalar(.string),
-              apply: { c, v in write(v.asString, to: kp, of: &c) },
-              domain: domain, enumDocs: enumDocs, def: def.map { .string($0) }, doc: doc)
-    }
-    static func int(_ key: String, _ kp: WritableKeyPath<FacetConfig, Int?>,
-                    min lo: Int? = nil, max hi: Int? = nil,
-                    default def: Int? = nil, doc: String? = nil) -> Self {
-        .init(key: key, kind: .scalar(.integer),
-              apply: { c, v in write(v.asInt, to: kp, of: &c) },
-              def: def.map { .int($0) }, min: lo.map(Double.init), max: hi.map(Double.init),
-              doc: doc)
-    }
-    static func dbl(_ key: String, _ kp: WritableKeyPath<FacetConfig, Double?>,
-                    min lo: Double? = nil, max hi: Double? = nil,
-                    default def: Double? = nil, doc: String? = nil) -> Self {
-        .init(key: key, kind: .scalar(.number),
-              apply: { c, v in write(v.asDouble, to: kp, of: &c) },
-              def: def.map { .number($0) }, min: lo, max: hi, doc: doc)
-    }
-    static func bool(_ key: String, _ kp: WritableKeyPath<FacetConfig, Bool?>,
-                     default def: Bool? = nil, doc: String? = nil) -> Self {
-        .init(key: key, kind: .scalar(.boolean),
-              apply: { c, v in write(v.asBool, to: kp, of: &c) },
-              def: def.map { .bool($0) }, doc: doc)
-    }
-    /// Integer in TOML → `CGFloat` field (the px-gap pattern).
-    static func cgInt(_ key: String, _ kp: WritableKeyPath<FacetConfig, CGFloat?>,
-                      min lo: Int? = nil, max hi: Int? = nil,
-                      default def: Int? = nil, doc: String? = nil) -> Self {
-        .init(key: key, kind: .scalar(.integer),
-              apply: { c, v in write(v.asInt.map { CGFloat($0) }, to: kp, of: &c) },
-              def: def.map { .int($0) }, min: lo.map(Double.init), max: hi.map(Double.init),
-              doc: doc)
-    }
-    /// Number in TOML → `CGFloat` field (`border.width` accepts `2` or `1.5`).
-    static func cgDbl(_ key: String, _ kp: WritableKeyPath<FacetConfig, CGFloat?>,
-                      min lo: Double? = nil, max hi: Double? = nil,
-                      default def: Double? = nil, doc: String? = nil) -> Self {
-        .init(key: key, kind: .scalar(.number),
-              apply: { c, v in write(v.asDouble.map { CGFloat($0) }, to: kp, of: &c) },
-              def: def.map { .number($0) }, min: lo, max: hi, doc: doc)
-    }
-    static func strArray(_ key: String, _ kp: WritableKeyPath<FacetConfig, [String]?>,
-                         item: [String]? = nil, doc: String? = nil) -> Self {
-        .init(key: key, kind: .stringArray(item: item),
-              apply: { c, v in write(v.asStringArray, to: kp, of: &c) },
-              doc: doc)
-    }
-
-    private static func write<V>(_ value: V?, to kp: WritableKeyPath<FacetConfig, V?>,
-                                 of config: inout FacetConfig) -> Bool {
-        guard let value else { return false }
-        config[keyPath: kp] = value
-        return true
+    /// `[grid]` / `[rail]` / `[tree]` `theme`.
+    private static func perViewTheme(
+        _ path: WritableKeyPath<FacetConfig, String>, default def: String
+    ) -> ConfigSchema.Field<FacetConfig> {
+        .string("theme", path, domain: perViewThemeDomain, default: def,
+                doc: "Per-view theme; `\"\"` inherits `[theme].name`.")
+            .hint { themeNameHint($0) }
     }
 }

@@ -423,9 +423,9 @@ public enum LayoutRegistry {
     /// Every valid layout-mode name = the stateful prefix + the
     /// registered stateless engines. The SINGLE source the backend's
     /// `layoutModes`, the CLI validator (`canonicalLayoutModes`), and the
-    /// config validator (`effectiveDefaultLayout`) all read — this union
+    /// config spec all read — this union
     /// was previously triplicated across those three layers (once
-    /// reordered). Order is irrelevant to every caller (membership tests).
+    /// reordered). The schema and the reports list the names in this order.
     public static var allModeNames: [String] { statefulModeNames + names }
 }
 

@@ -1,0 +1,134 @@
+# Blocks that are dropped, kept in part, or in conflict with another one.
+
+[alias]
+web = "app~=Chrome"
+loop-a = "@loop-b"
+loop-b = "@loop-a"
+lost = "@nothing"
+empty = " "
+broken = "app~"
+odd-field = "bogus=1"
+Upper = "app=x"
+
+[[exclude]]
+action = "ignore"
+
+[[exclude]]
+
+[[rule]]
+tags = ["web"]
+
+[[rule]]
+match = "app=a"
+tag = "web"
+
+[[rule]]
+match = " "
+floating = true
+
+[[rule]]
+match = "app=b"
+workspace = ""
+
+[[rule]]
+match = "app=c"
+tags = ["bad:tag"]
+
+[[rule]]
+match = "app=d"
+tags = ["ok", "bad:tag"]
+
+[[rule]]
+match = "app~"
+tags = ["ok"]
+
+[[rule]]
+match = "bogus=1"
+tags = ["ok"]
+
+[[rule]]
+match = "@nothing"
+tags = ["ok"]
+
+# Two spellings of one desktop.
+[desktop.1]
+type = "workspace"
+label = "One"
+
+[desktop.01]
+type = "isolate"
+label = "Zero"
+match = "@web"
+
+# No type, beside rows.
+[desktop.2]
+
+[[desktop.2.section]]
+label = "Code"
+
+[[desktop.2.section]]
+label = "Code"
+
+[[desktop.2.section]]
+label = "Old"
+unassigned = true
+
+[[desktop.2.section]]
+label = "Kept"
+unassigned = false
+
+[desktop.3]
+label = "No type"
+
+[[desktop.3.section]]
+label = "Lost with it"
+
+[desktop.4]
+type = "isolate"
+
+[desktop.5]
+type = "isolate"
+match = "@nothing"
+
+[desktop.6]
+type = "isolate"
+match = "app~"
+
+[desktop.7]
+type = "isolate"
+match = "workspace=Web"
+
+[desktop.8]
+type = "workspace"
+match = "app=x"
+layout = "bsp"
+show-non-matching = true
+
+[desktop.9]
+type = "isolate"
+match = "app=x"
+
+[[desktop.9.section]]
+label = "No sections here"
+
+[desktop.0]
+type = "workspace"
+
+[desktop.foo]
+type = "workspace"
+
+[desktop.99999999999999999999]
+type = "workspace"
+
+[desktop.10]
+type = "lens"
+match = "app=x"
+
+[[desktop.11.tab]]
+label = "Board"
+
+[desktop.12]
+
+[[desktop.13.section]]
+type = "workspace"
+match = "app=x"

@@ -263,19 +263,23 @@ extension FacetApp {
     /// config file itself, so it can disagree with the server for the moment
     /// between an edit and its reload; the server's verdict is the one that
     /// counts.
-    private static func matchPredicate(_ raw: String, _ flag: String) throws(ValueError) -> String {
+    static func matchPredicate(
+        _ raw: String, _ flag: String, configPath: String = FacetConfig.defaultPath
+    ) throws(ValueError) -> String {
         if raw.isEmpty { return raw }
         guard !raw.hasPrefix("-") else {
             throw ValueError("\(flag) needs a `facet filter` predicate, got '\(raw)'")
         }
-        switch classifyMatchPredicate(raw, aliases: FacetConfig.load().effectiveFilterAliases) {
+        let config = FacetConfig.load(path: configPath)
+        switch classifyMatchPredicate(raw, aliases: config.filterAliasConfigs) {
         case .ok:
             return raw
         case .unknownField(let fields):
             throw ValueError("\(flag): no such filter field: \(fields.joined(separator: ", "))")
         case .undefinedAlias(let names):
-            throw ValueError("\(flag): no such [alias] entry: "
-                + names.map { "@\($0)" }.joined(separator: ", "))
+            let wanted = names.map { "@\($0)" }.joined(separator: ", ")
+            throw ValueError("\(flag): " + (config.refusal.map { "cannot look up \(wanted) — \($0)" }
+                ?? "no such [alias] entry: \(wanted)"))
         case .aliasCycle(let chains):
             throw ValueError("\(flag): filter alias cycle: " + chains.joined(separator: "; "))
         case .malformed(let error):

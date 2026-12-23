@@ -1,15 +1,13 @@
-// FacetConfig decoding & disk I/O: the text of `config.toml` into a
-// `FacetConfig`, and the file it comes from.
+// `config.toml` into a `FacetConfig`.
 //
-// `configSpec` (FacetConfig+Spec.swift) decodes the parsed tree, and
-// FacetConfig+Rows.swift finishes each row on its own. What is left for this file
-// takes more than one table: the `[alias]` a `match` refers to, two spellings of
-// one mac desktop, a label used twice.
+// sill's `ConfigFile` reads, parses, checks and decodes the file by `configSpec`,
+// and FacetConfig+Rows.swift finishes each row on its own. What is left for this
+// file takes more than one table: the `[alias]` a `match` refers to, two spellings
+// of one mac desktop, a label used twice.
 //
 // The places in the messages (`rule[1]`, `desktop.01.section[0]`) are sill's
-// notation, because `validate`'s reports are printed among them. They count what
-// the FILE holds, never what survived: a report that names the wrong block is
-// worse than none.
+// notation, because sill's reports are printed among them. They count what the FILE
+// holds, never what survived: a report that names the wrong block is worse than none.
 
 import ConfigSchema
 import Foundation
@@ -38,7 +36,7 @@ extension FacetConfig {
                 case .ok, .unknownField, .malformed:
                     continue
                 }
-                diags.append(.init(.error, "config: alias.\(name): \(problem) "
+                diags.append(.init(.error, "alias.\(name): \(problem) "
                     + "— dropping it"))
                 filterAliasConfigs[name] = nil
             }
@@ -54,10 +52,10 @@ extension FacetConfig {
         for entry in staged {
             let match = entry.rule.match
             diags += entry.rejectedTags.map {
-                ConfigDiagnostic(.error, "config: \(entry.place): \(RuleRow.refusal(ofTag: $0))")
+                ConfigDiagnostic(.error, "\(entry.place): \(RuleRow.refusal(ofTag: $0))")
             }
             if let problem = unresolvedAlias(in: match) {
-                diags.append(.init(.error, "config: \(entry.place).match "
+                diags.append(.init(.error, "\(entry.place).match "
                     + "\"\(match)\": \(problem) — dropping the rule"))
                 continue
             }
@@ -87,12 +85,12 @@ extension FacetConfig {
                 // must not be one: never-match would anchor-park EVERY window
                 // there, while a dropped desktop is left alone.
                 if let problem = unresolvedAlias(in: meta.match) {
-                    diags.append(.init(.error, "config: \(at) \"\(meta.match)\": "
+                    diags.append(.init(.error, "\(at) \"\(meta.match)\": "
                         + "\(problem) — dropping the desktop"))
                     continue
                 }
                 if let kept = holder[ordinal] {
-                    diags.append(.init(.error, "config: [desktop.\(name)] and "
+                    diags.append(.init(.error, "[desktop.\(name)] and "
                         + "[desktop.\(kept)] both name mac desktop \(ordinal) — one "
                         + "desktop is one table, so only [desktop.\(kept)] is kept "
                         + "and [desktop.\(name)] is dropped"))
@@ -115,7 +113,7 @@ extension FacetConfig {
                 let label = row.section.label
                 guard label.isEmpty || !earlier.contains(where: { $0.section.label == label })
                 else {
-                    diags.append(.init(.error, "config: desktop.\(name).section"
+                    diags.append(.init(.error, "desktop.\(name).section"
                         + "[\(row.rawOrdinal)]: duplicate label \"\(label)\" — a label "
                         + "is an addressing handle and must be unique within one mac "
                         + "desktop; keeping the first, dropping this section"))
@@ -130,7 +128,7 @@ extension FacetConfig {
         // `desktopType` asks the typed table first, so these rows never render.
         for ordinal in macDesktopSectionConfigs.keys.sorted()
         where macDesktopMetaConfigs[ordinal]?.type == .isolate {
-            diags.append(.init(.error, "config: desktop \(ordinal) is type=isolate but "
+            diags.append(.init(.error, "desktop \(ordinal) is type=isolate but "
                 + "also declares [[desktop.\(ordinal).section]] — an isolate desktop "
                 + "has no sections; dropping them"))
         }
@@ -154,23 +152,13 @@ extension FacetConfig {
 
     /// An isolate desktop's `match` that references the `workspace` FIELD (t-j7ps).
     ///
-    /// It cannot mean what the author thinks. An isolate desktop is FLAT — one
-    /// workspace, which is now UNNAMED (see `effectiveWorkspaceList`) and which no
-    /// verb can address. So on that desktop the `workspace` field is CONSTANT,
-    /// always `""`, and any predicate touching it is a constant too: it selects
-    /// every window or none of them, regardless of what the windows are. The one
-    /// thing it cannot do is what a `match` is FOR — select on window content.
+    /// The desktop is FLAT: one workspace, UNNAMED (see `effectiveWorkspaceList`),
+    /// which no verb can address. So `workspace` is always `""` there, and a predicate
+    /// that touches it selects every window or none, whatever the windows are.
     ///
-    /// `.error`, on the same terms as an unparseable match: the block survives,
-    /// but the desktop is DEAD (it tiles nothing and anchor-parks everything, or
-    /// tiles everything and parks nothing). "Valid" over a desktop that does
-    /// nothing is the lie `config --validate` exists to stop telling.
-    ///
-    /// This ALSO names the one breaking change in t-j7ps out loud. The workspace
-    /// used to be named from `label`, so `label = "Web"` + `match = 'workspace=Web'`
-    /// tiled everything — and today it tiles nothing. A user who wrote that gets a
-    /// message, not a silently empty desktop. (`[[rule]]` matches are unaffected:
-    /// they run on workspace desktops, where `workspace` is a real field.)
+    /// `.error`, on the same terms as an unparseable match: the block survives, but
+    /// the desktop is DEAD. (`[[rule]]` matches run on workspace desktops, where
+    /// `workspace` is a real field.)
     static func isolateWorkspaceFieldDiagnostics(match: String, at where_: String,
                                                  aliases: [String: String] = [:])
         -> [ConfigDiagnostic]
@@ -181,13 +169,11 @@ extension FacetConfig {
               case let filter = parsed.resolvingAliases(aliases).filter,
               filter.fieldsReferenced().contains("workspace")
         else { return [] }
-        return [.init(.error, "config: \(where_) \"\(match)\": an isolate desktop is "
+        return [.init(.error, "\(where_) \"\(match)\": an isolate desktop is "
             + "FLAT — its single workspace is UNNAMED and cannot be addressed, so "
             + "`workspace` is always empty there and this predicate is a CONSTANT "
             + "(it selects every window or none, whatever your windows are). Match "
-            + "on what the windows ARE instead (app / title / tag / floating). "
-            + "⚠️ t-j7ps: this used to work — the workspace took the desktop's "
-            + "`label`, which made a rename able to silently kill the desktop")]
+            + "on what the windows ARE instead (app / title / tag / floating)")]
     }
 
     /// Grammar-check ONE `match` predicate (t-r5yz / D1). Not a drop — the block
@@ -208,20 +194,20 @@ extension FacetConfig {
         case .ok:
             return []
         case .unknownField(let fields):
-            return [.init(.warning, "config: \(where_) \"\(match)\": unknown field"
+            return [.init(.warning, "\(where_) \"\(match)\": unknown field"
                 + "\(fields.count == 1 ? "" : "s") \(fields.joined(separator: ", "))"
                 + " — the predicate is valid but matches nothing")]
         // Normally unreachable from the config decoders — an unresolvable
         // alias DROPS its block before `matchDiagnostics` runs — but the
         // classifier is shared, so name the problem rather than default it.
         case .undefinedAlias(let names):
-            return [.init(.error, "config: \(where_) \"\(match)\": undefined filter "
+            return [.init(.error, "\(where_) \"\(match)\": undefined filter "
                 + "alias " + references(names))]
         case .aliasCycle(let chains):
-            return [.init(.error, "config: \(where_) \"\(match)\": filter alias "
+            return [.init(.error, "\(where_) \"\(match)\": filter alias "
                 + "cycle: " + chains.joined(separator: "; "))]
         case .malformed(let error):
-            return [.init(.error, "config: \(where_): the predicate does not parse, "
+            return [.init(.error, "\(where_): the predicate does not parse, "
                 + "so it selects NOTHING (an isolate desktop with an unparseable "
                 + "match tiles nothing and parks nothing)\n"
                 + error.indentedCaret(in: match))]
@@ -236,36 +222,71 @@ extension FacetConfig {
         return "\(h)/.config/facet/config.toml"
     }
 
-    /// Read config from `path`. A missing file is the default config. Read-only
-    /// by design: the app never writes to the user's config file. Repo root
-    /// `config.toml` is the install template; users `curl` it
-    /// into place themselves (see README). (The ONE sanctioned write
-    /// to config.toml — startup `auto-promote` — lives in the separate
-    /// `bootstrapWithAutoPromote`, never here.)
-    public static func load(path: String = defaultPath) -> FacetConfig {
-        guard FileManager.default.fileExists(atPath: path) else { return .init() }
-        guard let data = try? Data(contentsOf: URL(fileURLWithPath: path)),
-              let text = String(data: data, encoding: .utf8)
-        else {
-            return rejected("\(path) exists but could not be read (bad permissions? "
-                + "not UTF-8?)")
-        }
-        return load(source: text, path: path)
+    /// The user's config file. `configSpec` checks and decodes it; `load` adds what
+    /// only facet can judge.
+    public static func file(at path: String = defaultPath) -> ConfigFile<FacetConfig> {
+        ConfigFile(path, seed: FacetConfig(), spec: configSpec)
     }
 
-    /// The answer for a file facet cannot read, or cannot read as TOML: nothing in
-    /// it is used. A partial read would guess at what the user wants.
-    ///
-    /// FAIL CLOSED (t-r5yz / (c)): the user HAS configured facet, so a bare default
-    /// here would say "nobody ever configured me" and seize EVERY mac desktop.
-    private static func rejected(_ reason: String) -> FacetConfig {
-        var c = FacetConfig()
-        c.isRejected = true
-        c.declaresDesktopBlocks = true
-        c.diagnostics = [.init(.error, "config: \(reason) — facet uses nothing from "
-            + "this file. A running facet keeps the config it has; one that starts "
-            + "with this file manages NO mac desktop until the file is fixed")]
-        return c
+    /// The config at `path`; without a file, the default one. Read-only: the ONE
+    /// sanctioned write to config.toml is in `bootstrapWithAutoPromote`.
+    public static func load(path: String = defaultPath) -> FacetConfig {
+        FacetConfig(file(at: path).load(), isOnDisk: true)
+    }
+
+    /// The config in TEXT that is not on disk.
+    public static func load(source text: String) -> FacetConfig {
+        FacetConfig(file().load(text: text), isOnDisk: false)
+    }
+
+    /// - Parameter isOnDisk: whether `loaded.path` is where the text came from. One
+    ///   report compares it with what the file says (`exportPathDiagnostic`).
+    init(_ loaded: ConfigLoad<FacetConfig>, isOnDisk: Bool) {
+        guard let root = loaded.root else {
+            // FAIL CLOSED (t-r5yz / (c)): the user HAS configured facet, so a bare
+            // default here would say "nobody ever configured me" and seize EVERY
+            // mac desktop.
+            self.init()
+            let reason = loaded.messages.joined(separator: "\n")
+            refusal = reason
+            declaresDesktopBlocks = true
+            diagnostics = [.init(.error, reason + "\n  A running facet keeps the config it "
+                + "has; one that starts with this file manages NO mac desktop until the "
+                + "file is fixed")]
+            return
+        }
+        self = root
+        staged = StagedConfig()
+        let name = (loaded.path as NSString).lastPathComponent
+        diagnostics = loaded.errors.map {
+            .init($0.rule == .noted ? .warning : .error, $0.message(in: name))
+        }
+        diagnostics += Self.bareDesktopHeaderDiagnostics(loaded.tree)
+        // `[alias]` FIRST (t-5312): the rules and the desktops resolve their
+        // `match` against it.
+        diagnostics += resolveAliases()
+        diagnostics += resolveRules(root.staged.rules)
+        diagnostics += resolveDesktops(root.staged.desktops)
+        // OPT-IN SURVIVES ITS OWN BLOCKS. Whether facet is opt-in is declared by the
+        // TEXT ("I wrote desktop blocks"), not by the survivors: judged by those, a
+        // config whose desktop blocks ALL got dropped reads as "no desktop config at
+        // all", and facet would adopt, park and tile mac desktops the user never
+        // handed it. A lone `[desktop]` header names no desktop, so it asks for none.
+        if let desktops = loaded.tree.tree["desktop"] {
+            declaresDesktopBlocks = desktops.asTable?.isEmpty != true
+        }
+        if declaresDesktopBlocks && macDesktopSectionConfigs.isEmpty
+            && macDesktopMetaConfigs.isEmpty
+        {
+            diagnostics.append(.init(.error, "this config declares mac-desktop "
+                + "blocks but NONE of them decoded — facet is opt-in, so it will "
+                + "manage NO mac desktop until at least one [desktop.N] / "
+                + "[[desktop.N.section]] block is valid (see the errors above)"))
+        }
+        if isOnDisk, let d = exportPathDiagnostic(configPath: loaded.path) {
+            diagnostics.append(d)
+        }
+        if let d = treeGeometryDiagnostic { diagnostics.append(d) }
     }
 
     /// Startup config load WITH auto-promote (t-hdxb). Behaves exactly like
@@ -290,7 +311,7 @@ extension FacetConfig {
         -> FacetConfig
     {
         let fresh = load(path: path)           // read #1 — learns the [config] keys
-        guard fresh.effectiveAutoPromote,
+        guard fresh.autoPromote,
               let rawExport = fresh.effectiveExportPath else { return fresh }
         let baseDir = (path as NSString).deletingLastPathComponent
         let snapshotPath = resolvePath(rawExport, relativeTo: baseDir)
@@ -344,100 +365,46 @@ extension FacetConfig {
             as? Date
     }
 
-    /// Build a `FacetConfig` from config.toml SOURCE TEXT — the pure
-    /// text→config half of `load(path:)`, factored out so a caller that
-    /// already holds the source (e.g. `facet config --validate`, which reads
-    /// the file itself to tell a missing file from an unreadable one) needn't
-    /// re-read the same bytes off disk. An empty string yields a default-init
-    /// config (the missing-file case).
-    ///
-    /// Text that is not TOML is refused whole (`isRejected`). In a file that is, a
-    /// bad value or block costs only itself.
-    ///
-    /// `path` is the file the text came from. A caller that has one passes it,
-    /// because one diagnostic needs it (`exportPathDiagnostic`). Without it there
-    /// is no disk I/O; with it, only the symlink lookups of `isSameFile`.
-    public static func load(source text: String, path: String? = nil) -> FacetConfig {
-        let file: Toml.SpannedTree
-        do {
-            file = try Toml.parseWithSpans(text)
-        } catch {
-            return rejected("not parseable as TOML: \(error)")
-        }
-        var c = FacetConfig()
-        var diags = configSpec.decode(file.tree, into: &c).map {
-            ConfigDiagnostic($0.rule == .dropped ? .error : .warning,
-                             "config: \($0.message)")
-        }
-        let staged = c.staged
-        c.staged = StagedConfig()
-        diags += emptyDesktopTableDiagnostics(file)
-        // `[alias]` FIRST (t-5312): the rules and the desktops resolve their
-        // `match` against it.
-        diags += c.resolveAliases()
-        diags += c.resolveRules(staged.rules)
-        diags += c.resolveDesktops(staged.desktops)
-        c.schemaWarnings = configSpec.validate(file.tree)
-        // (c) OPT-IN SURVIVES ITS OWN BLOCKS. Whether facet is opt-in is declared
-        // by the TEXT ("I wrote desktop blocks"), not by the survivors: judged by
-        // those, a config whose desktop blocks ALL got dropped reads as "no
-        // desktop config at all", and facet would adopt, park and tile mac
-        // desktops the user never handed it. So a declaration that decoded to
-        // nothing means facet manages NOTHING and says why.
-        c.declaresDesktopBlocks = declaresDesktopBlocks(file)
-        if c.declaresDesktopBlocks && c.macDesktopSectionConfigs.isEmpty
-            && c.macDesktopMetaConfigs.isEmpty
-        {
-            diags.append(.init(.error, "config: this config declares mac-desktop "
-                + "blocks but NONE of them decoded — facet is opt-in, so it will "
-                + "manage NO mac desktop until at least one [desktop.N] / "
-                + "[[desktop.N.section]] block is valid (see the errors above)"))
-        }
-        if let path, let d = c.exportPathDiagnostic(configPath: path) { diags.append(d) }
-        c.diagnostics = diags + c.layoutDiagnostics()
-        return c
-    }
-
     /// `[config] export-path` naming config.toml itself. The two writers refuse
     /// that target (`bootstrapWithAutoPromote`, `Controller.exportConfigSnapshot`),
     /// so the whole `[config]` feature is off; an `.error`, because the user wrote
     /// a setting and facet does nothing with it. Same resolution and same
     /// comparison as those guards, so the report and the refusal can't disagree.
-    func exportPathDiagnostic(configPath: String) -> ConfigDiagnostic? {
+    private func exportPathDiagnostic(configPath: String) -> ConfigDiagnostic? {
         guard let raw = effectiveExportPath else { return nil }
         let baseDir = (configPath as NSString).deletingLastPathComponent
         guard Self.isSameFile(Self.resolvePath(raw, relativeTo: baseDir), configPath)
         else { return nil }
-        return .init(.error, "config: [config] export-path = \"\(raw)\" is "
-            + "config.toml itself — the snapshot must be a different file, so "
-            + "auto-export and auto-promote are disabled")
+        return .init(.error, "config.export-path: \"\(raw)\" is config.toml itself — "
+            + "the snapshot must be a different file, so auto-export and auto-promote "
+            + "are disabled")
     }
 
-    /// Does this file declare mac-desktop blocks at all, whether or not any of them
-    /// survived the decode? The opt-in question (c / t-r5yz). A header with no key
-    /// under it is not in the tree, so the headers are asked too: a broken block
-    /// must not un-ask what the user asked for.
-    private static func declaresDesktopBlocks(_ file: Toml.SpannedTree) -> Bool {
-        file.tree["desktop"] != nil || file.headerSpans.keys.contains {
-            $0.count > 1 && $0.first == .key("desktop")
-        }
+    /// Some of the four keys of the tree's frame, but not all. Not a rule of
+    /// `configSpec`: a section that breaks a rule loses every key it has, so three of
+    /// these keys would cost the theme and the pets as well.
+    private var treeGeometryDiagnostic: ConfigDiagnostic? {
+        guard effectiveTreeGeometry == nil,
+              [treePosX, treePosY, treeWidth, treeHeight].contains(where: { $0 != nil })
+        else { return nil }
+        return .init(.warning, "tree: `pos-x`, `pos-y`, `width` and `height` work only "
+            + "together, with a positive size — ignoring them")
     }
 
-    /// `[desktop.N]` with no key of its own. The tree does not hold an empty table,
-    /// and beside section rows such a header leaves no trace, so neither `decode`
-    /// nor `validate` can see it.
-    private static func emptyDesktopTableDiagnostics(
+    /// A `[desktop.N]` header with nothing under it, beside `[[desktop.N.section]]`
+    /// rows. The tree is the same as for the rows alone, so `configSpec` cannot see it.
+    private static func bareDesktopHeaderDiagnostics(
         _ file: Toml.SpannedTree
     ) -> [ConfigDiagnostic] {
         file.headerSpans.keys.compactMap { path -> String? in
-            guard path.count == 2, path[0] == .key("desktop"), case .key(let name) = path[1]
+            guard path.count == 2, path[0] == .key("desktop"), case .key(let name) = path[1],
+                  let table = file.tree["desktop"]?.asTable?[name]?.asTable
             else { return nil }
-            let table = file.tree["desktop"]?.asTable?[name]?.asTable ?? [:]
-            return table.keys.allSatisfy { $0 == "section" } ? name : nil
+            return Array(table.keys) == ["section"] ? name : nil
         }
         .sorted()
         .map {
-            .init(.error, "config: desktop.\($0): missing `type` (expected workspace / "
+            .init(.error, "desktop.\($0): missing `type` (expected workspace / "
                 + "isolate) — dropping the [desktop.\($0)] table")
         }
     }

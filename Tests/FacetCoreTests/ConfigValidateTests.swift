@@ -1,12 +1,15 @@
-import Testing
+import ConfigSchema
 import Foundation
+import Testing
 @testable import FacetCore
 
-/// `FacetConfig.validate(_:)` is the STRICT counterpart to the lenient
-/// `load()` — it surfaces the type / enum / range / unknown-key mismatches
-/// the loader silently clamps or drops (`Spec.validate`, driven by the SAME `configSpec` that decodes + emits the schema, t-0029).
-/// `config --validate` shows these; `load()` still forgives them at runtime.
+/// What sill reports about a file by facet's `configSpec`: the keys, tables and rows
+/// that do not fit it. `ConfigDiagnosticsTests` has what facet says to the user.
 struct ConfigValidateTests {
+
+    private func rules(_ source: String) -> [ValidationError.Rule] {
+        FacetConfig.file().load(text: source).errors.map(\.rule)
+    }
 
     /// The committed `config.toml` template MUST validate with zero errors —
     /// the safety net proving facet's bespoke `[[exclude]]` / `[[rule]]` /
@@ -18,123 +21,111 @@ struct ConfigValidateTests {
             .deletingLastPathComponent()   // <repo root>
         let url = repoRoot.appendingPathComponent("config.toml")
         let source = try String(contentsOf: url, encoding: .utf8)
-        let errors = try FacetConfig.validate(source)
-        #expect(errors == [],
-                "shipped config.toml should validate clean; got: \(errors.map(\.message).joined(separator: "; "))")
+        #expect(FacetConfig.file().load(text: source).messages == [])
     }
 
     /// An empty document (the missing-file case → all defaults) is valid.
     @Test func emptyDocumentIsValid() throws {
-        #expect(try FacetConfig.validate("") == [])
+        #expect(rules("") == [])
     }
 
-    /// A misspelled table used to pass: nothing declared it, and nothing said so.
-    @Test func unknownTableIsReported() throws {
-        let errors = try FacetConfig.validate("[gird]\ncols = 4\n")
-        #expect(errors.map(\.rule) == [.unknownKey(key: "gird")])
-        #expect(errors.first?.message == "gird: unknown table 'gird'")
+    /// A misspelled table, with and without a key in it.
+    @Test(arguments: ["[gird]\ncols = 4\n", "[gird]\n"])
+    func unknownTableIsReported(source: String) {
+        #expect(rules(source) == [.unknownKey(key: "gird")])
+        #expect(FacetConfig.load(source: source).diagnostics
+            == [.init(.error, "gird (config.toml:1:1): unknown table 'gird'")])
     }
 
-    /// `load()` silently ignores unknown keys; `validate` surfaces them.
     @Test func unknownKeyIsReported() throws {
-        let errors = try FacetConfig.validate("""
+        let found = rules("""
         [grid]
         cols = 4
         bogus-key = 1
         """)
-        #expect(errors.contains {
-            if case .unknownKey(let k) = $0.rule { return k == "bogus-key" }
+        #expect(found.contains {
+            if case .unknownKey(let k) = $0 { return k == "bogus-key" }
             return false
-        }, "unknown key should be reported; got \(errors.map(\.rule))")
+        }, "unknown key should be reported; got \(found)")
     }
 
     /// `[grid].cols` is an integer; a string is a type mismatch.
     @Test func wrongTypeIsReported() throws {
-        let errors = try FacetConfig.validate("""
+        let found = rules("""
         [grid]
         cols = "four"
         """)
-        #expect(errors.contains {
-            if case .typeMismatch(let k, _) = $0.rule { return k == "cols" }
+        #expect(found.contains {
+            if case .typeMismatch(let k, _) = $0 { return k == "cols" }
             return false
-        }, "type mismatch should be reported; got \(errors.map(\.rule))")
-    }
-
-    /// A genuine TOML syntax error throws (distinct from a schema violation).
-    @Test func unparseableSourceThrows() {
-        #expect(throws: (any Error).self) { try FacetConfig.validate("[grid\nbad") }
+        }, "type mismatch should be reported; got \(found)")
     }
 
     // MARK: - Rows and named tables
 
     @Test func excludeArrayOfTablesUnknownKeyIsReported() throws {
-        let errors = try FacetConfig.validate("""
+        let found = rules("""
         [[exclude]]
         app = "Safari"
         bogus-key = 1
         """)
-        #expect(errors.contains {
-            if case .unknownKey(let k) = $0.rule { return k == "bogus-key" }
+        #expect(found.contains {
+            if case .unknownKey(let k) = $0 { return k == "bogus-key" }
             return false
-        }, "got \(errors.map(\.rule))")
+        }, "got \(found)")
     }
 
     @Test func desktopSectionUnknownKeyIsReported() throws {
-        let errors = try FacetConfig.validate("""
+        let found = rules("""
         [[desktop.1.section]]
         type = "workspace"
         not-a-real-key = 1
         """)
-        #expect(errors.contains {
-            if case .unknownKey(let k) = $0.rule { return k == "not-a-real-key" }
+        #expect(found.contains {
+            if case .unknownKey(let k) = $0 { return k == "not-a-real-key" }
             return false
-        }, "got \(errors.map(\.rule))")
+        }, "got \(found)")
     }
 
-    /// t-ec9s: a section is a workspace SPATIAL cell now — the retired section-
-    /// lens keys `type` / `match` / `apply` are no longer valid on a section, so
-    /// the strict schema flags each as an UNKNOWN key (parse still tolerates them
-    /// by ignoring — `config --validate` is the loud channel, "typos fail
-    /// visibly"). This pins the Phase-6 strictness decision.
-    @Test func desktopSectionStrayLensKeysAreReportedUnknown() throws {
-        let errors = try FacetConfig.validate("""
+    /// The keys of `[desktop.N]` and `[[rule]]` mean nothing on a section, which stays a
+    /// workspace cell.
+    @Test func keysOfOtherTablesAreUnknownOnASection() {
+        let source = """
         [[desktop.1.section]]
+        label = "Web"
         type = "isolate"
         match = "tag~=web"
         apply = { tags = ["web"] }
-        """)
-        for key in ["type", "match", "apply"] {
-            #expect(errors.contains {
-                if case .unknownKey(let k) = $0.rule { return k == key }
-                return false
-            }, "stray section key `\(key)` should be an unknown-key error; got \(errors.map(\.rule))")
-        }
+        """
+        #expect(rules(source) == ["type", "match", "apply"].map { .unknownKey(key: $0) })
+        #expect(FacetConfig.load(source: source).macDesktopSectionConfigs[1]
+            == [DesktopSection(label: "Web")])
     }
 
     /// The ordinal key must match `^0*[1-9][0-9]*$` (mirrors the runtime
     /// `Int(mid) >= 1` guard): a non-numeric desktop key is rejected.
     @Test func desktopNonOrdinalKeyIsReported() throws {
-        let errors = try FacetConfig.validate("""
+        let found = rules("""
         [[desktop.foo.section]]
         type = "workspace"
         """)
-        #expect(errors.contains {
-            if case .unknownKey(let k) = $0.rule { return k == "foo" }
+        #expect(found.contains {
+            if case .unknownKey(let k) = $0 { return k == "foo" }
             return false
-        }, "non-ordinal desktop key should be reported; got \(errors.map(\.rule))")
+        }, "non-ordinal desktop key should be reported; got \(found)")
     }
 
     /// `[desktop.0]` is out of the ordinal domain (runtime drops `0`) — the
     /// pattern rejects it so the editor can't silently accept a dead key.
     @Test func desktopZeroOrdinalIsReported() throws {
-        let errors = try FacetConfig.validate("""
+        let found = rules("""
         [[desktop.0.section]]
         type = "workspace"
         """)
-        #expect(errors.contains {
-            if case .unknownKey(let k) = $0.rule { return k == "0" }
+        #expect(found.contains {
+            if case .unknownKey(let k) = $0 { return k == "0" }
             return false
-        }, "`[desktop.0]` should be reported; got \(errors.map(\.rule))")
+        }, "`[desktop.0]` should be reported; got \(found)")
     }
 
     // MARK: - `[desktop.N]` needs `type`
@@ -147,52 +138,28 @@ struct ConfigValidateTests {
         let key = String(line.prefix { $0 != " " })
         for source in ["[desktop.1]\n\(line)\n",
                        "[desktop.1]\n\(line)\n[[desktop.1.section]]\nlabel = \"Code\"\n"] {
-            #expect(try FacetConfig.validate(source).map(\.rule)
-                .contains(.dependency(key: key, needs: "type")), "\(source)")
+            #expect(rules(source).contains(
+                .dependency(key: key, needs: "type")), "\(source)")
             #expect(FacetConfig.load(source: source).macDesktopMetaConfigs.isEmpty,
                     "the decoder agrees: \(source)")
         }
     }
 
-    /// A bare `[desktop.1]` is dropped too. The `anyOf` rule is what turns it red
-    /// in the editor; `Toml.parse` leaves an empty table out of its tree, so in
-    /// facet `load` reports it, beside section rows as well.
-    @Test(arguments: ["", "[[desktop.1.section]]\nlabel = \"Code\"\n"])
-    func emptyDesktopTableIsReported(rows: String) throws {
-        #expect(FacetConfig.load(source: "[desktop.1]\n" + rows).diagnostics
-            .contains { $0.severity == .error && $0.message.contains("missing `type`") })
-        #expect(try FacetConfig.validate("[desktop.1]\nlabel = \"Web\"\n").map(\.rule)
-            .contains(.anyOfRequired(keys: ["type", "section"])))
+    /// A bare `[desktop.1]` is dropped too. Beside section rows only facet can see it.
+    @Test func emptyDesktopTableIsReported() {
+        #expect(rules("[desktop.1]\n") == [.anyOfRequired(keys: ["type", "section"])])
+        let beside = "[desktop.1]\n[[desktop.1.section]]\nlabel = \"Code\"\n"
+        #expect(rules(beside) == [])
+        #expect(FacetConfig.load(source: beside).diagnostics.map(\.message)
+            == ["desktop.1: missing `type` (expected workspace / isolate) — dropping the "
+                + "[desktop.1] table"])
     }
 
     /// Section rows alone imply a workspace desktop, so a plain
     /// `required: ["type"]` would reject a valid config.
     @Test func sectionsOnlyDesktopNeedsNoType() throws {
         let source = "[[desktop.1.section]]\nlabel = \"Code\"\n"
-        #expect(try FacetConfig.validate(source) == [])
+        #expect(rules(source) == [])
         #expect(FacetConfig.load(source: source).diagnostics.isEmpty)
-    }
-
-    // MARK: - A1: schema warnings recorded on the LOAD path (data-on-config)
-
-    /// A schema violation surfaces on the LENIENT load path as a recorded
-    /// warning while load STILL clamps — it must never reject (A1).
-    @Test func loadPathRecordsSchemaViolationAndStillClamps() throws {
-        let cfg = FacetConfig.load(source: """
-        [grid]
-        cols = "four"
-        """)
-        // (1) load recorded the violation as a warning
-        #expect(cfg.schemaWarnings.contains {
-            if case .typeMismatch(let k, _) = $0.rule { return k == "cols" }
-            return false
-        }, "load(source:) should record the schema violation; got \(cfg.schemaWarnings.map(\.rule))")
-        // (2) but load stayed lenient — cols fell back to its clamp default (4)
-        #expect(cfg.effectiveGridCols == 4)
-    }
-
-    /// A clean config records zero load-path warnings (no false positives).
-    @Test func loadPathCleanConfigHasNoSchemaWarnings() {
-        #expect(FacetConfig.load(source: "").schemaWarnings.isEmpty)
     }
 }

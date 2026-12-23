@@ -245,7 +245,7 @@ create an orphan** — the only producer `setOrphan`'s only caller
 `orphanWindow` was left with **zero callers** once t-qtpx removed ws→lens DnD.
 So the orphan set was **provably empty for two releases**, six modules
 carried plumbing for it, and the tree kept drawing a **permanently empty
-section** (the [[unassigned]] receptacle) — the same defect class as
+section** (the `unassigned = true` receptacle) — the same defect class as
 [[isolate desktop]]'s old name `lens` being a lie (a UI claiming to hold
 what it does not).
 
@@ -257,9 +257,8 @@ start.
   `WindowSlot.workspace` / `ProjectedSectionType.unassigned` / the §G
   receptacle / `GridPick.unassigned` / `RailPick.unassigned` /
   `OverviewCell.isReceptacle` / `facet query`'s `"Orphans"` line
-- **`unassigned` is a retired key** (see [[unassigned]]) = silently deleting
-  it would **promote** the section to a workspace cell and change the
-  layout, so the whole line is a **loud drop**
+- `unassigned` on a [[section]] is an unknown key like any other: the row is a
+  workspace cell, and the key is reported as an error
 - **Don't call it:** lost window, homeless — it does not exist at all
 
 ### per-mac-desktop workspaces
@@ -345,10 +344,10 @@ forbidden (see grid view) — the umbrella is always "overview surface".
 The **screen side** the rail's strip docks to (`top` / `bottom` / `left` /
 `right`). Set per-invocation via `view --open rail --edge NAME` or as the
 default via config `[rail] edge`. A CLI typo is a **loud exit 2**; a config
-typo is a **silent clamp→bottom** (the same asymmetric policy as
-[[facet view]] / theme). Top/bottom = horizontal strip (←/→ browse);
-left/right = vertical strip (↑/↓ browse). `RailEdge.axis` returns this
-axis. Introduced in M9-3.
+typo leaves the edge at `bottom` and is reported as an error (the same
+asymmetric policy as [[facet view]] / theme). Top/bottom = horizontal
+strip (←/→ browse); left/right = vertical strip (↑/↓ browse).
+`RailEdge.axis` returns this axis. Introduced in M9-3.
 - Code: `RailEdge` (`FacetCore`) / `canonicalEdges`/`canonicalEdge`
   (`FacetApp`)
 - **Don't call it:** side, anchor, position, dock (in any non-edge sense)
@@ -645,8 +644,9 @@ Enter → `exitActive` first), so same-app focus (#66) survives.
 ### typo rejection
 Unknown view / theme names are an **explicit error**: `exit 2` + stderr.
 No silent fallback, deliberately.
-- The counterexample: TOML key values are **clamped** (a typo must not
-  break the layout)
+- The counterexample: a bad TOML value costs only its own key, which keeps
+  its default or stops at the nearest bound (a typo must not break the
+  layout). It is reported, and the daemon runs on
 - **Don't call it:** strict mode, fail-fast
 
 ### query
@@ -739,7 +739,7 @@ Folds a long predicate's duplication into one name.
 - Defined by **hand-editing config only (v1)**; hot-reload applies
   immediately. CLI/GUI only "use" aliases (save-as-alias is v2 = t-4xxz).
 - Code: `FacetFilter.aliasRef` + `resolvingAliases` (`FilterAlias.swift`)
-  / `FacetConfig.resolveAliases` / `effectiveFilterAliases` /
+  / `FacetConfig.resolveAliases` / `filterAliasConfigs` /
   `isolateAliasInheritedLabel`.
 - **Don't call it:** macro, saved filter, named query, filter variable,
   snippet
@@ -781,8 +781,6 @@ former `type = "lens"` section (a saved visibility filter) **retired**
   optional `layout` seed. Membership changes via DnD /
   `facet window --move-to N`. It has no `type` / `match` / `apply` (stray
   keys are ignored at decode = `config --validate` flags them).
-- **🪦 the `unassigned = true` marker is retired** (t-6rbc — see
-  [[unassigned]]). **Every row is now a workspace cell.**
 
 A [[mac desktop]] with no sections degrades to the built-in default
 workspaces. **LIVE** (the tree consumes it) = `FilterProjection.project`
@@ -795,35 +793,10 @@ projection result `ProjectedSection`** (the latter's old name was
   〔`"ws:<index>"`〕 / `label` / `windows` / `sourceWorkspaceIndex` —
   `OverviewModels`) / `FilterProjection.project` (the projection, pure) /
   `SectionRow` (one row as written) / `FacetConfig.macDesktopSectionConfigs`
-  / `effectiveMacDesktopSectionConfigs` (`FacetCore`)
+  (`FacetCore`)
 - **Don't call it:** group (the old name — old type `FilterGroup`), lens /
   `type="lens"` section (🪦 both retired — the successor is
   [[isolate desktop]]), tab, page
-
-### 🪦 unassigned — retired key (t-6rbc)
-Was §G's "orphan receptacle section" (the `unassigned = true` marker).
-**A dead word.** The leftovers the receptacle collected were
-[[orphan]]s, and **facet could never create an orphan** ⇒ this section was
-**permanently empty** = a UI claiming to hold what it does not.
-
-⚠️ **Not simply deleted — loudly rejected as a retired key.** Unknown keys
-are **ignored** at decode, so deleting just the key would **silently
-promote that section to an ordinary workspace cell** → one more workspace
-and a silently changed layout (`workspaceSubstrateSections` excluded the
-receptacle from the substrate; that filter would vanish). So the **whole
-line DROPs** — the effective substrate stays identical to today, and only
-the concept disappears. This is a spot where **silence would be the worst
-answer**.
-- Behavior: `SectionRow.finish` reports the retired key and returns nil → the
-  line drops → `ConfigDiagnostic(.error)` → `config --validate` **exits 1**
-  (the schema also double-catches it as an unknown key via
-  `additionalProperties:false`). The daemon stays **lenient** as ever
-  (logs and starts)
-- **The auto-promote zombie is sealed too**: the snapshot writer's
-  `unassigned` emission path (the one way the retired key could resurrect
-  itself) was removed
-- **Don't call it:** lost & found, catch-all filter, leftover bucket —
-  none of them exist
 
 ### facet section
 The unified addressing CLI naming every [[section]] **by 1-based tree
@@ -872,7 +845,7 @@ wire follows the sibling top-level matcher [[exclude]] as **flat keys**
 `ApplyOp` vocabulary as [[apply]] but flat, not a nested table (strict
 schema for typo detection).
 - Code: `Rule` / `RuleRow` (one row as written) / `FacetConfig.resolveRules` /
-  `effectiveRules` (`FacetCore`)
+  `FacetConfig.rules` (`FacetCore`)
 - **Don't call it:** assign (the old name — removed in #191), exclude
   ([[exclude]] is the manageability **classification** — a different
   axis), trigger, hook, automation
@@ -923,9 +896,11 @@ set, the next launch promotes a snapshot newer than config.toml (overwrite
 - **Don't call it:** settings, preferences, user config
 
 ### effective accessors
-`FacetConfig`'s `effective*` properties. Out-of-range / unknown values
-**clamp to the default**. Never read the raw Optionals — always go through
-these.
+`FacetConfig`'s `effective*` properties: a value in another form than the
+file has it (an inherited theme or gap, seconds from milliseconds, the frame
+of the tree panel). Where a key has one, read that. Any other property is
+already the value facet runs on, because the decode clamps it by
+`configSpec`.
 - **Don't call it:** safe getters, validated accessors
 
 ### `pal` (palette)

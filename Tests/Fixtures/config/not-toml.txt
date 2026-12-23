@@ -1,0 +1,45 @@
+error: not valid TOML (config.toml:5), so nothing in it is used: unrecognised value '"dracula'
+  A running facet keeps the config it has; one that starts with this file manages NO mac desktop until the file is fixed
+
+theme.name = terminal
+theme.color-cycle-ms is set = false
+theme.color-cycle-ms in seconds = 6.0
+window.raise-on-open = raise
+grid.cols = 4
+grid.label-position = up
+grid.thumbnail-refresh-seconds = 4.0
+grid.theme = terminal
+rail.edge = bottom
+rail.cells = 7
+rail.strip = 30
+rail.theme = terminal
+tree.preview-mode = popover
+tree.theme = terminal
+tree frame = nil
+tree.line-pets = []
+tree.pet-scale = 0.9
+tree.pet-lap-seconds = 8.0
+layout.default = float
+layout.inner-gap = 0.0
+layout.outer-gap-top = 0.0
+layout.outer-gap-bottom = 0.0
+layout.outer-gap-left = 0.0
+layout.outer-gap-right = 0.0
+layout.smart-gaps = false
+animation.enabled = false
+animation.duration-ms = nil
+animation.curve = cubic
+animation.event-driven = false
+border.effect = off
+border.glow = true
+border.width = 1.5
+border.color-cycle-ms is set = false
+border.color-cycle-ms in seconds = 6.0
+border.min-width = nil
+border.max-width = nil
+config.export-path = nil
+config.auto-promote = false
+tags.defined = []
+
+refused = true
+managed desktops of 1...13 = 

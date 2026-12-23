@@ -1,0 +1,51 @@
+
+theme.name = dracula
+theme.color-cycle-ms is set = true
+theme.color-cycle-ms in seconds = 9.0
+window.raise-on-open = activate
+grid.cols = 6
+grid.label-position = down
+grid.thumbnail-refresh-seconds = 10.0
+grid.theme = github-light
+rail.edge = left
+rail.cells = 9
+rail.strip = 40
+rail.theme = system
+tree.preview-mode = mirror
+tree.theme = random
+tree frame = (40.0, 80.0, 260.0, 360.0)
+tree.line-pets = ["ghost", "chomp"]
+tree.pet-scale = 1.5
+tree.pet-lap-seconds = 12.0
+layout.default = master-left
+layout.inner-gap = 8.0
+layout.outer-gap-top = 1.0
+layout.outer-gap-bottom = 2.0
+layout.outer-gap-left = 3.0
+layout.outer-gap-right = 4.0
+layout.smart-gaps = true
+animation.enabled = true
+animation.duration-ms = 300
+animation.curve = spring
+animation.event-driven = false
+border.effect = neon
+border.glow = false
+border.width = 2.0
+border.color-cycle-ms is set = true
+border.color-cycle-ms in seconds = 8.0
+border.min-width = 0.5
+border.max-width = 4.5
+config.export-path = ~/snapshot.toml
+config.auto-promote = true
+tags.defined = ["web", "code"]
+
+alias.web = app~=Chrome or app~=Safari
+alias.work = @web and not floating
+exclude 0: ExclusionRule(matcher: FacetCore.WindowMatcher(app: Optional("com.apple.finder"), title: Optional("^$"), role: Optional("AXWindow"), subrole: Optional("AXDialog"), maxWidth: Optional(400.0), maxHeight: Optional(300.0)), action: FacetCore.ExclusionAction.manage)
+rule 0: Rule(match: "@web", apply: [FacetCore.ApplyOp.setWorkspace("Web"), FacetCore.ApplyOp.addTag("web"), FacetCore.ApplyOp.setFloating(true), FacetCore.ApplyOp.setSticky(false), FacetCore.ApplyOp.setMaster(true)])
+desktop 1: DesktopMeta(type: FacetCore.DesktopType.workspace, label: "Main", match: "", layout: nil, showNonMatching: false)
+desktop 2: DesktopMeta(type: FacetCore.DesktopType.isolate, label: "Web", match: "@work", layout: Optional("spiral"), showNonMatching: true)
+desktop 1 section: DesktopSectionOrigin(section: FacetCore.DesktopSection(label: "Code", layout: Optional("bsp")), declOrder: 0, headerName: "desktop.1.section", rawOrdinal: 0)
+desktop 1 section: DesktopSectionOrigin(section: FacetCore.DesktopSection(label: "", layout: nil), declOrder: 1, headerName: "desktop.1.section", rawOrdinal: 1)
+refused = false
+managed desktops of 1...13 = 1 2

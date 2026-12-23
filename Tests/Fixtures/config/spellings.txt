@@ -1,0 +1,47 @@
+error: tree.line-pets[2] (config.toml:20:13): '' not in [chomp, ghost]
+
+theme.name = dracula
+theme.color-cycle-ms is set = false
+theme.color-cycle-ms in seconds = 6.0
+window.raise-on-open = off
+grid.cols = 4
+grid.label-position = down
+grid.thumbnail-refresh-seconds = 4.0
+grid.theme = dracula
+rail.edge = left
+rail.cells = 7
+rail.strip = 30
+rail.theme = random
+tree.preview-mode = mirror
+tree.theme = github-light
+tree frame = nil
+tree.line-pets = ["chomp", "ghost"]
+tree.pet-scale = 0.9
+tree.pet-lap-seconds = 8.0
+layout.default = bsp
+layout.inner-gap = 0.0
+layout.outer-gap-top = 0.0
+layout.outer-gap-bottom = 0.0
+layout.outer-gap-left = 0.0
+layout.outer-gap-right = 0.0
+layout.smart-gaps = false
+animation.enabled = true
+animation.duration-ms = nil
+animation.curve = spring
+animation.event-driven = true
+border.effect = neon
+border.glow = true
+border.width = 1.5
+border.color-cycle-ms is set = false
+border.color-cycle-ms in seconds = 6.0
+border.min-width = nil
+border.max-width = nil
+config.export-path = nil
+config.auto-promote = false
+tags.defined = ["web", "code"]
+
+exclude 0: ExclusionRule(matcher: FacetCore.WindowMatcher(app: Optional("x"), title: nil, role: nil, subrole: nil, maxWidth: nil, maxHeight: nil), action: FacetCore.ExclusionAction.ignore)
+desktop 2: DesktopMeta(type: FacetCore.DesktopType.isolate, label: "", match: "app=Safari", layout: Optional("bsp"), showNonMatching: false)
+desktop 1 section: DesktopSectionOrigin(section: FacetCore.DesktopSection(label: " Code ", layout: Optional("stack")), declOrder: 0, headerName: "desktop.1.section", rawOrdinal: 0)
+refused = false
+managed desktops of 1...13 = 1 2

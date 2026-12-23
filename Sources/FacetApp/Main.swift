@@ -53,7 +53,12 @@ enum FacetApp {
         // editor completion/validation just works (idempotent; writes
         // only on change, and the watcher tracks config.toml not this
         // sibling, so no reload churn). Best-effort — never blocks start.
-        FacetConfig.installSchema()
+        let configFile = FacetConfig.file()
+        do {
+            try configFile.installSchema()
+        } catch {
+            log.line("config: cannot write \(configFile.schemaPath): \(error.localizedDescription)")
+        }
 
         // Hot reload, armed BEFORE the first load: the watcher's baseline is
         // the file as it is now, so a save landing between the two is a

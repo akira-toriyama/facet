@@ -1,0 +1,59 @@
+error: theme.color-cycle-ms (config.toml:4:18): must be ≤ 120000 (got 999999)
+error: grid.cols (config.toml:7:8): must be ≤ 12 (got 99)
+error: grid.thumbnail-refresh-seconds (config.toml:8:29): must be ≤ 60 (got 200)
+error: rail.cells (config.toml:11:9): must be ≤ 20 (got 999)
+error: rail.strip (config.toml:12:9): must be ≤ 50 (got 999)
+error: layout.inner-gap (config.toml:15:13): must be ≤ 1000 (got 9999)
+error: layout.outer-gap (config.toml:16:13): must be ≤ 1000 (got 9999)
+error: layout.outer-gap-top (config.toml:17:17): must be ≤ 1000 (got 9999)
+error: layout.outer-gap-bottom (config.toml:18:20): must be ≤ 1000 (got 9999)
+error: layout.outer-gap-left (config.toml:19:18): must be ≤ 1000 (got 9999)
+error: layout.outer-gap-right (config.toml:20:19): must be ≤ 1000 (got 9999)
+error: animation.duration-ms (config.toml:23:15): must be ≤ 800 (got 5000)
+error: border.width (config.toml:26:9): must be ≤ 30 (got 99)
+error: border.color-cycle-ms (config.toml:27:18): must be ≤ 120000 (got 999999)
+error: border.min-width (config.toml:28:13): must be ≤ 30 (got 99)
+error: border.max-width (config.toml:29:13): must be ≤ 30 (got inf)
+
+theme.name = terminal
+theme.color-cycle-ms is set = true
+theme.color-cycle-ms in seconds = 120.0
+window.raise-on-open = raise
+grid.cols = 12
+grid.label-position = up
+grid.thumbnail-refresh-seconds = 60.0
+grid.theme = terminal
+rail.edge = bottom
+rail.cells = 20
+rail.strip = 50
+rail.theme = terminal
+tree.preview-mode = popover
+tree.theme = terminal
+tree frame = nil
+tree.line-pets = []
+tree.pet-scale = 0.9
+tree.pet-lap-seconds = 8.0
+layout.default = float
+layout.inner-gap = 1000.0
+layout.outer-gap-top = 1000.0
+layout.outer-gap-bottom = 1000.0
+layout.outer-gap-left = 1000.0
+layout.outer-gap-right = 1000.0
+layout.smart-gaps = false
+animation.enabled = false
+animation.duration-ms = 800
+animation.curve = cubic
+animation.event-driven = false
+border.effect = off
+border.glow = true
+border.width = 30.0
+border.color-cycle-ms is set = true
+border.color-cycle-ms in seconds = 120.0
+border.min-width = 30.0
+border.max-width = 30.0
+config.export-path = nil
+config.auto-promote = false
+tags.defined = []
+
+refused = false
+managed desktops of 1...13 = 1 2 3 4 5 6 7 8 9 10 11 12 13

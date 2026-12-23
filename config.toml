@@ -28,9 +28,11 @@
 # onto it — the single sanctioned write (a hand-edit between sessions
 # still wins).
 #
-# Out-of-range / unknown values are silently clamped to safe
-# defaults rather than rejected. A file that is not valid TOML is refused
-# whole: facet keeps its running config, or manages no mac desktop at launch.
+# A number out of range stops at the nearest bound, and any other value
+# facet cannot use leaves its key at the default, so a typo costs one key.
+# facet logs each one to /tmp/facet.log, and `facet config --validate` lists
+# them all and exits 1. A file that is not valid TOML is refused whole:
+# facet keeps its running config, or manages no mac desktop at launch.
 #
 # facet always launches in agent-only mode (no panel on screen); a
 # view appears only when summoned — `facet view --open tree|grid|rail`, a
@@ -287,11 +289,10 @@ preview-mode = "popover"
 # screen points with a TOP-LEFT origin: (0,0) is the top-left corner
 # of the main screen, x grows right, y grows DOWN. Same coords as the
 # CLI `facet view --open tree --pos-x/--pos-y/--width/--height`. All FOUR
-# are needed to take effect; a partial set is ignored (logged), and
-# width + height must each be greater than 0 (a zero / negative size is
-# dropped silently). pos-x / pos-y may be negative (handy for an
-# off-screen or secondary-display corner). Leave all unset for the
-# built-in default (top-left, auto height). This
+# are needed to take effect, and width + height must each be greater
+# than 0; anything else is ignored with a warning. pos-x / pos-y may be
+# negative (handy for an off-screen or secondary-display corner). Leave
+# all unset for the built-in default (top-left, auto height). This
 # config value is authoritative each launch / `daemon --reload` — dragging or
 # resizing the panel, or a CLI geom flag, only lasts the session, so
 # set it here to make a position / size stick.
@@ -311,7 +312,7 @@ preview-mode = "popover"
 #   "ghost" — red Blinky-style ghost (dome + scalloped skirt + eyes).
 #
 # A TOML array (`[]` = off); order = chase order (the first leads,
-# the rest trail). Unknown names drop with a logged warning.
+# the rest trail). An unknown name is dropped and reported.
 # line-pets = ["chomp", "ghost"]
 #
 # Pet size multiplier on the baked-in sprite. Default 0.9 — a touch
@@ -486,7 +487,7 @@ enabled = false
 #   max-width  — match windows no wider than this (whole points).
 #   max-height — match windows no taller than this (whole points).
 #                Integers only — a fractional value (e.g. 100.5) is
-#                silently ignored, applying no size constraint.
+#                reported and applies no size constraint.
 #
 # action defaults to "float". A rule with no match key is ignored (it
 # would match nothing). A bad regex simply never matches — it can't
@@ -660,13 +661,6 @@ action = "ignore"
 #             workspace --rename` overrides at runtime.
 #   layout  — (optional) the workspace's startup tiling engine (bsp /
 #             stack / master-left / …); runtime-changeable.
-#
-# 🪦 `unassigned = true` (the "Lost & Found" receptacle) was RETIRED in t-6rbc.
-#    Nothing in facet could ever put a window in it — every managed window is
-#    in a workspace — so it rendered a section that could only ever be EMPTY.
-#    A leftover `unassigned` row is now a LOUD error and the row is DROPPED
-#    (not silently promoted to a workspace cell, which would add a workspace
-#    and change your layout). Delete it; you lose nothing.
 #
 # The tree, the grid (`view --open grid`), and the rail (`view --open rail`) all
 # render the sections in declaration order. A window's membership changes

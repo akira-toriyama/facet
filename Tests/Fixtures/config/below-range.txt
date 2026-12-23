@@ -1,0 +1,62 @@
+error: theme.color-cycle-ms (config.toml:4:18): must be ≥ 1000 (got 1)
+error: grid.cols (config.toml:7:8): must be ≥ 1 (got 0)
+error: grid.thumbnail-refresh-seconds (config.toml:8:29): must be ≥ 0 (got -1)
+error: rail.cells (config.toml:11:9): must be ≥ 1 (got 0)
+error: rail.strip (config.toml:12:9): must be ≥ 8 (got 1)
+error: tree.pet-scale (config.toml:19:13): must be ≥ 0.1 (got -3)
+error: tree.pet-lap-seconds (config.toml:20:19): must be ≥ 0.5 (got 0)
+error: layout.inner-gap (config.toml:23:13): must be ≥ 0 (got -5)
+error: layout.outer-gap (config.toml:24:13): must be ≥ 0 (got -5)
+error: layout.outer-gap-top (config.toml:25:17): must be ≥ 0 (got -5)
+error: layout.outer-gap-bottom (config.toml:26:20): must be ≥ 0 (got -5)
+error: layout.outer-gap-left (config.toml:27:18): must be ≥ 0 (got -5)
+error: layout.outer-gap-right (config.toml:28:19): must be ≥ 0 (got -5)
+error: animation.duration-ms (config.toml:31:15): must be ≥ 80 (got 1)
+error: border.width (config.toml:34:9): must be ≥ 0.5 (got 0.1)
+error: border.color-cycle-ms (config.toml:35:18): must be ≥ 1000 (got 1)
+error: border.min-width (config.toml:36:13): must be ≥ 0.5 (got 0)
+error: border.max-width (config.toml:37:13): must be ≥ 0.5 (got 0)
+warning: tree: `pos-x`, `pos-y`, `width` and `height` work only together, with a positive size — ignoring them
+
+theme.name = terminal
+theme.color-cycle-ms is set = true
+theme.color-cycle-ms in seconds = 1.0
+window.raise-on-open = raise
+grid.cols = 1
+grid.label-position = up
+grid.thumbnail-refresh-seconds = nil
+grid.theme = terminal
+rail.edge = bottom
+rail.cells = 1
+rail.strip = 8
+rail.theme = terminal
+tree.preview-mode = popover
+tree.theme = terminal
+tree frame = nil
+tree.line-pets = []
+tree.pet-scale = 0.1
+tree.pet-lap-seconds = 0.5
+layout.default = float
+layout.inner-gap = 0.0
+layout.outer-gap-top = 0.0
+layout.outer-gap-bottom = 0.0
+layout.outer-gap-left = 0.0
+layout.outer-gap-right = 0.0
+layout.smart-gaps = false
+animation.enabled = false
+animation.duration-ms = 80
+animation.curve = cubic
+animation.event-driven = false
+border.effect = off
+border.glow = true
+border.width = 0.5
+border.color-cycle-ms is set = true
+border.color-cycle-ms in seconds = 1.0
+border.min-width = 0.5
+border.max-width = 0.5
+config.export-path = nil
+config.auto-promote = false
+tags.defined = []
+
+refused = false
+managed desktops of 1...13 = 1 2 3 4 5 6 7 8 9 10 11 12 13

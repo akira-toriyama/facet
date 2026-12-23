@@ -558,9 +558,7 @@ final class PanelHost: NSObject {
     }
 
     /// Install the `[tree] line-pets` config onto the overlay. Called by
-    /// the Controller at startup + on hot-reload. Names are validated here
-    /// — an unknown name is silently dropped (lenient, matching the config
-    /// layer's clamp-don't-reject policy). No pet left ⇒ the overlay leaves
+    /// the Controller at startup + on hot-reload. No pet ⇒ the overlay leaves
     /// the panel and goes off screen; the first pet attaches it again.
     /// `lapSeconds` is one lap of the panel's border, whatever its size
     /// (the panel's height follows its rows). The pets animate on sill's

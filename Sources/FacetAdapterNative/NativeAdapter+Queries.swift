@@ -66,7 +66,7 @@ extension NativeAdapter {
         // `seenWindowIDs`). Done before classify so the verdict for a new
         // float can be paired with "is it actually new" at commit time.
         // Skipped entirely when the feature is off.
-        let raiseMode = config.effectiveRaiseOnOpen
+        let raiseMode = config.raiseOnOpen
         if raiseMode != .off {
             let liveIDs = Set(live.map(\.id))
             if didBootstrap {
@@ -322,7 +322,7 @@ extension NativeAdapter {
         // hardcoded "float" and the user's windows stop tiling until
         // they re-issue `facet workspace --layout …`. Set every refresh
         // (cheap, value-type field) so a config hot-reload takes too.
-        catalog.defaultMode = config.effectiveDefaultLayout
+        catalog.defaultMode = config.defaultLayout
         // Seed the live workspace set from config the first time this
         // (per-mac-desktop) catalog is used. Idempotent — once seeded, the
         // catalog's set is authoritative and runtime add/remove/rename/
@@ -475,7 +475,7 @@ extension NativeAdapter {
         // tree projection's empty matched section.
         if let matchStr = isolateMatch,
            case .success(let parsed) = FacetFilter.parse(matchStr),
-           case let res = parsed.resolvingAliases(config.effectiveFilterAliases),
+           case let res = parsed.resolvingAliases(config.filterAliasConfigs),
            res.isClean, case let iso = res.filter {
             // ACTIVE-WS scope — at N=1 (an isolate desktop) this is the whole
             // desktop. The windows carry the FULL catalog management state
@@ -502,7 +502,7 @@ extension NativeAdapter {
         } else if let matchStr = isolateMatch {
             log.debug("isolate-park: ord=\(ord.map(String.init) ?? "nil") "
                 + "match=\"\(matchStr)\" did not parse/resolve — parking nothing "
-                + "(aliases=\(config.effectiveFilterAliases.keys.sorted()))")
+                + "(aliases=\(config.filterAliasConfigs.keys.sorted()))")
         }
         // Fast path: idle when nothing is parked and nothing wants parking.
         guard !desired.isEmpty || !catalog.isolateParked.isEmpty else { return }
@@ -536,7 +536,7 @@ extension NativeAdapter {
     func compiledRules() -> [(rule: Rule, filter: FacetFilter)] {
         if let c = compiledRulesCache { return c }
         let compiled: [(rule: Rule, filter: FacetFilter)] =
-            config.effectiveRules.compactMap { rule in
+            config.rules.compactMap { rule in
                 guard case .success(let parsed) = FacetFilter.parse(rule.match) else {
                     log.line("[[rule]] match=\"\(rule.match)\" — malformed filter; "
                         + "rule skipped")
@@ -546,7 +546,7 @@ extension NativeAdapter {
                 // already DROPPED a rule that doesn't resolve, so this guard
                 // is the defensive twin of the parse guard above (the cache
                 // is rebuilt on hot-reload, config + aliases move together).
-                let res = parsed.resolvingAliases(config.effectiveFilterAliases)
+                let res = parsed.resolvingAliases(config.filterAliasConfigs)
                 guard res.isClean else {
                     log.line("[[rule]] match=\"\(rule.match)\" — unresolved filter "
                         + "alias; rule skipped")
@@ -1009,7 +1009,7 @@ extension NativeAdapter {
         // Smart gaps: a lone tiled window goes full-bleed — skip the
         // outer inset when the active WS holds ≤ 1 tiled window. (Inner
         // gap is already a no-op with no neighbour to pull apart.)
-        if config.effectiveSmartGaps,
+        if config.smartGaps,
            catalog.nonFloatingMembers(of: catalog.activeIndex).count <= 1 {
             return full
         }

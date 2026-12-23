@@ -1,0 +1,52 @@
+# Names that nothing has: values outside their list, keys and tables.
+
+top-level = 1
+
+[theme]
+name = "drakula"
+colour = "red"
+
+[window]
+raise-on-open = "bogus"
+
+[grid]
+label-position = "left"
+theme = "nord"
+
+[rail]
+edge = "diagonal"
+theme = "nonsuch"
+
+[tree]
+preview-mode = "fullscreen"
+theme = "drakula"
+line-pets = ["chomp", "goast"]
+
+[layout]
+default = "tall"
+
+[animation]
+enabled = true
+curve = "bouncy"
+
+[border]
+effect = "sparkle"
+
+[gird]
+
+[[excludes]]
+app = "x"
+
+[[exclude]]
+app = "x"
+action = "hide"
+
+[[desktop.1.section]]
+label = "Code"
+layout = "bps"
+
+[desktop.2]
+type = "isolate"
+match = "app=Safari"
+layout = "bps"
+colour = "red"

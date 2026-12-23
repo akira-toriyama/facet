@@ -221,7 +221,7 @@ extension FacetApp {
         verbs: [
             CLIKit.Verb(
                 "--validate",
-                "report what is malformed and what\nfacet throws away; a clamped value\nonly warns",
+                "report what facet cannot use as\nwritten (exit 1) and what has no\neffect (a warning, exit 0)",
                 run: validateConfig),
             CLIKit.Verb(
                 "--emit-schema", "print its JSON Schema (Draft-07)", run: emitSchema),

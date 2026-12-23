@@ -44,7 +44,7 @@ extension NativeAdapter {
             probe: CGPoint(x: frame.midX, y: frame.midY))
         let frozen = catalog.applyResize(id, to: frame,
                                          workspace: catalog.activeIndex, in: rect,
-                                         innerGap: config.effectiveInnerGap)
+                                         innerGap: config.innerGap)
         if reflowDragged {
             // Settle (gesture end / one-shot): a full reflow re-applies the
             // new ratio to everyone, snapping the dragged window onto its
@@ -125,6 +125,6 @@ extension NativeAdapter {
         let raw = cat.mode(of: ws) == StatefulMode.bsp
             ? cat.tiledFrames(for: ws, in: rect)
             : cat.engineFrames(for: ws, in: rect)
-        return applyInnerGap(raw, in: rect, gap: config.effectiveInnerGap)
+        return applyInnerGap(raw, in: rect, gap: config.innerGap)
     }
 }

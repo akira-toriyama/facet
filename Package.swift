@@ -99,6 +99,10 @@ let package = Package(
         //   12.0.0 ConfigSchema (rows, named tables and maps decode through
         //          the one `Spec`, sill#265), CLIKit (`needsDaemon`,
         //          sill#266), DaemonKit, Effects, ThemeKitUI
+        //   13.0.0 ConfigSchema (`ConfigFile`, which reads, checks and decodes
+        //          config.toml in one go, and the rule `refused`, sill#286),
+        //          Palette (`themeNameHint`), ThemeKit, ThemeKitUI
+        //   13.1.0 (minor) ThemeKitUI: list rows, the overlay shell
         // So there is no module facet can assume is insulated, and
         // ThemeKitUI is the highest-traffic one: the last two pin bumps
         // (#458 → 8.8.1, #462 → 8.8.2) both shipped to fix a ThemeKitUI
@@ -109,22 +113,19 @@ let package = Package(
         // For local, atomic sill↔facet editing, temporarily swap this for
         // `.package(path: "../sill")`.
         .package(url: "https://github.com/akira-toriyama/sill.git",
-                 .upToNextMinor(from: "12.0.0")),
+                 .upToNextMinor(from: "13.1.0")),
         // swift-toml-edit — the family's ONE TOML implementation. It was
         // sill's in-tree `Toml` until sill 0.11.0 moved it into its own repo;
         // FacetCore takes `Toml` (pure, Foundation-only) from here now. The
-        // module name is unchanged, so `import Toml` survives. Floor 3.0.0,
-        // matching sill's own `.upToNextMajor(from: "3.0.0")` — the two
-        // resolve to one 3.x, never a split graph. 3.0.0 retired the
-        // line-based strict scanner and made `parse` delegate to
-        // `parseWithSpans` (swift-toml-edit#19): an engine rewrite BEHIND
-        // the same `parse` / `parseFlat` surface, so it was a pin-only bump.
-        // facet reads `parseWithSpans` (the tree and its headers), the lossless
+        // module name is unchanged, so `import Toml` survives. Floor 3.0.2:
+        // from there on the tree keeps a `[header]` with nothing under it, which
+        // is how an empty `[gird]` gets reported.
+        // facet reads the tree and the headers that sill's `ConfigFile` parsed, the lossless
         // `Toml.Annotated` DOM, and the scalar `settingValue(_:atTable:forKey:)`
         // that ConfigSnapshot writes an isolate desktop's retargeted
         // `[desktop.N] match=` with (t-sgqk).
         .package(url: "https://github.com/akira-toriyama/swift-toml-edit.git",
-                 .upToNextMajor(from: "3.0.0")),
+                 .upToNextMajor(from: "3.0.2")),
     ],
     // Each target declares every module its sources import, even one another
     // dependency already brings in: `scripts/check-target-deps.sh` holds that
@@ -211,9 +212,6 @@ let package = Package(
                 "FacetViewTree",
                 "FacetViewGrid",
                 "FacetViewRail",
-                // ConfigSchema: `facet config --validate` surfaces sill's
-                // ValidationError values from FacetConfig.validate (t-0029).
-                .product(name: "ConfigSchema", package: "sill"),
                 // CLIKit: the command line — `FacetApp.grammar` is the one
                 // table argv, `--help` and the exit codes come from.
                 .product(name: "CLIKit", package: "sill"),
@@ -244,6 +242,9 @@ let package = Package(
                         // Toml: ConfigSnapshotTests reads the written snapshot
                         // back through the lossless `Toml.Annotated` DOM.
                         .product(name: "Toml", package: "swift-toml-edit"),
+                        // ConfigSchema: the config tests ask for the rule behind
+                        // a report.
+                        .product(name: "ConfigSchema", package: "sill"),
                     ]),
         // FacetApp is an executable target; its `@main enum FacetApp` shape
         // (no main.swift) is what lets a test import it.

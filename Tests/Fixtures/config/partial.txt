@@ -1,0 +1,46 @@
+error: theme.name (config.toml:4:8): '' not in [terminal, chomp, rainbow, aurora-flux, acidwave, neon-noir, outrun, blacklight, synthwave, ghostwire, cyberpunk, tron, biolume, midas, spectre, voltage, toxic, ember, solar-veil, molten-vein, coin-op, arcane, dusk, clay, gemstone, graphite, cobalt2, shades-of-purple, tokyo-hack, github-dark, dracula, catppuccin-mocha, gruvbox, github-light, system, random]
+error: layout.default (config.toml:11:11): '' not in [bsp, stack, float, master-left, master-right, master-top, master-bottom, master-center, grid, spiral]
+warning: tree: `pos-x`, `pos-y`, `width` and `height` work only together, with a positive size — ignoring them
+
+theme.name = terminal
+theme.color-cycle-ms is set = false
+theme.color-cycle-ms in seconds = 6.0
+window.raise-on-open = raise
+grid.cols = 4
+grid.label-position = up
+grid.thumbnail-refresh-seconds = 4.0
+grid.theme = terminal
+rail.edge = bottom
+rail.cells = 7
+rail.strip = 30
+rail.theme = terminal
+tree.preview-mode = popover
+tree.theme = terminal
+tree frame = nil
+tree.line-pets = []
+tree.pet-scale = 0.9
+tree.pet-lap-seconds = 8.0
+layout.default = float
+layout.inner-gap = 0.0
+layout.outer-gap-top = 0.0
+layout.outer-gap-bottom = 0.0
+layout.outer-gap-left = 0.0
+layout.outer-gap-right = 0.0
+layout.smart-gaps = false
+animation.enabled = false
+animation.duration-ms = nil
+animation.curve = cubic
+animation.event-driven = false
+border.effect = off
+border.glow = true
+border.width = 1.5
+border.color-cycle-ms is set = false
+border.color-cycle-ms in seconds = 6.0
+border.min-width = 2.0
+border.max-width = nil
+config.export-path = nil
+config.auto-promote = false
+tags.defined = []
+
+refused = false
+managed desktops of 1...13 = 1 2 3 4 5 6 7 8 9 10 11 12 13

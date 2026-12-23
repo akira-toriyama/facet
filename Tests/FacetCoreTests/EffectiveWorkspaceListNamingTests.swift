@@ -11,15 +11,6 @@ struct EffectiveWorkspaceListNamingTests {
 
     /// One slot per section, in order; an unnamed (empty-label) workspace's
     /// `config.name` is EMPTY (the view renders its 1-based index).
-    ///
-    /// This used to declare THREE sections — the middle one an `unassigned`
-    /// receptacle — and assert that only 2 seeded workspaces, because
-    /// `workspaceSubstrateSections` filtered receptacles out. t-6rbc deleted that
-    /// filter, which is only safe because the receptacle no longer DECODES: the
-    /// row is dropped at parse. Same two workspaces, one less concept. The
-    /// end-to-end proof (from real TOML, through decode) is
-    /// `RetiredUnassignedKeyTests.staleUnassignedRowIsDroppedNotPromotedToAWorkspace`
-    /// — this one now just pins the naming.
     @Test func sectionWorkspaceListUnnamedSlotsAreEmpty() {
         var c = FacetConfig()
         c.macDesktopSectionConfigs = [1: [

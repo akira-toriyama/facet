@@ -18,7 +18,7 @@ struct ConfigSchemaDriftTests {
         let url = repoRoot.appendingPathComponent("config.schema.json")
         let committed = try String(contentsOf: url, encoding: .utf8)
         #expect(
-            committed == FacetConfig.jsonSchema,
+            committed == FacetConfig.configSpec.jsonSchema(),
             "config.schema.json is stale — run `facet config --emit-schema > config.schema.json` and commit.")
     }
 
@@ -38,7 +38,7 @@ struct ConfigSchemaDriftTests {
         // hover docs are index-aligned to the cases: guard both, so a new case
         // can't leave a doc-less (misaligned) enum value.
         let schema = try #require(JSONSerialization.jsonObject(
-            with: Data(FacetConfig.jsonSchema.utf8)) as? NSDictionary)
+            with: Data(FacetConfig.configSpec.jsonSchema().utf8)) as? NSDictionary)
         let action = "properties.exclude.items.properties.action"
         #expect(schema.value(forKeyPath: "\(action).enum") as? [String]
             == ExclusionAction.allCases.map(\.rawValue))

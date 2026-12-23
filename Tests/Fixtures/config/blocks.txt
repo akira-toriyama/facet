@@ -1,0 +1,107 @@
+error: alias.empty (config.toml:8:9): empty expression — an empty filter matches EVERYTHING, so a stray `@empty` would silently select every window; dropping it
+error: alias.broken (config.toml:9:10): the expression does not parse — dropping it
+  app~
+     ^ expected '=' after '~'
+warning: alias.odd-field (config.toml:10:13): "bogus=1": unknown field bogus — the alias is valid but matches nothing
+error: alias.Upper (config.toml:11:1): 'Upper' does not match the required pattern '^[a-z][a-z0-9-]*$'
+error: exclude[0] (config.toml:13:1): at least one of [app, title, role, subrole, max-width, max-height] is required
+error: exclude[1] (config.toml:16:1): at least one of [app, title, role, subrole, max-width, max-height] is required
+error: rule[0] (config.toml:18:1): required key 'match' is missing
+error: rule[1] (config.toml:21:1): at least one of [workspace, tags, floating, sticky, master] is required
+error: rule[1].tag (config.toml:23:1): unknown key 'tag'
+error: rule[2] (config.toml:25:1): blank `match` — a rule with nothing to match on adopts nothing; dropping it
+error: rule[3] (config.toml:29:1): (match "app=b") sets nothing: every value after `match` is empty or was refused; dropping it
+error: rule[4] (config.toml:33:1): "bad:tag" is not a valid tag name (no leading `_`, no `:` / `=` / `,`, no internal spaces) — dropping that tag
+error: rule[4] (config.toml:33:1): (match "app=c") sets nothing: every value after `match` is empty or was refused; dropping it
+error: desktop.2.section[2].unassigned (config.toml:74:1): unknown key 'unassigned'
+error: desktop.2.section[3].unassigned (config.toml:78:1): unknown key 'unassigned'
+error: desktop.3 (config.toml:80:1): 'label' requires 'type'
+error: desktop.4 (config.toml:86:1): isolate desktop needs a non-empty `match`; dropping it
+warning: desktop.8 (config.toml:101:1): `match` is isolate-only (did you mean `type = "isolate"`?) — ignoring it
+warning: desktop.8 (config.toml:101:1): workspace desktop's `layout` belongs on its sections — ignoring it
+warning: desktop.8 (config.toml:101:1): `show-non-matching` is isolate-only — ignoring it
+error: desktop.0 (config.toml:114:1): '0' does not match the required pattern '^0*[1-9][0-9]*$'
+error: desktop.foo (config.toml:117:1): 'foo' does not match the required pattern '^0*[1-9][0-9]*$'
+error: desktop.99999999999999999999 (config.toml:120:1): no mac desktop has a number this large; dropping it
+error: desktop.10.type (config.toml:124:8): 'lens' not in [workspace, isolate]
+error: desktop.11.tab (config.toml:127:1): unknown table 'tab'
+error: desktop.11 (config.toml:127:1): at least one of [type, section] is required
+error: desktop.12 (config.toml:130:1): at least one of [type, section] is required
+error: desktop.13.section[0].type (config.toml:133:1): unknown key 'type'
+error: desktop.13.section[0].match (config.toml:134:1): unknown key 'match'
+error: desktop.2: missing `type` (expected workspace / isolate) — dropping the [desktop.2] table
+error: alias.loop-a: filter alias cycle: @loop-b → @loop-a → @loop-b — dropping it
+error: alias.loop-b: filter alias cycle: @loop-a → @loop-b → @loop-a — dropping it
+error: alias.lost: undefined filter alias '@nothing' — dropping it
+error: rule[5]: "bad:tag" is not a valid tag name (no leading `_`, no `:` / `=` / `,`, no internal spaces) — dropping that tag
+error: rule[6].match: the predicate does not parse, so it selects NOTHING (an isolate desktop with an unparseable match tiles nothing and parks nothing)
+  app~
+     ^ expected '=' after '~'
+warning: rule[7].match "bogus=1": unknown field bogus — the predicate is valid but matches nothing
+error: rule[8].match "@nothing": undefined filter alias '@nothing' — dropping the rule
+error: [desktop.1] and [desktop.01] both name mac desktop 1 — one desktop is one table, so only [desktop.01] is kept and [desktop.1] is dropped
+error: desktop.2.section[1]: duplicate label "Code" — a label is an addressing handle and must be unique within one mac desktop; keeping the first, dropping this section
+error: desktop.5.match "@nothing": undefined filter alias '@nothing' — dropping the desktop
+error: desktop.6.match: the predicate does not parse, so it selects NOTHING (an isolate desktop with an unparseable match tiles nothing and parks nothing)
+  app~
+     ^ expected '=' after '~'
+error: desktop.7.match "workspace=Web": an isolate desktop is FLAT — its single workspace is UNNAMED and cannot be addressed, so `workspace` is always empty there and this predicate is a CONSTANT (it selects every window or none, whatever your windows are). Match on what the windows ARE instead (app / title / tag / floating)
+error: desktop 9 is type=isolate but also declares [[desktop.9.section]] — an isolate desktop has no sections; dropping them
+
+theme.name = terminal
+theme.color-cycle-ms is set = false
+theme.color-cycle-ms in seconds = 6.0
+window.raise-on-open = raise
+grid.cols = 4
+grid.label-position = up
+grid.thumbnail-refresh-seconds = 4.0
+grid.theme = terminal
+rail.edge = bottom
+rail.cells = 7
+rail.strip = 30
+rail.theme = terminal
+tree.preview-mode = popover
+tree.theme = terminal
+tree frame = nil
+tree.line-pets = []
+tree.pet-scale = 0.9
+tree.pet-lap-seconds = 8.0
+layout.default = float
+layout.inner-gap = 0.0
+layout.outer-gap-top = 0.0
+layout.outer-gap-bottom = 0.0
+layout.outer-gap-left = 0.0
+layout.outer-gap-right = 0.0
+layout.smart-gaps = false
+animation.enabled = false
+animation.duration-ms = nil
+animation.curve = cubic
+animation.event-driven = false
+border.effect = off
+border.glow = true
+border.width = 1.5
+border.color-cycle-ms is set = false
+border.color-cycle-ms in seconds = 6.0
+border.min-width = nil
+border.max-width = nil
+config.export-path = nil
+config.auto-promote = false
+tags.defined = []
+
+alias.odd-field = bogus=1
+alias.web = app~=Chrome
+rule 0: Rule(match: "app=d", apply: [FacetCore.ApplyOp.addTag("ok")])
+rule 1: Rule(match: "app~", apply: [FacetCore.ApplyOp.addTag("ok")])
+rule 2: Rule(match: "bogus=1", apply: [FacetCore.ApplyOp.addTag("ok")])
+desktop 1: DesktopMeta(type: FacetCore.DesktopType.isolate, label: "Zero", match: "@web", layout: nil, showNonMatching: false)
+desktop 6: DesktopMeta(type: FacetCore.DesktopType.isolate, label: "", match: "app~", layout: nil, showNonMatching: false)
+desktop 7: DesktopMeta(type: FacetCore.DesktopType.isolate, label: "", match: "workspace=Web", layout: nil, showNonMatching: false)
+desktop 8: DesktopMeta(type: FacetCore.DesktopType.workspace, label: "", match: "", layout: nil, showNonMatching: false)
+desktop 9: DesktopMeta(type: FacetCore.DesktopType.isolate, label: "", match: "app=x", layout: nil, showNonMatching: false)
+desktop 2 section: DesktopSectionOrigin(section: FacetCore.DesktopSection(label: "Code", layout: nil), declOrder: 0, headerName: "desktop.2.section", rawOrdinal: 0)
+desktop 2 section: DesktopSectionOrigin(section: FacetCore.DesktopSection(label: "Old", layout: nil), declOrder: 1, headerName: "desktop.2.section", rawOrdinal: 2)
+desktop 2 section: DesktopSectionOrigin(section: FacetCore.DesktopSection(label: "Kept", layout: nil), declOrder: 2, headerName: "desktop.2.section", rawOrdinal: 3)
+desktop 9 section: DesktopSectionOrigin(section: FacetCore.DesktopSection(label: "No sections here", layout: nil), declOrder: 0, headerName: "desktop.9.section", rawOrdinal: 0)
+desktop 13 section: DesktopSectionOrigin(section: FacetCore.DesktopSection(label: "", layout: nil), declOrder: 0, headerName: "desktop.13.section", rawOrdinal: 0)
+refused = false
+managed desktops of 1...13 = 1 2 6 7 8 9 13

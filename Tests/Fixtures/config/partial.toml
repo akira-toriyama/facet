@@ -1,0 +1,17 @@
+# Keys that work only together, or only under another one.
+
+[theme]
+name = ""
+
+[tree]
+pos-x = 40
+width = 260
+
+[layout]
+default = ""
+
+[animation]
+event-driven = true
+
+[border]
+min-width = 2

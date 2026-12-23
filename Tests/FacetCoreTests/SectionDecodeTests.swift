@@ -2,13 +2,8 @@ import Foundation
 import Testing
 @testable import FacetCore
 
-/// `[[desktop.N.section]]` config decode (parse-only). Since the section-lens
-/// type was retired (t-ec9s), every section is a WORKSPACE spatial cell
-/// (`{label, layout, unassigned}`); a stray `type` / `match` / `apply` from the
-/// retired section-lens era is IGNORED by decode (and flagged by
-/// `config --validate`). The array order IS the tree display order; non-empty
-/// labels are de-duped per mac desktop (first-wins). CI-only (CLT can't run
-/// `swift test`).
+/// `[[desktop.N.section]]` rows: workspace cells, in the order of the file, which is
+/// the tree's display order. Of two equal labels on one mac desktop the first wins.
 struct SectionDecodeTests {
 
     private func sections(_ toml: String) -> [Int: [DesktopSection]] {
@@ -28,31 +23,6 @@ struct SectionDecodeTests {
         #expect(s[1]?.count == 2)
         #expect(s[1]?[0] == DesktopSection(layout: "bsp"))
         #expect(s[1]?[1] == DesktopSection(label: "Web", layout: "stack"))
-    }
-
-    /// A stray `type` / `match` / `apply` (retired section-lens keys) is IGNORED —
-    /// the row decodes as a plain workspace cell, no drop, no note.
-    @Test func straySectionLensKeysIgnored() {
-        let c = FacetConfig.load(source: """
-        [[desktop.1.section]]
-        type = "lens"
-        label = "Web"
-        match = "tag~=web"
-        apply = { tags = ["web"] }
-        """)
-        #expect(c.macDesktopSectionConfigs[1] == [DesktopSection(label: "Web")])
-        #expect(c.diagnostics.isEmpty)
-    }
-
-    /// A section with no `type` (the new normal) decodes as a workspace cell —
-    /// the old "absent type drops the row" behavior is gone with section-lens.
-    @Test func absentTypeDecodesAsWorkspaceCell() {
-        let s = sections("""
-        [[desktop.1.section]]
-        label = "Web"
-        """)
-        #expect(s[1]?.count == 1)
-        #expect(s[1]?[0] == DesktopSection(label: "Web"))
     }
 
     /// An empty-string `layout` is treated as absent (stored nil) so callers see
@@ -246,7 +216,7 @@ struct SectionDecodeTests {
         var c = FacetConfig()
         c.macDesktopSectionConfigs =
             [1: [DesktopSection(label: "W", layout: "bsp")]]
-        #expect(c.effectiveMacDesktopSectionConfigs[1]?[0].label == "W")
+        #expect(c.macDesktopSectionConfigs[1]?[0].label == "W")
     }
 
     private func loadConfig(_ toml: String) -> FacetConfig {
@@ -267,6 +237,6 @@ struct SectionDecodeTests {
         layout = "bsp"
         """)
         #expect(c.macDesktopSectionConfigs[1]?[0].label == "Web")
-        #expect(c.effectiveMacDesktopSectionConfigs[1]?[0].layout == "bsp")
+        #expect(c.macDesktopSectionConfigs[1]?[0].layout == "bsp")
     }
 }

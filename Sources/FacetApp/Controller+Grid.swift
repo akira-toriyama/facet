@@ -35,8 +35,8 @@ extension Controller {
         // -- View model (snapshot-on-show inputs + callbacks) --
         let vm = GridViewModel(palette: gridPaletteBox.pal)
         vm.config = GridConfig(
-            cols: config.effectiveGridCols,
-            labelPosition: config.effectiveGridLabelPosition)
+            cols: config.gridCols,
+            labelPosition: config.gridLabelPosition)
         vm.screenFrame = scr.frame
         vm.onDismiss = { [weak self] in self?.hideGrid() }
         vm.onPick = { [weak self, bk = backend] pick in

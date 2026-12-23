@@ -543,8 +543,8 @@ diagnostics. Two types are deliberately kept apart:
 
 - **`DesktopSection`** — the *config declaration* (`[[desktop.N.section]]`): an
   optional `label` and an optional `layout` seed. That is the whole shape. There
-  is NO `type` / `match` / `apply` (t-ec9s) — a stray one is ignored on decode +
-  flagged by `config --validate` — and no `unassigned` marker (t-6rbc, below).
+  is NO `type` / `match` / `apply` (t-ec9s): a stray one is ignored on decode +
+  flagged by `config --validate`, like any key facet does not have.
 - **`ProjectedSection`** — the *projection result*: one rendered unit, with a
   stable `id` (`"ws:<index>"`), a `label`, the `windows` that landed in it,
   `sourceWorkspaceIndex`, and the `sectionType`. (Was `FilterGroup` until the
@@ -592,21 +592,10 @@ parameter and its §G leftover pass, `ProjectedSectionType.unassigned`,
 writer branch that wrote an `unassigned` label back out (the **auto-promote
 zombie** — the one way a retired key could resurrect itself).
 
-**`unassigned = true` is a RETIRED KEY, not merely a removed one — the row is
-DROPPED, loudly.** An unknown TOML key is IGNORED on decode, so simply deleting
-the field would have let a stale `unassigned = true` row **silently become an
-ordinary workspace cell**: the desktop gains a workspace and the user's LAYOUT
-CHANGES, with no message anywhere. Silence is the worst available answer, so
-`SectionRow.finish` reports the key as retired and returns nil for the row, and
-`config --validate` **exits 1 from both channels**: the semantic diagnostic names
-the key as retired, and the strict schema reports it as an unknown key. A row with
-`unassigned = false` was never a receptacle, so it stays the workspace cell it is:
-the diagnostic is a warning, and the schema's report still makes `--validate` exit
-1. The daemon stays permissive as always — it logs and boots.
-Because the row is dropped rather than promoted, **the effective workspace
-substrate is byte-identical to before**: `workspaceSubstrateSections` used to
-filter receptacles out of the workspace list, and that filter is exactly what got
-deleted.
+**`unassigned` on a section is an unknown key like any other.** The decode ignores
+the key and keeps the row, so the row is an ordinary workspace cell. The key is
+reported as an error: the daemon logs it and boots, and `config --validate` exits
+1.
 
 What survives and must not be confused with it: the isolate desktop's **holding**
 section (above). Its windows are anchor-parked, not unassigned. (It used to be

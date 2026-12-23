@@ -97,35 +97,6 @@ struct ConfigSnapshotTests {
         assertStable(out)
     }
 
-    /// 🪦 THE AUTO-PROMOTE ZOMBIE, pinned dead. The writer used to bake an
-    /// `unassigned` receptacle's rename back into the snapshot — and with
-    /// `[config] auto-promote`, the NEXT launch overwrites config.toml with that
-    /// snapshot. So a retired key could have resurrected itself from a file the
-    /// user never edited. The receptacle's write path is gone with the concept
-    /// (t-6rbc): the snapshot must never emit an `unassigned` key, no matter
-    /// what the source config still says.
-    @Test func aRetiredUnassignedRowIsNeverWrittenBackOut() {
-        let cfg = """
-        [[desktop.1.section]]
-        label = "Web"
-
-        [[desktop.1.section]]
-        unassigned = true
-        label = "Lost"
-        """
-        var ov = ConfigSnapshot.Overrides()
-        ov.workspaceLabel = [1: [0: "Browsers"]]
-        let out = ConfigSnapshot.render(configText: cfg, overrides: ov)
-        // The surgical writer leaves untouched bytes alone, so the user's stale
-        // row is still THERE verbatim (we do not silently rewrite their file) —
-        // but facet added nothing to it, and re-decoding the snapshot yields
-        // exactly one section, as it must.
-        #expect(out.contains(#"label = "Browsers""#))
-        #expect(origins(out, ordinal: 1).count == 1,
-                "the retired row must not decode back into a section")
-        assertStable(out)
-    }
-
     // MARK: - workspace label + layout: positional wsSlot mapping
 
     @Test func workspaceLabelAndLayoutPositional() {
@@ -156,21 +127,17 @@ struct ConfigSnapshotTests {
         assertStable(out)
     }
 
-    /// ⬅ The `rawOrdinal` invariant, which the retirement leans on hard. A stale
-    /// `unassigned` row sitting BETWEEN two workspaces is DROPPED at decode
-    /// (t-6rbc) — so the surviving second workspace is `wsSlot 1`, and its DOM
-    /// edit must still land on the THIRD array-of-tables element, not the second.
-    /// `rawOrdinal` is the RAW enumeration index, so dropping a row shifts
-    /// nothing; if it were ever re-derived from the surviving list, this test
-    /// would catch the snapshot writing "B"'s new name onto the dead row.
+    /// A row the decode drops (here for its label, used twice) between two that stay:
+    /// the second workspace is `wsSlot 1`, and its edit must land on the THIRD
+    /// element of the array, not on the dropped one.
     @Test func aDroppedRowShiftsNeitherTheSlotNorTheDOMTarget() {
         let cfg = """
         [[desktop.1.section]]
         label = "A"
 
         [[desktop.1.section]]
-        unassigned = true
-        label = "Lost"
+        label = "A"
+        layout = "stack"
 
         [[desktop.1.section]]
         label = "B"
@@ -179,17 +146,17 @@ struct ConfigSnapshotTests {
         ov.workspaceLabel = [1: [0: "First", 1: "Second"]]
         let out = ConfigSnapshot.render(configText: cfg, overrides: ov)
 
-        // The retired middle row does not decode, so the surviving pair is
-        // [First, Second] — and "Second" must have been written to the THIRD
-        // element of the array-of-tables, not the second (the dead row's slot).
-        let secs = origins(out, ordinal: 1).map(\.section)
-        #expect(secs.count == 2)
-        #expect(secs[0].label == "First")
-        #expect(secs[1].label == "Second",
-                "the dropped row must not steal the second workspace's DOM slot")
-        #expect(out.contains(#"label = "Lost""#),
-                "the user's stale row is left verbatim — facet never rewrites it")
-        assertStable(out)
+        #expect(out == """
+        [[desktop.1.section]]
+        label = "First"
+
+        [[desktop.1.section]]
+        label = "A"
+        layout = "stack"
+
+        [[desktop.1.section]]
+        label = "Second"
+        """)
     }
 
     @Test func workspaceEmptyNameIsNotWritten() {
@@ -511,16 +478,16 @@ struct ConfigSnapshotTests {
         let cfg = """
         [[desktop.1.section]]
         label = "Web"
-        layout = "a"
+        layout = "stack"
 
         [[desktop."1".section]]
         label = "Docs"
-        layout = "z"
+        layout = "grid"
         """
         var ov = ConfigSnapshot.Overrides()
         ov.workspaceLayout = [1: [1: "bsp"]]
         let out = ConfigSnapshot.render(configText: cfg, overrides: ov)
-        #expect(origins(out, ordinal: 1).map(\.section.layout) == ["a", "bsp"])
+        #expect(origins(out, ordinal: 1).map(\.section.layout) == ["stack", "bsp"])
         assertStable(out)
     }
 
