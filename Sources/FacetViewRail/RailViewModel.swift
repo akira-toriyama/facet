@@ -985,19 +985,20 @@ public final class RailViewModel {
 
     // MARK: - Ghost view inputs
 
-    /// The floating card for a WINDOW drag: capture > accent tile (the
-    /// rail never falls back to app icons). `home` is the thumb it was lifted
+    /// The floating card for a WINDOW drag: capture > blank (captures only —
+    /// the rail never falls back to app icons). `home` is the thumb it was lifted
     /// from, where a cancel sends it back — looked up now, because a keyboard
     /// aim rotates the strip under the ghost.
-    public var windowGhost: (image: NSImage?, size: CGSize, location: CGPoint,
-                             home: CGRect?)? {
+    public var windowGhost: (content: WindowGhostContent, size: CGSize,
+                             location: CGPoint, home: CGRect?)? {
         guard let d = drag,
               case .window(_, let id, _, let cellID, let size) = d.kind
         else { return nil }
         let home = cells.first { $0.id == cellID }?
             .thumbs.firstIndex { $0.id == id }
             .flatMap { thumbRect(cellID: cellID, thumbIndex: $0, inHero: d.fromHero) }
-        return (image: thumbnails[id], size: size, location: d.location, home: home)
+        return (content: thumbnails[id].map(WindowGhostContent.capture) ?? .blank,
+                size: size, location: d.location, home: home)
     }
 
     /// The floating cell card for a workspace SWAP lift or a section

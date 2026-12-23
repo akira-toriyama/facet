@@ -109,24 +109,12 @@ public struct GridContentView: View {
 
     @ViewBuilder private var ghostLayer: some View {
         if let g = model.windowGhost {
-            let shape = RoundedRectangle(cornerRadius: 3, style: .continuous)
-            ZStack {
-                shape.fill(Color(nsColor: model.palette.foreground).opacity(0.18))
-                if let img = g.image {
-                    Image(nsImage: img)
-                        .resizable()
-                        .clipShape(shape)
-                }
-                shape.stroke(Color(nsColor: model.palette.primary), lineWidth: 1)
-            }
-            .frame(width: g.size.width, height: g.size.height)
-            .scaleEffect(1.06)                       // the dnd-kit "lift"
-            .shadow(color: .black.opacity(0.3), radius: 6, y: 2)
-            .opacity(0.9)
-            .position(g.location)
-            .allowsHitTesting(false)
-            .transition(GhostReturnTransition(from: g.location, home: g.home))
-            .zIndex(1)
+            WindowGhostCard(content: g.content, thumbSize: g.size,
+                            palette: model.palette)
+                .position(g.location)
+                .allowsHitTesting(false)
+                .transition(GhostReturnTransition(from: g.location, home: g.home))
+                .zIndex(1)
         }
     }
 

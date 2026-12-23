@@ -149,6 +149,9 @@ public final class GridViewModel {
     /// Captures a region of the live rendering (the Controller wires the
     /// hosting view's `snapshotRegion`).
     public var snapshotProvider: ((CGRect) -> NSImage?)?
+    /// The app icon a ghost with no capture shows. Injectable for tests, which
+    /// have no app behind their pids.
+    var iconProvider: (Int) -> NSImage? = { AppIcons.icon(forPID: $0) }
     /// Injectable for tests; defaults to the live accessibility setting.
     public var reduceMotionCheck: () -> Bool = {
         NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
@@ -654,16 +657,22 @@ public final class GridViewModel {
     /// The host ghost card for a WINDOW drag (the kit's cell ghost covers the
     /// swap). Content mirrors the thumb: capture > app icon > blank. `home` is
     /// the thumb it was lifted from, where a cancel sends it back.
-    public var windowGhost: (image: NSImage?, size: CGSize, location: CGPoint,
-                             home: CGRect?)? {
+    public var windowGhost: (content: WindowGhostContent, size: CGSize,
+                             location: CGPoint, home: CGRect?)? {
         guard let d = drag,
               case .window(let pid, let id, _, let cellID, let size) = d.kind
         else { return nil }
-        let img = thumbnails[id] ?? AppIcons.icon(forPID: pid)
+        let content: WindowGhostContent = if let capture = thumbnails[id] {
+            .capture(capture)
+        } else if let icon = iconProvider(pid) {
+            .icon(icon)
+        } else {
+            .blank
+        }
         let home = cells.first { $0.id == cellID }?
             .thumbs.firstIndex { $0.id == id }
             .flatMap { thumbAbsRect(cellID: cellID, thumbIndex: $0) }
-        return (image: img, size: size, location: d.location, home: home)
+        return (content: content, size: size, location: d.location, home: home)
     }
 
     // MARK: - Geometry helpers (menus / zoom / hit tests read these)

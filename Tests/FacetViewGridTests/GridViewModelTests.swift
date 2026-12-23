@@ -283,6 +283,37 @@ struct GridViewModelTests {
         #expect(vm.windowGhost?.home == vm.thumbAbsRect(cellID: "ws:0", thumbIndex: 0))
     }
 
+    @Test func theGhostShowsTheCaptureThenTheIconThenNothing() throws {
+        let vm = makeVM(workspaces: [ws(0, windows: [win(1)]), ws(1)])
+        seedFrames(vm)
+        let icon = NSImage(size: NSSize(width: 32, height: 32))
+        let capture = NSImage(size: NSSize(width: 80, height: 60))
+        vm.iconProvider = { $0 == 101 ? icon : nil }
+        let cell = vm.cells[0]
+        vm.thumbDragChanged(cellID: cell.id, thumb: cell.thumbs[0], thumbIndex: 0,
+                            location: CGPoint(x: 160, y: 50))
+
+        guard case .icon(let shown) = vm.windowGhost?.content else {
+            Issue.record("no capture yet: the ghost must name the icon as an icon")
+            return
+        }
+        #expect(shown === icon)
+
+        vm.setThumbnail(capture, for: WindowID(serverID: 1))
+        guard case .capture(let shown) = vm.windowGhost?.content else {
+            Issue.record("a cached capture must win over the icon")
+            return
+        }
+        #expect(shown === capture)
+
+        vm.clearThumbnails()
+        vm.iconProvider = { _ in nil }
+        guard case .blank = vm.windowGhost?.content else {
+            Issue.record("no capture and no icon leaves the bare tile")
+            return
+        }
+    }
+
     @Test func pointerDragOffCellsCancels() {
         let a = win(1)
         let vm = makeVM(workspaces: [ws(0, windows: [a]), ws(1)])
