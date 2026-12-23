@@ -177,7 +177,7 @@ extension NativeAdapter {
         // side of an outermost window stays flush — that distance is
         // the outer gap, already inset into `rect`. No-op when 0.
         let frames = applyInnerGap(frames, in: rect,
-                                   gap: config.effectiveInnerGap)
+                                   gap: config.innerGap)
         guard !frames.isEmpty else { return }
         // Pixel-round each frame to whole physical pixels (HiDPI
         // crispness) on the active display's backing scale — after
@@ -321,7 +321,7 @@ extension NativeAdapter {
     /// path — animate when on, else snap — and owns the refresh yield.
     func reflowActive(rect: CGRect,
                               extra: (id: WindowID, target: CGRect)? = nil) {
-        if config.effectiveAnimationsEnabled,
+        if config.animationsEnabled,
            animateRetile(workspace: catalog.activeIndex, rect: rect,
                          extra: extra) {
             return
@@ -430,7 +430,7 @@ extension NativeAdapter {
             // stack-order array, not via OS focus.
             let direction: WorkspaceCatalog.CycleDirection =
                 action == .cycleStackNext ? .next : .prev
-            if config.effectiveAnimationsEnabled {
+            if config.animationsEnabled {
                 // Frame E: slide the old top out / next top in.
                 animateStackCycle(direction: direction, rect: rect)
             } else {

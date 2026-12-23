@@ -16,7 +16,7 @@ import Foundation
 ///     are honoured. (`apply` retired with the section-lens, t-ec9s: it is not in
 ///     the schema, so `config --validate` rejects it outright.)
 ///   • a workspace desktop has NO `match` — its `[[desktop.N.section]]` rows are
-///     spatial cells (`label` / `layout` / `unassigned`), and a `match` authored on
+///     spatial cells (`label` / `layout`), and a `match` authored on
 ///     the table is ignored w/ caveat.
 struct DesktopMetaDecodeTests {
 
@@ -36,22 +36,6 @@ struct DesktopMetaDecodeTests {
         #expect(m[2] == DesktopMeta(type: .isolate, label: "Web",
             match: "app=Safari or app~=Chrome", layout: "bsp",
             showNonMatching: true))
-    }
-
-    /// `lens` was renamed to `isolate` (t-mqqw), and facet keeps no compatibility
-    /// aliases: the retired spelling DROPS the desktop, and the report lists what
-    /// to write instead.
-    @Test func retiredLensTypeIsALoudRejectNotAnAlias() {
-        let c = FacetConfig.load(source: """
-        [desktop.2]
-        type = "lens"
-        label = "Web"
-        match = 'app~=Chrome'
-        """)
-        #expect(c.macDesktopMetaConfigs.isEmpty)
-        #expect(c.schemaWarnings.map(\.message)
-            == ["desktop.2.type: 'lens' not in [workspace, isolate]"])
-        #expect(!c.isMacDesktopManaged(ordinal: 2))
     }
 
     /// A table that breaks a rule goes whole, its section rows included: what is

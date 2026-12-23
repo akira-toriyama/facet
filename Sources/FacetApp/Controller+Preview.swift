@@ -141,7 +141,7 @@ extension Controller {
                 let now = self.treePreviewTargets()
                 let nowIDs = Set(now.map(\.window))
                 guard nowIDs == ids else { return }
-                let mode = self.config.effectiveTreePreviewMode
+                let mode = self.config.treePreviewMode
                 log.debug("preview: request \(now.map { $0.window.serverID }) mode=\(mode)")
                 for t in now {
                     wp.request(t.window) { [weak self] cg, capFrame, gotID in

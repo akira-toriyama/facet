@@ -45,10 +45,9 @@ struct ConfigFixtureTests {
     /// The reports, then one line for each value that facet runs on. A value stands
     /// under its name in the file, so the answers outlive a rename in the code.
     private static func answer(to source: String) -> String {
-        let c = FacetConfig.load(source: source, path: "/tmp/facet/config.toml")
-        let reports = c.schemaWarnings.map { "error: \($0.message)" }
-            + c.diagnostics.map { "\($0.severity.rawValue): \($0.message)" }
-            + c.unknownValueWarnings().map { "warning: \($0)" }
+        let file = FacetConfig.file(at: "/tmp/facet/config.toml").load(text: source)
+        let c = FacetConfig(file, isOnDisk: true)
+        let reports = c.diagnostics.map { "\($0.severity.rawValue): \($0.message)" }
         return (reports + [""] + values(c) + [""] + blocks(c)).joined(separator: "\n") + "\n"
     }
 
@@ -57,45 +56,44 @@ struct ConfigFixtureTests {
             "\(key) = \(value.map { "\($0)" } ?? "nil")"
         }
         return [
-            line("theme.name", c.effectiveTheme),
+            line("theme.name", c.theme),
             line("theme.color-cycle-ms is set", c.themeColorCycleMs != nil),
             line("theme.color-cycle-ms in seconds", c.effectiveThemeCycleSeconds),
-            line("window.raise-on-open", c.effectiveRaiseOnOpen),
-            line("grid.cols", c.effectiveGridCols),
-            line("grid.label-position", c.effectiveGridLabelPosition),
+            line("window.raise-on-open", c.raiseOnOpen),
+            line("grid.cols", c.gridCols),
+            line("grid.label-position", c.gridLabelPosition),
             line("grid.thumbnail-refresh-seconds", c.effectiveThumbnailRefreshInterval),
             line("grid.theme", c.effectiveGridTheme),
-            line("rail.edge", c.effectiveRailEdge),
-            line("rail.cells", c.effectiveRailCells),
-            line("rail.strip", c.effectiveRailStrip),
+            line("rail.edge", c.railEdge),
+            line("rail.cells", c.railCells),
+            line("rail.strip", c.railStrip),
             line("rail.theme", c.effectiveRailTheme),
-            line("tree.preview-mode", c.effectiveTreePreviewMode),
+            line("tree.preview-mode", c.treePreviewMode),
             line("tree.theme", c.effectiveTreeTheme),
             line("tree frame", c.effectiveTreeGeometry),
-            line("tree.line-pets", c.effectiveTreeLinePets),
-            line("tree.pet-scale", c.effectiveTreePetScale),
-            line("tree.pet-lap-seconds", c.effectiveTreePetLapSeconds),
-            line("layout.default", c.effectiveDefaultLayout),
-            line("layout.inner-gap", c.effectiveInnerGap),
+            line("tree.line-pets", c.treeLinePets),
+            line("tree.pet-scale", c.treePetScale),
+            line("tree.pet-lap-seconds", c.treePetLapSeconds),
+            line("layout.default", c.defaultLayout),
+            line("layout.inner-gap", c.innerGap),
             line("layout.outer-gap-top", c.effectiveOuterGapTop),
             line("layout.outer-gap-bottom", c.effectiveOuterGapBottom),
             line("layout.outer-gap-left", c.effectiveOuterGapLeft),
             line("layout.outer-gap-right", c.effectiveOuterGapRight),
-            line("layout.smart-gaps", c.effectiveSmartGaps),
-            line("animation.enabled", c.effectiveAnimationsEnabled),
-            // The clamp of `NativeAdapter.resolveAnimPreset`.
-            line("animation.duration-ms", c.animationDurationMs.map { min(800, max(80, $0)) }),
-            line("animation.curve", c.effectiveAnimationCurve),
+            line("layout.smart-gaps", c.smartGaps),
+            line("animation.enabled", c.animationsEnabled),
+            line("animation.duration-ms", c.animationDurationMs),
+            line("animation.curve", c.animationCurve),
             line("animation.event-driven", c.effectiveAnimationEventDriven),
-            line("border.effect", c.effectiveBorderEffect),
-            line("border.glow", c.effectiveBorderGlow),
-            line("border.width", c.effectiveBorderWidth),
+            line("border.effect", c.borderEffect),
+            line("border.glow", c.borderGlow),
+            line("border.width", c.borderWidth),
             line("border.color-cycle-ms is set", c.borderColorCycleMs != nil),
             line("border.color-cycle-ms in seconds", c.effectiveBorderCycleSeconds),
-            line("border.min-width", c.effectiveBorderMinWidth),
-            line("border.max-width", c.effectiveBorderMaxWidth),
+            line("border.min-width", c.borderMinWidth),
+            line("border.max-width", c.borderMaxWidth),
             line("config.export-path", c.effectiveExportPath),
-            line("config.auto-promote", c.effectiveAutoPromote),
+            line("config.auto-promote", c.autoPromote),
             line("tags.defined", c.effectiveDefinedTags),
         ]
     }

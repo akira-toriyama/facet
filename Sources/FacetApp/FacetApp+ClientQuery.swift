@@ -21,13 +21,15 @@ extension FacetApp {
     ///   4 — the file does not decode (a server bug)
     static func queryOutcome(verb: String, filter: String? = nil,
                              statusPath: String = StatusSnapshot.defaultPath,
-                             windowsPath: String = WindowQuery.defaultPath) -> CLIKit.Outcome {
+                             windowsPath: String = WindowQuery.defaultPath,
+                             configPath: String = FacetConfig.defaultPath) -> CLIKit.Outcome {
         do {
             switch verb {
             case "--status": return .ok(try StatusSnapshot.read(from: statusPath).render())
             case "--tags":
                 return .ok(try json(TagQueryEntry.inUse(in: WindowQuery.read(from: windowsPath))))
-            case "--windows": return try windowsOutcome(path: windowsPath, filter: filter)
+            case "--windows": 
+                return try windowsOutcome(path: windowsPath, filter: filter, configPath: configPath)
             default: preconditionFailure("facet: `query \(verb)` reads nothing")
             }
         } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
@@ -47,15 +49,17 @@ extension FacetApp {
     /// A bad filter VALUE warns and exits 0 instead of being a usage error
     /// (#284): a malformed one shows every window, and one that names an
     /// unknown field or alias matches nothing by it.
-    private static func windowsOutcome(path: String, filter: String?) throws -> CLIKit.Outcome {
+    private static func windowsOutcome(
+        path: String, filter: String?, configPath: String
+    ) throws -> CLIKit.Outcome {
         let data = try Data(contentsOf: URL(fileURLWithPath: path))
         let entries = try JSONDecoder().decode([WindowQueryEntry].self, from: data)
         guard let filter else { return .ok(String(decoding: data, as: UTF8.self)) }
 
         // `[alias]` is read here, by the client: there is no round trip to ask
         // the server, so a query right after a config edit can be ahead of it.
-        let result = QueryFilter.apply(
-            filter, to: entries, aliases: FacetConfig.load().effectiveFilterAliases)
+        let config = FacetConfig.load(path: configPath)
+        let result = QueryFilter.apply(filter, to: entries, aliases: config.filterAliasConfigs)
         var warnings: [String] = []
         if let caret = result.parseErrorCaret {
             warnings.append("malformed filter, showing every window\n\(caret)")
@@ -67,8 +71,8 @@ extension FacetApp {
         }
         if !result.undefinedAliases.isEmpty {
             let names = result.undefinedAliases.map { "@\($0)" }.joined(separator: ", ")
-            warnings.append("undefined alias(es) \(names) match nothing. "
-                + "Define them under [alias] in config.toml")
+            warnings.append(config.refusal.map { "cannot look up \(names), so they match nothing — \($0)" }
+                ?? "undefined alias(es) \(names) match nothing. Define them under [alias] in config.toml")
         }
         if !result.aliasCycles.isEmpty {
             warnings.append("alias cycle \(result.aliasCycles.joined(separator: "; ")): "

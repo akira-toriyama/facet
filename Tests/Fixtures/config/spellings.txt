@@ -1,6 +1,4 @@
-error: tree.line-pets[2]: '' not in [chomp, ghost]
-warning: config: unknown theme " Dracula " — using default "dracula" (did you mean "dracula"?)
-warning: config: unknown [grid].theme " " — inheriting [theme].name
+error: tree.line-pets[2] (config.toml:20:13): '' not in [chomp, ghost]
 
 theme.name = dracula
 theme.color-cycle-ms is set = false
@@ -43,7 +41,7 @@ config.auto-promote = false
 tags.defined = ["web", "code"]
 
 exclude 0: ExclusionRule(matcher: FacetCore.WindowMatcher(app: Optional("x"), title: nil, role: nil, subrole: nil, maxWidth: nil, maxHeight: nil), action: FacetCore.ExclusionAction.ignore)
-desktop 2: DesktopMeta(type: FacetCore.DesktopType.isolate, label: "", match: "app=Safari", layout: Optional("BSP"), showNonMatching: false)
-desktop 1 section: DesktopSectionOrigin(section: FacetCore.DesktopSection(label: " Code ", layout: Optional("Stack")), declOrder: 0, headerName: "desktop.1.section", rawOrdinal: 0)
+desktop 2: DesktopMeta(type: FacetCore.DesktopType.isolate, label: "", match: "app=Safari", layout: Optional("bsp"), showNonMatching: false)
+desktop 1 section: DesktopSectionOrigin(section: FacetCore.DesktopSection(label: " Code ", layout: Optional("stack")), declOrder: 0, headerName: "desktop.1.section", rawOrdinal: 0)
 refused = false
 managed desktops of 1...13 = 1 2

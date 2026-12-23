@@ -86,32 +86,10 @@ struct RuleRow {
 struct SectionRow {
     var label, layout: String?
 
-    /// `unassigned` is a RETIRED KEY, and its VALUE decides what happens (t-6rbc).
-    /// The rule: the same config text must still yield the same workspaces.
-    ///
-    /// - `unassigned = true` marked the lost-and-found receptacle, which never
-    ///   seeded a workspace. Keeping the row would silently turn it into one and
-    ///   change the user's layout, so the row is dropped.
-    /// - Any other value was never a receptacle: the row already was an ordinary
-    ///   workspace cell. Dropping it would delete a workspace the user has, so it
-    ///   stays, with a warning.
     func finish(_ entry: inout ConfigSchema.Entry) -> StagedSection? {
         guard case .index(let position)? = entry.path.last else { return nil }
-        if let unassigned = entry["unassigned"] {
-            guard unassigned.asBool != true else {
-                entry.report("`unassigned = true` was retired (t-6rbc) — no window "
-                    + "can ever reach the lost-and-found receptacle, so it could "
-                    + "only ever be an empty section. DELETE this section block; "
-                    + "keeping the key would turn this row into a workspace cell "
-                    + "and change your layout")
-                return nil
-            }
-            entry.report("`unassigned` was retired (t-6rbc) and is IGNORED here — but it "
-                + "was never a receptacle unless it was `true`, so this row stays "
-                + "the workspace cell it already is. Just delete the key")
-        }
         return StagedSection(
-            section: DesktopSection(label: label ?? "", layout: layout.nonEmpty),
+            section: DesktopSection(label: label ?? "", layout: layout),
             rawOrdinal: position)
     }
 }
@@ -139,14 +117,14 @@ struct DesktopRow {
                 return nil
             }
             meta = DesktopMeta(type: .isolate, label: label ?? "", match: match,
-                               layout: layout.nonEmpty,
+                               layout: layout,
                                showNonMatching: showNonMatching ?? false)
         case .workspace:
             if match.nonEmpty != nil {
                 entry.report("`match` is isolate-only (did you mean "
                     + "`type = \"isolate\"`?) — ignoring it")
             }
-            if layout.nonEmpty != nil {
+            if layout != nil {
                 entry.report("workspace desktop's `layout` belongs on its "
                     + "sections — ignoring it")
             }

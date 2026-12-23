@@ -25,7 +25,7 @@ extension Controller {
     }
 
     func showRail(edge: RailEdge? = nil) {
-        let edge = edge ?? config.effectiveRailEdge
+        let edge = edge ?? config.railEdge
         log.debug("showRail request (isVisible=\(isRailVisible) edge=\(edge.rawValue))")
         if isRailVisible { return }
         guard let scr = NSScreen.main else { return }
@@ -39,8 +39,8 @@ extension Controller {
         let vm = RailViewModel(palette: railPaletteBox.pal)
         vm.config = RailConfig(
             edge: edge,                              // M9-3: docked edge
-            cellsTarget: config.effectiveRailCells,  // visible-cell cap
-            stripPercent: config.effectiveRailStrip) // band size (% short edge)
+            cellsTarget: config.railCells,  // visible-cell cap
+            stripPercent: config.railStrip) // band size (% short edge)
         vm.screenFrame = scr.frame
         vm.viewSize = scr.frame.size
         vm.onDismiss = { [weak self] in self?.hideRail() }

@@ -1,5 +1,6 @@
-error: theme.name: '' not in [terminal, chomp, rainbow, aurora-flux, acidwave, neon-noir, outrun, blacklight, synthwave, ghostwire, cyberpunk, tron, biolume, midas, spectre, voltage, toxic, ember, solar-veil, molten-vein, coin-op, arcane, dusk, clay, gemstone, graphite, cobalt2, shades-of-purple, tokyo-hack, github-dark, dracula, catppuccin-mocha, gruvbox, github-light, system, random]
-warning: config: [tree] geometry needs all of pos-x / pos-y / width / height — partial set ignored
+error: theme.name (config.toml:4:8): '' not in [terminal, chomp, rainbow, aurora-flux, acidwave, neon-noir, outrun, blacklight, synthwave, ghostwire, cyberpunk, tron, biolume, midas, spectre, voltage, toxic, ember, solar-veil, molten-vein, coin-op, arcane, dusk, clay, gemstone, graphite, cobalt2, shades-of-purple, tokyo-hack, github-dark, dracula, catppuccin-mocha, gruvbox, github-light, system, random]
+error: layout.default (config.toml:11:11): '' not in [bsp, stack, float, master-left, master-right, master-top, master-bottom, master-center, grid, spiral]
+warning: tree: `pos-x`, `pos-y`, `width` and `height` work only together, with a positive size — ignoring them
 
 theme.name = terminal
 theme.color-cycle-ms is set = false

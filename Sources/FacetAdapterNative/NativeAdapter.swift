@@ -266,7 +266,7 @@ public final class NativeAdapter: WindowBackend, @unchecked Sendable {
     // live-resize path, so no lock.
     var followAXCache: [WindowID: AXUIElement] = [:]
 
-    /// Compiled `[[rule]]` adopt-rules (#282/#286 Phase 3) — `config.effectiveRules`
+    /// Compiled `[[rule]]` adopt-rules (#282/#286 Phase 3) — `config.rules`
     /// with each `match` parsed to a `FacetFilter`, built once on first use and
     /// dropped on a config hot-reload (`updateConfig`). A rule whose `match`
     /// fails to parse is logged LOUD + dropped here (non-fatal), so a bad rule
@@ -476,7 +476,7 @@ public final class NativeAdapter: WindowBackend, @unchecked Sendable {
         // Frame E Phase 1: animate the switch as a directional slide. The
         // animated path owns its own settle (anchor park + tile +
         // auto-focus + refresh) on completion, so we return early.
-        if config.effectiveAnimationsEnabled,
+        if config.animationsEnabled,
            plan.newActive != plan.oldActive,
            animateSwitch(toPark: plan.toPark, toRestore: plan.toRestore,
                          oldActive: plan.oldActive, newActive: plan.newActive,

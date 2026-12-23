@@ -432,7 +432,7 @@ extension Controller {
             // (never key). ``+edge`` (CLI ``--edge``) picks which
             // screen edge it docks against; nil falls back to the
             // ``[rail] edge`` config default.
-            showRail(edge: edge ?? config.effectiveRailEdge)
+            showRail(edge: edge ?? config.railEdge)
         default:
             log.debug("dispatchView unknown=\(name) — ignored")
         }
@@ -879,7 +879,7 @@ extension Controller {
             // field / alias always matches nothing — no legitimate use).
             // Same verdict the client + the GUI editor apply.
             switch classifyMatchPredicate(predicate,
-                                          aliases: config.effectiveFilterAliases) {
+                                          aliases: config.filterAliasConfigs) {
             case .malformed(let error):
                 setError("section --match \(n): " + error.caret(in: predicate))
                 scheduleReconcile(after: 0.05)

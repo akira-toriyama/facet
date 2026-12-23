@@ -30,7 +30,7 @@ extension NativeAdapter {
             // layouts. stack parks members (windows appear / disappear),
             // which the slide engine doesn't handle yet — instant there.
             let parks = oldMode == StatefulMode.stack || applied == StatefulMode.stack
-            if config.effectiveAnimationsEnabled, !parks,
+            if config.animationsEnabled, !parks,
                animateRetile(workspace: target, rect: rect) {
                 return
             }
@@ -130,7 +130,7 @@ extension NativeAdapter {
         // Frame E Phase 2: animate the in-place reflow. animateRetile owns
         // its settle (applyLayout + refresh); fall through to instant
         // when off / reduce-motion / nothing moved.
-        if config.effectiveAnimationsEnabled,
+        if config.animationsEnabled,
            animateRetile(workspace: catalog.activeIndex, rect: rect) {
             return
         }

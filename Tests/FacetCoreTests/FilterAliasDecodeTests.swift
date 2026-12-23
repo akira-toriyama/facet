@@ -10,14 +10,12 @@ import Testing
 /// window, so hands-off is the only safe verdict.
 struct FilterAliasDecodeTests {
 
-    /// The table that is left, and all the user is told: what `validate` found, as
-    /// errors, before what the decode found.
+    /// The table that is left, and all the user is told.
     private func decode(_ toml: String)
         -> (aliases: [String: String], diags: [ConfigDiagnostic])
     {
         let c = FacetConfig.load(source: toml)
-        return (c.effectiveFilterAliases,
-                c.schemaWarnings.map { .init(.error, $0.message) } + c.diagnostics)
+        return (c.filterAliasConfigs, c.diagnostics)
     }
 
     private func errors(_ diags: [ConfigDiagnostic]) -> [String] {
@@ -68,7 +66,7 @@ struct FilterAliasDecodeTests {
     @Test func nonStringValueIsDroppedLoud() {
         let (aliases, diags) = decode("[alias]\nnum = 3\n")
         #expect(aliases.isEmpty)
-        #expect(errors(diags).contains { $0.contains("alias.num: expected string") })
+        #expect(errors(diags).contains { $0.contains("alias.num (config.toml:2:7): expected string") })
     }
 
     @Test func malformedExpressionIsDroppedLoudWithACaret() {
@@ -174,7 +172,7 @@ struct FilterAliasDecodeTests {
         tags = ["browser"]
         """
         let c = FacetConfig.load(source: toml)
-        #expect(c.effectiveRules.map(\.match) == ["@web"])
+        #expect(c.rules.map(\.match) == ["@web"])
         #expect(!c.diagnostics.contains { $0.severity == .error })
     }
 
@@ -185,7 +183,7 @@ struct FilterAliasDecodeTests {
         tags = ["browser"]
         """
         let c = FacetConfig.load(source: toml)
-        #expect(c.effectiveRules.isEmpty)
+        #expect(c.rules.isEmpty)
         #expect(c.diagnostics.contains { $0.severity == .error
             && $0.message.contains("'@ghost'")
             && $0.message.contains("dropping the rule") })

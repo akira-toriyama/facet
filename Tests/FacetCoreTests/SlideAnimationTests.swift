@@ -35,24 +35,24 @@ struct SlideAnimationTests {
     @Test func animationDefaultsOff() {
         // Opt-in: a fresh install animates nothing until enabled = true.
         let c = FacetConfig.load(source: "")
-        #expect(!(c.effectiveAnimationsEnabled))
+        #expect(!(c.animationsEnabled))
     }
 
     @Test func animationEnabledParsed() {
         let on = FacetConfig.load(source: "[animation]\nenabled = true")
-        #expect(on.effectiveAnimationsEnabled)
+        #expect(on.animationsEnabled)
         let off = FacetConfig.load(source: "[animation]\nenabled = false")
-        #expect(!(off.effectiveAnimationsEnabled))
+        #expect(!(off.animationsEnabled))
     }
 
     @Test func animationCurveDefaultsToCubic() {
-        #expect(FacetConfig.load(source: "").effectiveAnimationCurve == "cubic")
+        #expect(FacetConfig.load(source: "").animationCurve == "cubic")
     }
 
     @Test func animationCurveParsedAndClamped() {
         func curve(_ s: String) -> String {
             FacetConfig.load(source: "[animation]\ncurve = \"\(s)\"")
-                .effectiveAnimationCurve
+                .animationCurve
         }
         #expect(curve("spring") == "spring")
         #expect(curve("RANDOM") == "random")   // case-insensitive
@@ -72,7 +72,7 @@ struct SlideAnimationTests {
         // Master on + sub-key off → master animations work but
         // background open/close stays a snap.
         let c = FacetConfig.load(source: "[animation]\nenabled = true\nevent-driven = false")
-        #expect(c.effectiveAnimationsEnabled)
+        #expect(c.animationsEnabled)
         #expect(!(c.effectiveAnimationEventDriven))
     }
 

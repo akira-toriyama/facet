@@ -51,34 +51,16 @@ struct ApplyInnerGapTests {
     }
 }
 
-/// `effective*` clamping + `[layout]` parse for the gap config keys,
-/// including per-edge outer-gap fallback to the all-edges default.
+/// The gap keys of `[layout]`, and the fallback of each edge to the all-edges value.
 struct GapConfigTests {
 
     @Test func defaultsZero() {
         let c = FacetConfig()
-        #expect(abs(c.effectiveInnerGap - 0) < 0.001)
+        #expect(abs(c.innerGap - 0) < 0.001)
         #expect(abs(c.effectiveOuterGapTop - 0) < 0.001)
         #expect(abs(c.effectiveOuterGapBottom - 0) < 0.001)
         #expect(abs(c.effectiveOuterGapLeft - 0) < 0.001)
         #expect(abs(c.effectiveOuterGapRight - 0) < 0.001)
-    }
-
-    @Test func clampNegativeToZero() {
-        var c = FacetConfig()
-        c.innerGap = -5
-        c.outerGap = -50
-        #expect(abs(c.effectiveInnerGap - 0) < 0.001)
-        #expect(abs(c.effectiveOuterGapLeft - 0) < 0.001)
-    }
-
-    @Test func clampLargeToCeiling() {
-        var c = FacetConfig()
-        c.innerGap = 9999
-        c.outerGap = 9999
-        #expect(abs(c.effectiveInnerGap - 1000) < 0.001)
-        #expect(abs(c.effectiveOuterGapTop - 1000) < 0.001)
-        #expect(abs(c.effectiveOuterGapRight - 1000) < 0.001)
     }
 
     @Test func outerGapDefaultsAllEdges() {
@@ -101,20 +83,20 @@ struct GapConfigTests {
 
     @Test func parseFromTOML() {
         let c = FacetConfig.load(source: "[layout]\ninner-gap = 8\nouter-gap = 12\nouter-gap-left = 24")
-        #expect(abs(c.effectiveInnerGap - 8) < 0.001)
+        #expect(abs(c.innerGap - 8) < 0.001)
         #expect(abs(c.effectiveOuterGapTop - 12) < 0.001)
         #expect(abs(c.effectiveOuterGapLeft - 24) < 0.001)
     }
 
     @Test func smartGapsDefaultsOff() {
-        #expect(!FacetConfig().effectiveSmartGaps,
+        #expect(!FacetConfig().smartGaps,
                 "smart gaps must be opt-in (off by default)")
     }
 
     @Test func smartGapsParsedFromTOML() {
         let on = FacetConfig.load(source: "[layout]\nsmart-gaps = true")
-        #expect(on.effectiveSmartGaps)
+        #expect(on.smartGaps)
         let off = FacetConfig.load(source: "[layout]\nsmart-gaps = false")
-        #expect(!off.effectiveSmartGaps)
+        #expect(!off.smartGaps)
     }
 }

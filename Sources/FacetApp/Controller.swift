@@ -28,8 +28,7 @@ final class Controller: NSObject {
     let backend: any WindowBackend
     /// Mutable so `reloadConfig()` can swap in fresh values when
     /// the user edits config.toml (file watcher) or sends
-    /// `facet daemon --reload`. Always read through `effective*`
-    /// accessors so clamping survives a typo'd reload.
+    /// `facet daemon --reload`.
     var config: FacetConfig
     /// The config.toml path this Controller reads (default install location,
     /// or an injected path in tests). `internal` so the config-persistence
@@ -472,15 +471,15 @@ final class Controller: NSObject {
     /// startup + on hot-reload. "off" falls back to the theme-accent
     /// border; a named effect paints its steady neon color + glow.
     func applyBorderFromConfig() {
-        let e = config.effectiveBorderEffect
-        let g = config.effectiveBorderGlow
-        let w = config.effectiveBorderWidth
+        let e = config.borderEffect
+        let g = config.borderGlow
+        let w = config.borderWidth
         let cs = config.effectiveBorderCycleSeconds
         // Explicitly setting `[border] cycle-seconds` also opts a
         // non-rainbow effect into a continuous color cycle (⑧).
         let cc = config.borderColorCycleMs != nil
-        let mn = config.effectiveBorderMinWidth
-        let mx = config.effectiveBorderMaxWidth
+        let mn = config.borderMinWidth
+        let mx = config.borderMaxWidth
         func configure(_ border: inout SurfaceBorder) {
             border.configure(effectName: e, glow: g, width: w,
                              cycleSeconds: cs, cycleColors: cc, minWidth: mn, maxWidth: mx)
@@ -569,7 +568,7 @@ final class Controller: NSObject {
     /// event task — don't.
     func start() {
         log.debug("controller start")
-        logConfigWarnings()
+        logConfigDiagnostics(config.diagnostics)
         eventTask = Task { [weak self] in
             guard let self else { return }
             for await _ in self.backend.events {
@@ -749,8 +748,8 @@ final class Controller: NSObject {
             log.line("config: reload refused — keeping the config in force")
             return
         }
-        let oldTheme = config.effectiveTheme
-        let oldPrev = config.effectiveTreePreviewMode
+        let oldTheme = config.theme
+        let oldPrev = config.treePreviewMode
         // PR-B: snapshot the per-view effective themes so we can tell a
         // deliberate theme edit (→ a live `daemon --theme` override yields to
         // config) from an unrelated save (→ the override survives).
@@ -775,7 +774,7 @@ final class Controller: NSObject {
             config.desktopIsolate(ordinal: ord)?.match
                 != fresh.desktopIsolate(ordinal: ord)?.match
                 || !classifiesOK(isolateMatchOverride[ord],
-                                 aliases: fresh.effectiveFilterAliases)
+                                 aliases: fresh.filterAliasConfigs)
         }
         // …and the same for the LABEL (t-j7ps). REQUIRED, not a nicety: without
         // it a hand-edit to `[desktop.N] label` leaves the old session override
@@ -819,12 +818,12 @@ final class Controller: NSObject {
             log.debug("reloadConfig: [desktop.\(ord)] match edited — "
                 + "dropped the session --match override")
         }
-        logConfigWarnings()
+        logConfigDiagnostics(config.diagnostics)
         applyBorderFromConfig()
         seedTreeGeometry()
         applyPetsFromConfig()
-        let newTheme = config.effectiveTheme
-        let newPrev = config.effectiveTreePreviewMode
+        let newTheme = config.theme
+        let newPrev = config.treePreviewMode
         log.debug("reloadConfig: theme=\(oldTheme)→\(newTheme) "
             + "preview-mode=\(oldPrev)→\(newPrev)")
         // PR-B: re-resolve all three surface palettes. resolveSurfacePalettes
@@ -856,25 +855,10 @@ final class Controller: NSObject {
     // lists its matched windows) and the views render that — one display
     // authority, no view-side recompute to drift from it.
 
-    /// Surface any named-enum config value that silently clamped to a
-    /// default (e.g. a layout name carried across a breaking rename:
-    /// `tall` → `master-left` now degrades to `float`). `log.line` —
-    /// always on, so brew / plain `open Facet.app` users see it too,
-    /// not just `FACET_DEBUG` runs. Fired once per load (startup +
-    /// hot-reload), never from the per-tick `effective*` accessors.
-    private func logConfigWarnings() {
-        for warning in config.unknownValueWarnings() { log.line(warning) }
-        for v in config.schemaWarnings { log.line("config: \(v.message)") }   // A1
-        // t-r5yz: the semantic drops (a discarded `[desktop.N]`, a dropped
-        // `[[rule]]`, …). The DAEMON logs every severity and boots regardless —
-        // a broken config never refuses to start. Only `config --validate`
-        // promotes `.error` to a non-zero exit; severity is data, not control
-        // flow. (The decoders no longer `log.line` for themselves, so this is
-        // the single place they surface — which also means bootstrap's double
-        // `load` no longer double-logs them.)
-        logConfigDiagnostics(config.diagnostics)
-    }
-
+    /// Every report about config.toml, once per load (startup + hot-reload).
+    /// `log.line` is always on, so a user who starts facet with brew or `open
+    /// Facet.app` finds them too. The daemon boots whatever they say; only
+    /// `config --validate` turns an error into an exit code.
     private func logConfigDiagnostics(_ diagnostics: [ConfigDiagnostic]) {
         for d in diagnostics { log.line("config \(d.severity.rawValue): \(d.message)") }
     }
@@ -1036,9 +1020,9 @@ final class Controller: NSObject {
     /// Push `[tree] line-pets` onto the panel overlay. Called at startup +
     /// on hot-reload, mirroring `applyBorderFromConfig`.
     private func applyPetsFromConfig() {
-        panelHost.setPets(names: config.effectiveTreeLinePets,
-                          scale: config.effectiveTreePetScale,
-                          lapSeconds: config.effectiveTreePetLapSeconds)
+        panelHost.setPets(names: config.treeLinePets,
+                          scale: config.treePetScale,
+                          lapSeconds: config.treePetLapSeconds)
     }
 
     private func requestRefresh() {
@@ -1224,7 +1208,7 @@ final class Controller: NSObject {
                 projected = FilterProjection.projectIsolateDesktop(
                     workspaces: wss, match: effMatch, label: iso.label,
                     showNonMatching: iso.showNonMatching,
-                    aliases: config.effectiveFilterAliases)
+                    aliases: config.filterAliasConfigs)
             } else {
                 projected = FilterProjection.project(
                     workspaces: wss,
@@ -1454,7 +1438,7 @@ final class Controller: NSObject {
         let bk = backend
         // `daemon --theme` overrides the config in every view. `random` is
         // reported as `random`, not as the theme it drew.
-        let theme = themeOverride ?? config.effectiveTheme
+        let theme = themeOverride ?? config.theme
         let lastError = self.lastError
         cliQueue.async {
             let entries = wss.map { w in

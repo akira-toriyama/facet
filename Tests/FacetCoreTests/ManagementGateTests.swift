@@ -6,9 +6,8 @@ import Testing
 /// config (the model's intended shape — workspaces auto-named, user writes
 /// only sections) must be recognised as managed; the all-empty default must
 /// stay byte-identical. Since the section-lens type was retired (t-ec9s),
-/// every `[[desktop.N.section]]` is a workspace spatial cell — and since t-6rbc
-/// retired the `unassigned` receptacle, there is no managed-but-model-inactive
-/// SECTION shape left at all (a typed isolate desktop is the remaining one).
+/// every `[[desktop.N.section]]` is a workspace spatial cell, and a typed isolate
+/// desktop is the only managed desktop without an active section model.
 /// CI-only (CLT can't run `swift test`).
 struct ManagementGateTests {
 
@@ -59,21 +58,45 @@ struct ManagementGateTests {
         #expect(c.isMacDesktopManaged(ordinal: nil))
     }
 
-    /// ⬅ This test used to assert that a receptacle-ONLY desktop was MANAGED but
-    /// model-inactive (it fell back to default workspace slots). t-6rbc changes
-    /// the answer at the root: a receptacle no longer decodes, so such a desktop
-    /// declares nothing facet keeps — and the opt-in rule (t-r5yz / (c)) says a
-    /// user who declared blocks and had them all dropped gets NOTHING managed,
-    /// not everything. Written through `load` because the whole point is what the
-    /// TEXT does, not what a hand-built struct does.
-    @Test func aReceptacleOnlyDesktopIsNotManagedAtAll() {
+    /// Whether a user is opt-in is what the TEXT declares, not what survives the
+    /// decode: with every block dropped, facet manages NOTHING. It must not end up
+    /// managing the desktops the user never handed it.
+    @Test(arguments: ["[desktop.1]\nlabel = \"Web\"\n",
+                      "[desktop.1]\n",
+                      "[[desktop.0.section]]\nlabel = \"Web\"\n",
+                      "[[desktop.1.sections]]\nlabel = \"Web\"\n"])
+    func aConfigWhoseBlocksAreAllDroppedManagesNothing(source: String) {
+        let c = FacetConfig.load(source: source)
+        #expect(c.declaresDesktopBlocks)
+        #expect(!c.isMacDesktopManaged(ordinal: 1))
+        #expect(!c.isMacDesktopManaged(ordinal: 7))
+        #expect(!c.isSectionModelActive(ordinal: 1))
+        #expect(c.diagnostics.contains { $0.message.contains("NONE of them decoded") })
+    }
+
+    /// A `[desktop]` header alone names no desktop, so it asks for none.
+    @Test(arguments: ["", "[theme]\nname = \"dracula\"\n", "[desktop]\n"])
+    func aConfigWithoutDesktopBlocksManagesEveryDesktop(source: String) {
+        let c = FacetConfig.load(source: source)
+        #expect(!c.declaresDesktopBlocks)
+        #expect(c.isMacDesktopManaged(ordinal: 1))
+        #expect(c.isMacDesktopManaged(ordinal: 7))
+        #expect(!c.diagnostics.hasErrors)
+    }
+
+    /// One block that decodes is managed, and the broken one beside it is not.
+    @Test func oneSurvivingBlockIsManagedAlone() {
         let c = FacetConfig.load(source: """
         [[desktop.1.section]]
-        unassigned = true
+        label = "Code"
+
+        [desktop.2]
+        type = "isolate"
         """)
-        #expect(!c.isMacDesktopManaged(ordinal: 1))
-        #expect(!c.isSectionModelActive(ordinal: 1))
-        #expect(c.diagnostics.hasErrors, "and it says so")
+        #expect(c.isMacDesktopManaged(ordinal: 1))
+        #expect(!c.isMacDesktopManaged(ordinal: 2))
+        #expect(!c.isMacDesktopManaged(ordinal: 7))
+        #expect(c.diagnostics.hasErrors)
     }
 
     // MARK: - typed desktops ([desktop.N], t-0sbm): the opt-in gate is the

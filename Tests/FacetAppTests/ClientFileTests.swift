@@ -88,6 +88,35 @@ import Testing
         }
     }
 
+    /// While config.toml is broken its aliases are unknown, not missing: the user has
+    /// to mend the file, not to define the alias.
+    @Test func anAliasOfABrokenConfigIsNotCalledUndefined() throws {
+        try inTempDir { dir in
+            let windows = dir.appendingPathComponent("w.json")
+            try Data("[]".utf8).write(to: windows)
+            let config = dir.appendingPathComponent("config.toml")
+            func ask() -> (query: String, match: String) {
+                var refused = ""
+                do {
+                    _ = try FacetApp.matchPredicate("@web", "--match", configPath: config.path)
+                } catch {
+                    refused = error.message
+                }
+                return (FacetApp.queryOutcome(verb: "--windows", filter: "@web",
+                                              windowsPath: windows.path,
+                                              configPath: config.path).stderr, refused)
+            }
+            try Data("[alias]\nweb = 'app=Safari\n".utf8).write(to: config)
+            let broken = ask()
+            #expect(broken.query.contains("cannot look up @web, so they match nothing — not valid TOML (config.toml:2)"), "\(broken)")
+            #expect(broken.match.contains("--match: cannot look up @web — not valid TOML (config.toml:2)"), "\(broken)")
+            try Data("[alias]\n".utf8).write(to: config)
+            let empty = ask()
+            #expect(empty.query.contains("undefined alias(es) @web match nothing"), "\(empty)")
+            #expect(empty.match.contains("--match: no such [alias] entry: @web"), "\(empty)")
+        }
+    }
+
     // MARK: - config --validate
 
     /// 0 or 1, never 2: a file that cannot be read or parsed is a failed
@@ -95,8 +124,9 @@ import Testing
     @Test(arguments: [
         ("", 0, "config valid"),
         ("[grid]\nbogus-key = 1\n", 1, "bogus-key"),
-        ("[gird]\ncols = 4\n", 1, "gird: unknown table 'gird'"),
-        ("[grid\n", 1, "not parseable"),
+        ("[gird]\n", 1, "gird (config.toml:1:1): unknown table 'gird'"),
+        ("[tree]\npos-x = 1\n", 0, "warning: tree: `pos-x`"),
+        ("[grid\n", 1, "not valid TOML (config.toml:1)"),
         ("[config]\nexport-path = \"config.toml\"\n", 1, "is config.toml itself"),
         ("[desktop.1]\nlabel = \"Web\"\n", 1, "'label' requires 'type'"),
     ] as [(String, Int32, String)])

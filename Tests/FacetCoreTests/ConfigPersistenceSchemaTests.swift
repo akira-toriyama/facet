@@ -3,7 +3,7 @@ import Foundation
 @testable import FacetCore
 
 /// B1 (t-hdxb): the `[config]` (export-path / auto-promote) + `[tags] defined`
-/// schema — raw decode, `effective*` clamping, and the `resolvePath` helper.
+/// keys, and the `resolvePath` helper.
 struct ConfigPersistenceSchemaTests {
 
     @Test func exportPathDecodesAndTrims() {
@@ -38,12 +38,12 @@ struct ConfigPersistenceSchemaTests {
     }
 
     @Test func autoPromoteDefaultsOff() {
-        #expect(!(FacetConfig().effectiveAutoPromote), "default off")
+        #expect(!(FacetConfig().autoPromote), "default off")
         let on = FacetConfig.load(source: """
             [config]
             auto-promote = true
             """)
-        #expect(on.effectiveAutoPromote)
+        #expect(on.autoPromote)
     }
 
     @Test func definedTagsDecodesArrayOnly() {

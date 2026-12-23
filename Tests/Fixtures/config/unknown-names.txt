@@ -1,33 +1,23 @@
-error: excludes: unknown table 'excludes'
-error: top-level: unknown key 'top-level'
-error: animation.curve: 'bouncy' not in [cubic, spring, silky, snappy, random]
-error: border.effect: 'sparkle' not in [neon, cyber, vapor, kawaii, rainbow, chomp, voltage, toxic, ember, solar-veil, molten-vein, coin-op, arcane, biolume, midas, spectre, random, off]
-error: desktop.2.colour: unknown key 'colour'
-error: exclude[0].action: 'hide' not in [float, ignore, manage]
-error: grid.label-position: 'left' not in [up, down]
-error: grid.theme: 'nord' not in [terminal, chomp, rainbow, aurora-flux, acidwave, neon-noir, outrun, blacklight, synthwave, ghostwire, cyberpunk, tron, biolume, midas, spectre, voltage, toxic, ember, solar-veil, molten-vein, coin-op, arcane, dusk, clay, gemstone, graphite, cobalt2, shades-of-purple, tokyo-hack, github-dark, dracula, catppuccin-mocha, gruvbox, github-light, system, random, ]
-error: rail.edge: 'diagonal' not in [top, bottom, left, right]
-error: rail.theme: 'nonsuch' not in [terminal, chomp, rainbow, aurora-flux, acidwave, neon-noir, outrun, blacklight, synthwave, ghostwire, cyberpunk, tron, biolume, midas, spectre, voltage, toxic, ember, solar-veil, molten-vein, coin-op, arcane, dusk, clay, gemstone, graphite, cobalt2, shades-of-purple, tokyo-hack, github-dark, dracula, catppuccin-mocha, gruvbox, github-light, system, random, ]
-error: theme.colour: unknown key 'colour'
-error: theme.name: 'drakula' not in [terminal, chomp, rainbow, aurora-flux, acidwave, neon-noir, outrun, blacklight, synthwave, ghostwire, cyberpunk, tron, biolume, midas, spectre, voltage, toxic, ember, solar-veil, molten-vein, coin-op, arcane, dusk, clay, gemstone, graphite, cobalt2, shades-of-purple, tokyo-hack, github-dark, dracula, catppuccin-mocha, gruvbox, github-light, system, random]
-error: tree.preview-mode: 'fullscreen' not in [popover, mirror]
-error: tree.theme: 'drakula' not in [terminal, chomp, rainbow, aurora-flux, acidwave, neon-noir, outrun, blacklight, synthwave, ghostwire, cyberpunk, tron, biolume, midas, spectre, voltage, toxic, ember, solar-veil, molten-vein, coin-op, arcane, dusk, clay, gemstone, graphite, cobalt2, shades-of-purple, tokyo-hack, github-dark, dracula, catppuccin-mocha, gruvbox, github-light, system, random, ]
-error: tree.line-pets[1]: 'goast' not in [chomp, ghost]
-error: window.raise-on-open: 'bogus' not in [raise, activate, off]
-warning: config: desktop.2 layout "bps" is not a registered engine (bsp / float / grid / master-bottom / master-center / master-left / master-right / master-top / spiral / stack) — falling back to the default; nothing will tile here
-warning: config: desktop.1.section[0] layout "bps" is not a registered engine (bsp / float / grid / master-bottom / master-center / master-left / master-right / master-top / spiral / stack) — falling back to the default; nothing will tile here
-warning: config: unknown theme "drakula" — using default "terminal" (did you mean "dracula"?)
-warning: config: unknown layout "tall" — using default "float"
-warning: config: unknown rail edge "diagonal" — using default "bottom"
-warning: config: unknown preview-mode "fullscreen" — using default "popover"
-warning: config: unknown animation curve "bouncy" — using default "cubic"
-warning: config: unknown border effect "sparkle" — using default "off"
-warning: config: unknown grid label-position "left" — using default "up"
-warning: config: unknown [window] raise-on-open "bogus" — using default "raise"
-warning: config: unknown [tree].theme "drakula" — inheriting [theme].name (did you mean "dracula"?)
-warning: config: unknown [grid].theme "nord" — inheriting [theme].name
-warning: config: unknown [rail].theme "nonsuch" — inheriting [theme].name
-warning: config: [tree].line-pets contains unrecognised entry "goast" — dropped (valid: chomp, ghost)
+error: top-level (config.toml:3:1): unknown key 'top-level'
+error: theme.name (config.toml:6:8): 'drakula' is not accepted: did you mean 'dracula'?
+error: theme.colour (config.toml:7:1): unknown key 'colour'
+error: window.raise-on-open (config.toml:10:17): 'bogus' not in [raise, activate, off]
+error: grid.label-position (config.toml:13:18): 'left' not in [up, down]
+error: grid.theme (config.toml:14:9): 'nord' not in [terminal, chomp, rainbow, aurora-flux, acidwave, neon-noir, outrun, blacklight, synthwave, ghostwire, cyberpunk, tron, biolume, midas, spectre, voltage, toxic, ember, solar-veil, molten-vein, coin-op, arcane, dusk, clay, gemstone, graphite, cobalt2, shades-of-purple, tokyo-hack, github-dark, dracula, catppuccin-mocha, gruvbox, github-light, system, random, ]
+error: rail.edge (config.toml:17:8): 'diagonal' not in [top, bottom, left, right]
+error: rail.theme (config.toml:18:9): 'nonsuch' not in [terminal, chomp, rainbow, aurora-flux, acidwave, neon-noir, outrun, blacklight, synthwave, ghostwire, cyberpunk, tron, biolume, midas, spectre, voltage, toxic, ember, solar-veil, molten-vein, coin-op, arcane, dusk, clay, gemstone, graphite, cobalt2, shades-of-purple, tokyo-hack, github-dark, dracula, catppuccin-mocha, gruvbox, github-light, system, random, ]
+error: tree.preview-mode (config.toml:21:16): 'fullscreen' not in [popover, mirror]
+error: tree.theme (config.toml:22:9): 'drakula' is not accepted: did you mean 'dracula'?
+error: tree.line-pets[1] (config.toml:23:13): 'goast' not in [chomp, ghost]
+error: layout.default (config.toml:26:11): 'tall' not in [bsp, stack, float, master-left, master-right, master-top, master-bottom, master-center, grid, spiral]
+error: animation.curve (config.toml:30:9): 'bouncy' not in [cubic, spring, silky, snappy, random]
+error: border.effect (config.toml:33:10): 'sparkle' not in [neon, cyber, vapor, kawaii, rainbow, chomp, voltage, toxic, ember, solar-veil, molten-vein, coin-op, arcane, biolume, midas, spectre, random, off]
+error: gird (config.toml:35:1): unknown table 'gird'
+error: excludes (config.toml:37:1): unknown table 'excludes'
+error: exclude[0].action (config.toml:42:10): 'hide' not in [float, ignore, manage]
+error: desktop.1.section[0].layout (config.toml:46:10): 'bps' not in [bsp, stack, float, master-left, master-right, master-top, master-bottom, master-center, grid, spiral]
+error: desktop.2.layout (config.toml:51:10): 'bps' not in [bsp, stack, float, master-left, master-right, master-top, master-bottom, master-center, grid, spiral]
+error: desktop.2.colour (config.toml:52:1): unknown key 'colour'
 
 theme.name = terminal
 theme.color-cycle-ms is set = false
@@ -70,7 +60,7 @@ config.auto-promote = false
 tags.defined = []
 
 exclude 0: ExclusionRule(matcher: FacetCore.WindowMatcher(app: Optional("x"), title: nil, role: nil, subrole: nil, maxWidth: nil, maxHeight: nil), action: FacetCore.ExclusionAction.float)
-desktop 2: DesktopMeta(type: FacetCore.DesktopType.isolate, label: "", match: "app=Safari", layout: Optional("bps"), showNonMatching: false)
-desktop 1 section: DesktopSectionOrigin(section: FacetCore.DesktopSection(label: "Code", layout: Optional("bps")), declOrder: 0, headerName: "desktop.1.section", rawOrdinal: 0)
+desktop 2: DesktopMeta(type: FacetCore.DesktopType.isolate, label: "", match: "app=Safari", layout: nil, showNonMatching: false)
+desktop 1 section: DesktopSectionOrigin(section: FacetCore.DesktopSection(label: "Code", layout: nil), declOrder: 0, headerName: "desktop.1.section", rawOrdinal: 0)
 refused = false
 managed desktops of 1...13 = 1 2

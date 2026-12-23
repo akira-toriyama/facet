@@ -92,17 +92,6 @@ struct DesktopRenderModeTests {
                 "an isolate desktop is FLAT — the N=1 the anchor-park scope relies on")
     }
 
-    /// The receptacle is not a spatial cell, so a desktop that declares ONLY an
-    /// `unassigned` row has no substrate and degrades.
-    @Test func unassignedOnlyIsNotASubstrate() {
-        let c = cfg("""
-        [[desktop.1.section]]
-        unassigned = true
-        label = "Lost & Found"
-        """)
-        #expect(c.desktopRenderMode(ordinal: 1) == .degrade)
-    }
-
     /// The mode and the workspace seed must agree for every case — that is the
     /// invariant `desktopRenderMode` exists to keep, so pin it directly.
     @Test func modeAgreesWithTheWorkspaceSeed() {

@@ -65,7 +65,7 @@ final class ConfigAutoPromoteTests {
 
         let cfg = FacetConfig.bootstrapWithAutoPromote(path: configPath)
 
-        #expect(cfg.effectiveTheme == "dracula", "loaded the promoted snapshot")
+        #expect(cfg.theme == "dracula", "loaded the promoted snapshot")
         #expect(read(configPath).contains("dracula"),
                       "config.toml was overwritten with the snapshot")
     }
@@ -83,7 +83,7 @@ final class ConfigAutoPromoteTests {
 
         let cfg = FacetConfig.bootstrapWithAutoPromote(path: configPath)
 
-        #expect(cfg.effectiveTheme == "terminal", "hand-edit wins")
+        #expect(cfg.theme == "terminal", "hand-edit wins")
         #expect(!(read(configPath).contains("dracula")),
                        "config.toml untouched when snapshot is stale")
     }
@@ -101,7 +101,7 @@ final class ConfigAutoPromoteTests {
 
         let cfg = FacetConfig.bootstrapWithAutoPromote(path: configPath)
 
-        #expect(cfg.effectiveTheme == "terminal")
+        #expect(cfg.theme == "terminal")
         #expect(!(read(configPath).contains("dracula")))
     }
 
@@ -114,7 +114,7 @@ final class ConfigAutoPromoteTests {
             mtime: old)
 
         let cfg = FacetConfig.bootstrapWithAutoPromote(path: configPath)
-        #expect(cfg.effectiveTheme == "terminal", "no snapshot → load as-is")
+        #expect(cfg.theme == "terminal", "no snapshot → load as-is")
     }
 
     // MARK: - self-write refusal: export-path == config.toml
@@ -127,7 +127,7 @@ final class ConfigAutoPromoteTests {
         // Even though "snapshot" (== config) is not newer than itself, assert
         // the guard by making the equal-path a no-op rather than a crash.
         let cfg = FacetConfig.bootstrapWithAutoPromote(path: configPath)
-        #expect(cfg.effectiveTheme == "terminal")
+        #expect(cfg.theme == "terminal")
     }
 
     // MARK: - a symlinked config.toml is written THROUGH, not clobbered
@@ -148,7 +148,7 @@ final class ConfigAutoPromoteTests {
 
         let cfg = FacetConfig.bootstrapWithAutoPromote(path: linkPath)
 
-        #expect(cfg.effectiveTheme == "dracula", "promoted content loaded")
+        #expect(cfg.theme == "dracula", "promoted content loaded")
         // The link is PRESERVED (not replaced by a regular file)…
         let attrs = try FileManager.default.attributesOfItem(atPath: linkPath)
         #expect(attrs[.type] as? FileAttributeType == .typeSymbolicLink,
@@ -170,7 +170,7 @@ final class ConfigAutoPromoteTests {
             mtime: old)  // SAME mtime
 
         let cfg = FacetConfig.bootstrapWithAutoPromote(path: configPath)
-        #expect(cfg.effectiveTheme == "terminal",
+        #expect(cfg.theme == "terminal",
                        "strictly-newer gate: equal mtime does not promote")
     }
 
@@ -186,7 +186,7 @@ final class ConfigAutoPromoteTests {
         try writeFile("snap.toml", "[theme\nname = \"dracula\"\n", mtime: new)
 
         let cfg = FacetConfig.bootstrapWithAutoPromote(path: configPath)
-        #expect(cfg.effectiveTheme == "terminal")
+        #expect(cfg.theme == "terminal")
         #expect(read(configPath).contains("terminal"), "config.toml is untouched")
     }
 }

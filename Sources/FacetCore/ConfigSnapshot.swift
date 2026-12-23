@@ -20,13 +20,6 @@ public enum ConfigSnapshot {
     /// The session overrides to bake into the snapshot, keyed exactly the way
     /// the Controller holds them (see `Controller` + `FilterProjection`).
     public struct Overrides: Sendable, Equatable {
-        // (The id-keyed `label` map — the only writer that could bake an
-        // `unassigned` receptacle back into a snapshot, i.e. the AUTO-PROMOTE
-        // ZOMBIE — went with the orphan concept, t-6rbc. The receptacle was its
-        // only consumer: a workspace rename lives in `workspaceLabel`, and an
-        // isolate desktop's matched section has no `[[desktop.N.section]]` row to
-        // write to, so its rename was already being dropped on the floor. Giving
-        // that one an ordinal-keyed home is t-j7ps.)
         /// `[macDesktopOrdinal: [wsSlot: name]]` — workspace names. `wsSlot` is
         /// the 0-based index among `type="workspace"` sections (matching
         /// `FilterProjection`'s `wsCursor`), which the k-th live workspace fills.
@@ -90,7 +83,8 @@ public enum ConfigSnapshot {
             return configText
         }
 
-        let cfg = FacetConfig.load(source: configText)
+        let file = FacetConfig.file().load(text: configText)
+        let cfg = FacetConfig(file, isOnDisk: false)
 
         for (ordinal, secOrigins) in cfg.macDesktopSectionOrigins {
             var wsSlot = 0
@@ -105,13 +99,6 @@ public enum ConfigSnapshot {
                     log.debug("config: snapshot skipped desktop \(ordinal) section "
                         + "\"\(o.section.label)\" — no [[\(o.headerName)]] header")
                 }
-
-                // (The `unassigned` receptacle branch that used to sit here — the
-                // AUTO-PROMOTE ZOMBIE — is gone with the orphan concept, t-6rbc.
-                // It was the one writer that could bake a retired `unassigned`
-                // table back into a snapshot, which auto-promote would then
-                // overwrite config.toml with at the next launch. A retired key
-                // must not be able to resurrect itself.)
 
                 // Every section is a workspace SPATIAL cell (t-ec9s). The k-th
                 // workspace section ↔ the k-th live workspace. An empty name is
@@ -157,7 +144,7 @@ public enum ConfigSnapshot {
             let isolateOrdinals = Set(liveIsolateMatches.keys)
                 .union(liveIsolateLabels.keys).sorted()
             if !isolateOrdinals.isEmpty {
-                let spellings = desktopTableSpellings(configText)
+                let spellings = desktopTableSpellings(file.tree)
                 for ordinal in isolateOrdinals {
                     guard cfg.desktopIsolate(ordinal: ordinal) != nil else {
                         log.debug("config: snapshot skipped isolate edit for "
@@ -207,10 +194,9 @@ public enum ConfigSnapshot {
     /// two headers that mean one ordinal; the caller treats that as ambiguous and
     /// skips. A table without a header of its own (`2 = { … }` under `[desktop]`)
     /// is not here: writing `[desktop.2]` beside it would define it twice.
-    private static func desktopTableSpellings(_ text: String) -> [Int: [String]] {
+    private static func desktopTableSpellings(_ file: Toml.SpannedTree) -> [Int: [String]] {
         var out: [Int: [String]] = [:]
-        let headers = (try? Toml.parseWithSpans(text))?.headerSpans ?? [:]
-        for path in headers.keys {
+        for path in file.headerSpans.keys {
             guard path.count == 2, path[0] == .key("desktop"),
                   case .key(let name) = path[1], let ordinal = Int(name), ordinal >= 1
             else { continue }

@@ -1,4 +1,5 @@
-error: config: not parseable as TOML: line 5: unrecognised value '"dracula' — facet uses nothing from this file. A running facet keeps the config it has; one that starts with this file manages NO mac desktop until the file is fixed
+error: not valid TOML (config.toml:5), so nothing in it is used: unrecognised value '"dracula'
+  A running facet keeps the config it has; one that starts with this file manages NO mac desktop until the file is fixed
 
 theme.name = terminal
 theme.color-cycle-ms is set = false

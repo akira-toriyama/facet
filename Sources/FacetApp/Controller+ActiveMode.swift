@@ -753,7 +753,7 @@ extension Controller {
         // filter ALIAS (t-5312) → `.warn` (tertiary, non-blocking in the LIVE
         // feedback — the commit path `setSectionMatch` still loud-rejects the
         // alias verdicts, same as the CLI); empty / all-known → `.ok`.
-        let aliases = config.effectiveFilterAliases
+        let aliases = config.filterAliasConfigs
         let validate: (String) -> SectionEditValidation = { text in
             switch classifyMatchPredicate(text, aliases: aliases) {
             case .ok:

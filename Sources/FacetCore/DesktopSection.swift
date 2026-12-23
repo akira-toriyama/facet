@@ -1,7 +1,7 @@
 // `[[desktop.N.section]]` — the ordered, config-driven workspace SPATIAL cells
 // that drive the filter-projected views. This file owns the types + the TOML
 // decode; the parsed sections are consumed in production via
-// `effectiveMacDesktopSectionConfigs` — `FilterProjection` (the single display
+// `macDesktopSectionConfigs` — `FilterProjection` (the single display
 // path for tree/grid/rail) and `effectiveWorkspaceList` (workspace count +
 // layout). Gated per-desktop by `isSectionModelActive`.
 //
@@ -16,18 +16,9 @@
 //     empty label leaves it UNNAMED, displayed by its 1-based index). Carries an
 //     optional `layout` seed (per-section, runtime-changeable).
 //
-// There is no second kind. The `unassigned = true` MARKER — the lost-and-found
-// receptacle that collected the leftover (universe − shown) — went with the
-// orphan concept (t-6rbc): the leftover was provably always empty. It is now a
-// RETIRED KEY that DROPS the row loudly (see `SectionRow.finish`); don't
-// re-add it as a silently-ignored one.
-//
-// A stray `type` / `match` / `apply` on a section (from the retired section-lens
-// era) is IGNORED by decode — every section is a workspace cell — while
-// `config --validate` flags it loudly (the strict schema's
-// `additionalProperties: false`; facet's "typos fail visibly" rule).
+// A `type` / `match` / `apply` on a section is an unknown key.
 
-import Foundation
+import Toml
 
 /// The mac-desktop TYPE discriminator — `DesktopMeta.type` (`[desktop.N]
 /// type = "workspace" | "isolate"`). NOT a section discriminator anymore (that
@@ -89,7 +80,7 @@ public extension ApplyOp {
     ///
     /// A missing / non-table `apply` yields `[]` (drop-inert). Unknown
     /// keys are ignored — a typo can never break a sibling op.
-    static func list(from value: TOMLValue?) -> [ApplyOp] {
+    static func list(from value: Toml.Value?) -> [ApplyOp] {
         var rejected: [String] = []
         return list(from: value, rejectingTags: &rejected)
     }
@@ -99,7 +90,7 @@ public extension ApplyOp {
     /// produce a rule that quietly applied one tag instead of two, and
     /// `tags = ["bad:tag"]` produced a rule with NO ops that was then dropped
     /// with a message blaming the missing `apply` key. Both lied by omission.
-    static func list(from value: TOMLValue?,
+    static func list(from value: Toml.Value?,
                      rejectingTags rejected: inout [String]) -> [ApplyOp]
     {
         guard case .table(let t)? = value else { return [] }
@@ -123,8 +114,7 @@ public extension ApplyOp {
 /// One `[[desktop.N.section]]` table — a workspace SPATIAL cell. Order within a
 /// mac desktop is config-declaration order (= tree display order). Since the
 /// section-lens type was retired (t-ec9s), a section carries only a display
-/// `label` and an optional `layout` seed. (The `unassigned` receptacle MARKER
-/// went with the orphan concept — t-6rbc; see `SectionRow.finish`.)
+/// `label` and an optional `layout` seed.
 public struct DesktopSection: Sendable, Equatable {
     /// Display header — an **optional** name (§A): `""` when unset. A non-empty
     /// label NAMES the workspace from config; an empty one leaves it UNNAMED

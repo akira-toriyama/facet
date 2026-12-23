@@ -139,7 +139,7 @@ extension NativeAdapter {
         let env = ProcessInfo.processInfo.environment
         // Curve: env (dev A/B) → config → default. "random" → pick one
         // per transition.
-        var name = env["FACET_ANIM_CURVE"] ?? config.effectiveAnimationCurve
+        var name = env["FACET_ANIM_CURVE"] ?? config.animationCurve
         if name == "random" {
             name = ["cubic", "spring", "silky", "snappy"].randomElement() ?? "cubic"
         }
@@ -147,12 +147,12 @@ extension NativeAdapter {
         let preset = Self.animPreset(
             named: name,
             springZeta: Double(env["FACET_SPRING_ZETA"] ?? "") ?? 0.5)
-        // Duration: env override → config (if set, clamped) → per-curve default.
+        // Duration: env override → config (if set) → per-curve default.
         if let e = Double(env["FACET_ANIM_MS"] ?? "") {
             return (preset.curve, e / 1000)
         }
         if let c = config.animationDurationMs {
-            return (preset.curve, Double(min(800, max(80, c))) / 1000)
+            return (preset.curve, Double(c) / 1000)
         }
         return (preset.curve, preset.defaultMs / 1000)
     }

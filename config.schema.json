@@ -124,7 +124,7 @@
     },
     "desktop" : {
       "additionalProperties" : false,
-      "description" : "`[desktop.N]` configures one mac desktop (N = Mission Control ordinal) — a SINGLE TYPED table: `type` (workspace / isolate) is REQUIRED on it, and a table without one is dropped. A desktop with only `[[desktop.N.section]]` rows needs no table: it is a workspace desktop. A `workspace` desktop carries ordered `[[desktop.N.section]]` rows; array order = tree display order. Each row is a workspace SPATIAL cell `{ label, layout }` — an optional `label` names it, else it shows its 1-based index; membership changes via DnD / `facet window --move-to N` (sections have NO `type` / `match` / `apply` — a stray one fails --validate). EVERY row is a workspace cell — the `unassigned = true` lost-and-found MARKER was retired (t-6rbc: nothing could put a window in it, so it could only ever be an empty section). An `isolate` desktop writes `match` (REQUIRED — a facet-filter WHERE-clause) plus `layout` / `show-non-matching` / `label` directly on the `[desktop.N]` table and declares NO sections: while that mac desktop is active facet ALWAYS tiles the matched windows with `layout` and anchor-parks the rest. An isolate desktop is TREE-ONLY (`view --open grid` / `view --open rail` loud-reject there). Any `[desktop.N]` or `[[desktop.N.section]]` block makes facet opt-in — it then manages ONLY the configured mac desktops.",
+      "description" : "`[desktop.N]` configures one mac desktop (N = Mission Control ordinal) — a SINGLE TYPED table: `type` (workspace / isolate) is REQUIRED on it, and a table without one is dropped. A desktop with only `[[desktop.N.section]]` rows needs no table: it is a workspace desktop. A `workspace` desktop carries ordered `[[desktop.N.section]]` rows; array order = tree display order. Each row is a workspace SPATIAL cell `{ label, layout }` — an optional `label` names it, else it shows its 1-based index; membership changes via DnD / `facet window --move-to N` (sections have NO `type` / `match` / `apply` — a stray one fails --validate). An `isolate` desktop writes `match` (REQUIRED — a facet-filter WHERE-clause) plus `layout` / `show-non-matching` / `label` directly on the `[desktop.N]` table and declares NO sections: while that mac desktop is active facet ALWAYS tiles the matched windows with `layout` and anchor-parks the rest. An isolate desktop is TREE-ONLY (`view --open grid` / `view --open rail` loud-reject there). Any `[desktop.N]` or `[[desktop.N.section]]` block makes facet opt-in — it then manages ONLY the configured mac desktops.",
       "patternProperties" : {
         "^0*[1-9][0-9]*$" : {
           "additionalProperties" : false,
@@ -166,6 +166,18 @@
             },
             "layout" : {
               "description" : "isolate desktop only — layout-engine name for the matched windows.",
+              "enum" : [
+                "bsp",
+                "stack",
+                "float",
+                "master-left",
+                "master-right",
+                "master-top",
+                "master-bottom",
+                "master-center",
+                "grid",
+                "spiral"
+              ],
               "type" : "string"
             },
             "match" : {
@@ -183,6 +195,18 @@
                   },
                   "layout" : {
                     "description" : "Layout-engine name for this workspace cell.",
+                    "enum" : [
+                      "bsp",
+                      "stack",
+                      "float",
+                      "master-left",
+                      "master-right",
+                      "master-top",
+                      "master-bottom",
+                      "master-center",
+                      "grid",
+                      "spiral"
+                    ],
                     "type" : "string"
                   }
                 },
@@ -370,7 +394,19 @@
       "properties" : {
         "default" : {
           "default" : "float",
-          "description" : "Startup layout: float | bsp | stack | a registered engine.",
+          "description" : "Startup layout of every workspace.",
+          "enum" : [
+            "bsp",
+            "stack",
+            "float",
+            "master-left",
+            "master-right",
+            "master-top",
+            "master-bottom",
+            "master-center",
+            "grid",
+            "spiral"
+          ],
           "type" : "string"
         },
         "inner-gap" : {
@@ -576,6 +612,9 @@
       "description" : "Tag vocabulary (names only — colors are runtime).",
       "properties" : {
         "defined" : {
+          "default" : [
+
+          ],
           "description" : "Tag names offered in the tag editor before any window uses them (`[]` = none). Grown by auto-export as you create tags.",
           "items" : {
             "type" : "string"
@@ -649,6 +688,9 @@
           "type" : "integer"
         },
         "line-pets" : {
+          "default" : [
+
+          ],
           "description" : "Arcade pets walking the panel border; `[]` = off.",
           "items" : {
             "enum" : [
