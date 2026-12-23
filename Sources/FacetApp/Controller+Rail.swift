@@ -111,7 +111,7 @@ extension Controller {
         railHosting = host
         // Screen-edge neon border for the overview + an entrance flash.
         applyBorderFromConfig()
-        vm.flashBorder()
+        vm.border.flash()
 
         // Kick off captures. The rail paints captures only — cells show
         // the subtle fill until the shared winPreview cache lands images.

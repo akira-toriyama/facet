@@ -52,8 +52,8 @@ public struct GridContentView: View {
                 // Screen-edge neon frame — topmost, so the commit zoom grows
                 // to full screen inside it. Only while an effect is active
                 // (no border when off).
-                if model.borderEffect != nil {
-                    borderLayer
+                if model.border.effect != nil {
+                    model.border.view(palette: model.palette, in: Rectangle())
                         .allowsHitTesting(false)
                         .zIndex(3)
                 }
@@ -116,24 +116,6 @@ public struct GridContentView: View {
                 .transition(GhostReturnTransition(from: g.location, home: g.home))
                 .zIndex(1)
         }
-    }
-
-    // MARK: - Border
-
-    private var borderLayer: some View {
-        var border = AnimatedBorderView(
-            palette: model.palette,
-            effect: model.borderEffect,
-            in: Rectangle(),                          // square screen frame
-            lineWidth: model.borderLineWidth,
-            breathTo: model.borderBreathTo,
-            cycleSeconds: model.borderCycleSeconds,
-            glow: model.borderGlow ? .bloom : .none,
-            flashToken: model.borderFlashToken)
-        // Colour cycling stays the explicit `[border] cycle-seconds` opt-in;
-        // a bare effect rests on its steady hue (the BorderFX contract).
-        border.cyclesColors = model.borderCyclesColors
-        return border
     }
 
     // MARK: - Commit zoom (②)

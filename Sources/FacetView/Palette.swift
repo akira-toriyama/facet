@@ -23,8 +23,8 @@
 //     `resolve(_:)` (PaletteKit) before assigning to `pal`.
 //   * `ResolvedPalette.animated(forTheme:at:)` returns the base palette
 //     with its live primary / secondary / selection folded in.
-//   * `borderEffectFor(name)` returns a pure `EffectSpec` (UInt32 hex);
-//     `BorderFX` resolves it to `NSColor` at configure time.
+//   * `borderEffectFor(name)` returns a pure `EffectSpec` (UInt32 hex),
+//     which sill's `AnimatedBorderView` draws (`SurfaceBorder`).
 //   * `pal.tertiary` is a promoted stored field (was a method);
 //     `pal.error` and the `.menu` `FontKind` are available too, plus the
 //     cross-app `chomp` theme / effect.

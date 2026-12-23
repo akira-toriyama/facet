@@ -482,14 +482,15 @@ final class Controller: NSObject {
         let cc = config.borderColorCycleMs != nil
         let mn = config.effectiveBorderMinWidth
         let mx = config.effectiveBorderMaxWidth
-        panelHost.applyBorder(effectName: e, glow: g, width: w,
-                              cycleSeconds: cs, cycleColors: cc, minWidth: mn, maxWidth: mx)
+        func configure(_ border: inout SurfaceBorder) {
+            border.configure(effectName: e, glow: g, width: w,
+                             cycleSeconds: cs, cycleColors: cc, minWidth: mn, maxWidth: mx)
+        }
+        configure(&panelHost.chrome.border)
         // The grid + rail borders (when their overlay is up) —
         // reconfigure on a hot-reload too.
-        gridVM?.applyBorder(effectName: e, glow: g, width: w,
-                            cycleSeconds: cs, cycleColors: cc, minWidth: mn, maxWidth: mx)
-        railVM?.applyBorder(effectName: e, glow: g, width: w,
-                            cycleSeconds: cs, cycleColors: cc, minWidth: mn, maxWidth: mx)
+        if let gridVM { configure(&gridVM.border) }
+        if let railVM { configure(&railVM.border) }
     }
 
     /// True while ANY of facet's own keyable sibling editors holds key (the
@@ -1130,9 +1131,9 @@ final class Controller: NSObject {
         // `railVM` != nil iff open). `prevActive == nil` = the first
         // apply (startup): skip so the steady border just appears.
         if let prev = prevActive, prevActiveWSIndex != prev {
-            if panelHost.isVisible { panelHost.flashBorder() }
-            gridVM?.flashBorder()
-            railVM?.flashBorder()
+            if panelHost.isVisible { panelHost.chrome.border.flash() }
+            gridVM?.border.flash()
+            railVM?.border.flash()
         }
         // Mac desktop ordinal (read-only SkyLight): the tree's top handle
         // band, the display order and the section-model routing below all
@@ -1406,8 +1407,8 @@ final class Controller: NSObject {
             on: panelHost.treeVM.shownContent(macDesktop: macDesktopOrdinal)) {
             log.debug("tree: skeleton cleared (new content loaded)")
         }
-        panelHost.setSkeletonVisible(loadingSkeleton.isShown)
-        panelHost.setHandleOrdinal(macDesktopOrdinal)
+        panelHost.chrome.skeletonVisible = loadingSkeleton.isShown
+        panelHost.chrome.ordinal = macDesktopOrdinal
         panelHost.layout()
         if !panelHost.isVisible { panelHost.show() }
         // Deferred activate for the `--loading` show: the skeleton has now

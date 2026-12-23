@@ -4,13 +4,11 @@
 // panel-move handle off-screen, so the panel host keeps it OUTSIDE the list
 // (a sibling in the chrome) and pins it to the top.
 //
-// This view only draws: grip dots, the label and a hairline divider. The
-// gestures are the host's (FacetApp's PanelHost hosts this view): a drag
-// hands off to the window server (`performDrag(with:)`, which needs the
-// AppKit mouse-down event), a double-click resets the panel geometry and a
-// right-click opens the desktop menu (SwiftUI has no secondary click). The
-// host also owns the hover state, because it owns the cursor. The AppKit
-// `HandleBar` this replaces did all of it in one NSView (t-yv9m).
+// This view draws the grip dots, the label and a hairline divider, and is a grab
+// area. The gestures are the host's (FacetApp's PanelHost, in its mouse
+// monitor): a drag hands off to the window server (`performDrag(with:)`, which
+// needs the AppKit mouse-down event), a double-click resets the panel geometry
+// and a right-click opens the desktop menu (SwiftUI has no secondary click).
 
 import SwiftUI
 import AppKit
@@ -22,16 +20,15 @@ public struct DesktopBandView: View {
     public var ordinal: Int?
     public var palette: ResolvedPalette
     /// The pointer is over the band: the grip takes the accent.
-    public var hot: Bool
+    @State private var hot = false
 
     /// Height the band reserves at the panel top; the host lays the list out
     /// below it.
     public static let height: CGFloat = desktopBandH
 
-    public init(ordinal: Int?, palette: ResolvedPalette, hot: Bool = false) {
+    public init(ordinal: Int?, palette: ResolvedPalette) {
         self.ordinal = ordinal
         self.palette = palette
-        self.hot = hot
     }
 
     public var body: some View {
@@ -63,6 +60,11 @@ public struct DesktopBandView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .overlay {
+            // The outer sliver keeps the OS resize cursor.
+            PanelGrabArea().padding([.horizontal, .top], treePanelResizeBand)
+        }
+        .onHover { hot = $0 }
     }
 }
 

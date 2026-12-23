@@ -347,7 +347,7 @@ extension Controller {
         // rect when the row is laid out, else the metric-summed fallback.
         let anchorY: CGFloat? = panelHost.rowScreenRect(row.id).map(\.maxY)
             ?? vm.rowTop(of: row.id).flatMap {
-                panelHost.menuAnchorBesideTreeRow(contentOffset: $0)?.y
+                panelHost.menuAnchorBesideTreeRow(contentOffset: $0).y
             }
         guard let y = anchorY else { return }
         showTreeRowMenu(row, at: NSPoint(x: panelHost.panel.frame.maxX + 8, y: y))
@@ -594,7 +594,7 @@ extension Controller {
         ViewContextMenu.showDesktop(
             at: scr,
             palette: treePaletteBox.pal,
-            ordinal: panelHost.handleOrdinal,
+            ordinal: panelHost.chrome.ordinal,
             onSearch: { [weak self] in self?.enterSearchFromMenu() })
     }
 

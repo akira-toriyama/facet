@@ -9,6 +9,15 @@ import CoreGraphics
 /// User-resizable at runtime (any panel edge).
 public let defaultTreePanelWidth: CGFloat = 248
 
+/// Height of the search band while it is open.
+public let treeSearchBandH: CGFloat = 38
+
+/// Width of the sliver along the panel's edges that belongs to the OS: a click
+/// there must reach normal window dispatch, where `.resizable`'s theme-frame edge
+/// handling starts a resize (t-yr1j). Slightly over AppKit's own band, so a click
+/// under the resize cursor never moves the panel.
+public let treePanelResizeBand: CGFloat = 6
+
 // The pinned "Desktop N" band.
 let desktopBandH: CGFloat = 42          // band height; tall enough that the divider has padding above/below
 let desktopBandDividerPad: CGFloat = 6   // divider's distance up from the band's bottom edge

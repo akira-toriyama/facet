@@ -19,6 +19,9 @@ public struct TreeContentView: View {
     var onDrop: (ListCore.DragContext<TreeItemID>,
                  ListCore.DropTarget<TreeItemID>) -> Void = { _, _ in }
     var onRowRects: ([TreeItemID: CGRect]) -> Void = { _ in }
+    /// Right-click on a row or a header (sill's `onSecondaryClick`), at a point in
+    /// AppKit screen coordinates. Works on a passive panel.
+    var onSecondaryClick: (TreeItemID, CGPoint) -> Void = { _, _ in }
     /// Host pre-validation (sill's `dropTargetValidator`): the SAME rule set the
     /// commit uses, so a placement the host would refuse draws no affordance and
     /// joins no keyboard aim. Default accepts everything (the pre-wiring
@@ -50,6 +53,7 @@ public struct TreeContentView: View {
                 onDrop: @escaping (ListCore.DragContext<TreeItemID>,
                                    ListCore.DropTarget<TreeItemID>) -> Void = { _, _ in },
                 onRowRects: @escaping ([TreeItemID: CGRect]) -> Void = { _ in },
+                onSecondaryClick: @escaping (TreeItemID, CGPoint) -> Void = { _, _ in },
                 dropIsValid: @escaping (ListCore.DragContext<TreeItemID>,
                                         ListCore.DropTarget<TreeItemID>) -> Bool = { _, _ in true },
                 dragSourceIsValid: @escaping (TreeItemID) -> Bool = { _ in true },
@@ -61,6 +65,7 @@ public struct TreeContentView: View {
         self.onHover = onHover
         self.onDrop = onDrop
         self.onRowRects = onRowRects
+        self.onSecondaryClick = onSecondaryClick
         self.dropIsValid = dropIsValid
         self.dragSourceIsValid = dragSourceIsValid
         // The chunk rule lives on the model (it owns the rows + render mode);
@@ -118,5 +123,6 @@ public struct TreeContentView: View {
         .dragSourceValidator(dragSourceIsValid)
         .dragChunk(dragChunk)
         .dropBand(dropBand)
+        .onSecondaryClick(onSecondaryClick)
     }
 }

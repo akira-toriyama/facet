@@ -203,15 +203,8 @@ public final class RailViewModel {
         NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
     }
 
-    // MARK: Border (`[border]` — rendered by sill's AnimatedBorderView)
-
-    public private(set) var borderEffect: EffectSpec?
-    public private(set) var borderGlow = false
-    public private(set) var borderLineWidth: CGFloat = 1.5
-    public private(set) var borderBreathTo: CGFloat = 1.5
-    public private(set) var borderCycleSeconds: Double = 6
-    public private(set) var borderCyclesColors = false
-    public private(set) var borderFlashToken = 0
+    /// `[border]`; drawn only while an effect is on.
+    public var border = SurfaceBorder()
 
     public init(palette: ResolvedPalette) {
         self.palette = palette
@@ -1068,33 +1061,6 @@ public final class RailViewModel {
         zoom = nil
         zoomExpanded = false
         p?()
-    }
-
-    // MARK: - Border ([border] config → sill AnimatedBorderView inputs)
-
-    /// Push the `[border]` config. `effectName == "off"` (or unknown)
-    /// leaves `borderEffect == nil` — the rail frames the screen edge only
-    /// while an effect is active (the old BorderFX contract).
-    public func applyBorder(effectName: String, glow: Bool, width: CGFloat,
-                            cycleSeconds: CGFloat, cycleColors: Bool,
-                            minWidth: CGFloat?, maxWidth: CGFloat?) {
-        borderEffect = borderEffectFor(effectName)
-        borderGlow = glow && borderEffect != nil
-        if let mn = minWidth, let mx = maxWidth, mx > mn {
-            borderLineWidth = mn
-            borderBreathTo = mx
-        } else {
-            borderLineWidth = width
-            borderBreathTo = width
-        }
-        borderCycleSeconds = max(1, Double(cycleSeconds))
-        borderCyclesColors = cycleColors
-    }
-
-    /// WS-switch / show flash (no-op when off).
-    public func flashBorder() {
-        guard borderEffect != nil else { return }
-        borderFlashToken += 1
     }
 }
 
