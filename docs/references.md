@@ -238,9 +238,9 @@ scientific debugging, bisection.*
 - [Homebrew](https://brew.sh/ja/)
   *(reviewed 2026-05-21)* — the distribution channel for the
   M3+ release. ``brew install akira-toriyama/tap/facet`` lands
-  at M3; ``.github/workflows/update-tap.yml`` automates formula
-  bumps on every published release. Consult when authoring or
-  modifying the formula at ``akira-toriyama/homebrew-tap``.
+  at M3; ``.github/workflows/update-tap.yml`` copies the formula to
+  ``akira-toriyama/homebrew-tap`` on every published release. Consult
+  when modifying the formula, ``packaging/homebrew/facet.rb``.
 
 ### Sandbox / VM testing
 *Clean-environment verification for host-affecting changes.*
