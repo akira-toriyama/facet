@@ -3,7 +3,7 @@
 // `LoadingSkeletonTests`.
 
 import Testing
-import CoreGraphics
+import SwiftUI
 import FacetView
 @testable import FacetViewTree
 
@@ -42,8 +42,8 @@ struct TreeSkeletonViewTests {
     }
 
     @Test func aShortPanelCutsTheBarsOff() {
-        let short = RenderedView(TreeSkeletonView(palette: resolve(.terminal)),
-                                 size: CGSize(width: 260, height: 50))
-        #expect(short.column(x: 60).allSatisfy { $0.allSatisfy { $0.alpha == 255 } })
+        let short = TreeSkeletonView(palette: resolve(.terminal)).frame(height: 50)
+        let panel = RenderedView(short.frame(maxHeight: .infinity, alignment: .top), size: size)
+        #expect(panel.column(x: 60).map { $0[0].alpha } == (0..<300).map { $0 < 50 ? 255 : 0 })
     }
 }

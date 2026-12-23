@@ -296,7 +296,7 @@ sill part.
 | `SidebarView` | `FacetViewTree/SidebarView*.swift` | removed by t-67th: its live outputs moved to `Controller` (`treeKbNav`, `loadingSkeleton`, `showTreeRowMenu`), `PanelHost` (`isSearching`, `handleOrdinal`) and `TreeViewModel` (`captionIndex`) | deleted | t-67th |
 | `SearchBar` (+ `SearchFieldDelegate`) | `FacetViewTree/SearchBar.swift` | removed by t-67th (never instantiated) | deleted | t-67th |
 | `HandleBar` | `FacetViewTree/HandleBar.swift` | removed by t-yv9m: SwiftUI `DesktopBandView` | deleted | t-yv9m |
-| `TreeSkeletonView` | `FacetApp/PanelHost.swift` | loading skeleton | sill `ThemedSkeletonView` | t-czwh |
+| `TreeSkeletonView` | `FacetApp/PanelHost.swift` | removed by t-czwh: a SwiftUI view of the same name over sill `ThemedSkeletonView` | deleted | t-czwh |
 | `PetWindowView` | `FacetApp/PetWindowView.swift` | removed by t-yv9m: sill `LinePetsView` in a sill `OverlayShell` | deleted | t-yv9m |
 | `PredictionView` | `FacetView/DndPredictionOverlay.swift` | removed by t-yv9m: SwiftUI `DndPredictionView` in a sill `OverlayShell` | deleted | t-yv9m |
 | `KeyablePanel` | `FacetView/KeyablePanel.swift` | removed by t-yv9m: the tree panel is sill's `makeWindowShell` / `ShellPanel` (floor) | deleted | t-yv9m |
