@@ -128,11 +128,9 @@ extension Controller {
         // -- Normal keyboard nav --
         // t-tsxg Task 10: the cursor now lives in the SwiftUI view-model
         // (`treeVM.highlight` — sill's outline; `selection` stays the focus
-        // fill, cursor ≠ selection). The five keys sill's `ThemedListView`
-        // also binds (`.onKeyPress` ↑/↓/Return/Esc/Space) MUST keep returning
-        // true here — the local monitor swallowing them is the load-bearing
-        // invariant that stops a double-act + keeps sill's list focus ring
-        // from ever engaging (spec §4.8, caveat ④).
+        // fill, cursor ≠ selection). sill's `ThemedListView` binds ↑/↓/Return/
+        // Esc/Space too, but the tree's list takes no focus
+        // (`takesKeyboardFocus`), so only this monitor acts on them.
         //
         // facet-2 keyboard DnD (Theme A): Space lifts the cursor row (window
         // = move, header = whole-section chunk); while lifted every movement

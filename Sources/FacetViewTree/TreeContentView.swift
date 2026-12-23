@@ -90,6 +90,10 @@ public struct TreeContentView: View {
         // text stays reachable via the title tooltip below (ledger M6).
         style.horizontalContentScroll = false
         style.hosted = false
+        // The host drives the keyboard. A list that takes focus drew macOS's focus
+        // ring, a blue line under the "Desktop N" band, while the panel held key
+        // (seen in the capsule VM, 2026-12-23).
+        style.takesKeyboardFocus = false
         // facet-2: sill-native mouse DnD (drag gesture + ghost + insertion /
         // onto visuals). `.both` resolves onto-vs-between by row fraction;
         // what a header drag carries is the model's `dragChunkMembers` rule
