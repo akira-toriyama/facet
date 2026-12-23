@@ -17,11 +17,6 @@
 //     pass (AXTitles is cliQueue-only by contract); merges the passed-in
 //     facet map by window id.
 //
-//   • `definedTagNames()` — a cheap active-catalog read for `facet query
-//     --tags` (#228). Production callers invoke it on `cliQueue` (like every
-//     catalog read), but — unlike the two phases above — it carries NO
-//     `dispatchPrecondition`: it's directly unit-tested off-queue.
-//
 // Both phases on the one cliQueue serialization point: the catalog read
 // never races the cliQueue mutators, and the heavy sweep stays off main.
 // Read-only / SIP-on throughout.
@@ -31,15 +26,6 @@ import FacetCore
 import FacetAccessibility
 
 extension NativeAdapter {
-
-    /// All tags currently applied to any managed window — the de-facto tag
-    /// vocabulary (`facet query --tags`, #228). The union of every live
-    /// window's free-form tag set (no vocabulary registry exists post-EX-4),
-    /// sorted. A cheap catalog read; P6 → callers invoke it on `cliQueue`
-    /// (`writeStatus`) like every other catalog read.
-    public func definedTagNames() -> [String] {
-        Array(Set(catalog.windowMap.values.flatMap { $0.tags })).sorted()
-    }
 
     public func queryFacetStates()
         -> [WindowID: WindowQueryEntry.FacetWindowState]

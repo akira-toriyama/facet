@@ -620,8 +620,8 @@ also edits them.
   a [[facet filter]]'s `tag~=NAME` = **filter** by that vocabulary (the
   window's tags are untouched). `facet window --retag OLD NEW` replaces
   OLD with NEW on the window (absent OLD = plain add of NEW; `OLD==NEW`
-  is a no-op). The read is `facet query --tags` (the sorted union of every
-  tag currently in use).
+  is a no-op). The read is `facet query --tags` (every tag in use, with the
+  number of windows that carry it).
 - **Don't call it:** label, category, workspace (tags are
   multi-membership; a workspace is one per window), group
 
@@ -662,14 +662,16 @@ every window on every mac desktop as a flat JSON array (raw properties +
 per-window `facet` state / `null` when unmanaged — the yabai `-m query`
 equivalent; narrow with `jq`). The server atomically writes
 `/tmp/facet-query.json` on every reconcile. `facet query --tags` (#228)
-dumps **the sorted union of every [[tag]] currently on windows** as a JSON
-array (session-only; `[]` when nothing is tagged). One projection flag per
+dumps **every [[tag]] in use and the number of windows that carry it** as a
+JSON array of `{"name", "windows"}`, sorted by name (session-only; `[]` when
+nothing is tagged). The client counts the rows of `/tmp/facet-query.json`, so
+the counts are those of `--windows`. One projection flag per
 call (`--windows`/`--tags` together is exit 2). query is read-only:
 `facet window --tag NAME` is the write verb; `query --tags` only reads the
 set (read ↔ write are separate things).
 - Code: `FacetApp.query` / `queryOutcome` (`FacetApp`) /
-  `StatusSnapshot` / `WindowQueryEntry`/`WindowQuery` (`FacetCore`) /
-  `definedTagNames()`/`queryEntries()` (backend)
+  `StatusSnapshot` / `WindowQueryEntry`/`TagQueryEntry`/`WindowQuery`
+  (`FacetCore`) / `queryEntries()` (backend)
 - **Don't call it:** status, facet status, state dump
 
 ### facet filter

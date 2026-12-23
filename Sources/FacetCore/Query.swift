@@ -180,6 +180,29 @@ extension WindowQueryEntry: WindowFields {
     }
 }
 
+/// One row of `facet query --tags` (#228): a tag in use and the number of
+/// windows that carry it. Property names are the JSON keys.
+public struct TagQueryEntry: Codable, Sendable, Equatable {
+    public let name: String
+    public let windows: Int
+
+    public init(name: String, windows: Int) {
+        self.name = name; self.windows = windows
+    }
+
+    /// The tags of `entries`, sorted by name. Counted from the rows
+    /// `facet query --windows` prints and from nothing else, so the two verbs
+    /// agree on which windows count (other mac desktops, hidden ones).
+    public static func inUse(in entries: [WindowQueryEntry]) -> [TagQueryEntry] {
+        var counts: [String: Int] = [:]
+        for tag in entries.flatMap({ $0.facet?.tags ?? [] }) {
+            counts[tag, default: 0] += 1
+        }
+        return counts.map { TagQueryEntry(name: $0.key, windows: $0.value) }
+            .sorted { $0.name < $1.name }
+    }
+}
+
 /// Encode an optional as an explicit `null` (rather than omitting the
 /// key, which `encodeIfPresent` / the synthesized encoder would do).
 private func encodeOptional<K: CodingKey, V: Encodable>(
