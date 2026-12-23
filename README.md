@@ -352,8 +352,9 @@ edits for you.
 
 facet takes nothing from a file that is not valid TOML. A running facet keeps
 the config it has and logs why in `/tmp/facet.log`; one that starts with such a
-file manages no mac desktop until the file is fixed. In a file that is valid
-TOML, a bad value or block costs only itself. `facet config --validate` lists
+file manages no mac desktop until the file is fixed. A date or a multi-line
+string (`"""`) is refused the same way, although it is valid TOML. In any other
+file, a bad value or block costs only itself. `facet config --validate` lists
 every problem in the file.
 
 Frequently-touched keys:

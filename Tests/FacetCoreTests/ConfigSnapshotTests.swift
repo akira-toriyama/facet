@@ -525,7 +525,7 @@ struct ConfigSnapshotTests {
     }
 
     /// Inline rows and an inline desktop have no header to edit. Writing one beside
-    /// them would define the table twice, and facet refuses such a file whole.
+    /// them would define the table twice, which is not valid TOML.
     @Test func inlineTablesAreSkippedNotDuplicated() {
         let cfg = """
         [desktop]
