@@ -905,7 +905,7 @@ final class Controller: NSObject {
         let override = themeOverride
         var appRandom: String?
         func sharedRandom() -> String {
-            if appRandom == nil { appRandom = randomConcreteTheme() }
+            if appRandom == nil { appRandom = concreteRandomThemeName() }
             return appRandom!
         }
         func apply(effective: String, rawKey: String?,
@@ -922,7 +922,7 @@ final class Controller: NSObject {
                 let ownRandom = override == nil
                     && rawKey?.trimmingCharacters(in: .whitespaces)
                         .lowercased() == "random"
-                concrete = ownRandom ? randomConcreteTheme() : sharedRandom()
+                concrete = ownRandom ? concreteRandomThemeName() : sharedRandom()
             } else {
                 concrete = src
             }
@@ -940,15 +940,6 @@ final class Controller: NSObject {
         apply(effective: config.effectiveRailTheme, rawKey: config.railTheme,
               source: &railSource, name: &railThemeName,
               phase: &railFXPhase, box: railPaletteBox)
-    }
-
-    /// One concrete theme for a `random` surface — the same pool
-    /// `paletteFor("random")` draws from (every catalog theme but
-    /// `system`), picked once at load so the surface holds steady.
-    func randomConcreteTheme() -> String {
-        canonicalThemeNames
-            .filter { $0 != "random" && $0 != "system" }
-            .randomElement() ?? "terminal"
     }
 
     /// Re-theme every surface + chrome and re-gate the animator. Shared by
@@ -1010,20 +1001,8 @@ final class Controller: NSObject {
         guard surfaceIsCycling(name) else { return false }
         phase += (1.0 / 30.0) / config.effectiveThemeCycleSeconds
         if phase >= 1 { phase -= 1 }
-        // `animatedPalette` returns only the live primary / secondary /
-        // selection; fold them onto the steady resolved base so background
-        // / foreground / muted / border hold and the UI stays usable.
-        guard let f = animatedPalette(theme: name, at: phase) else { return false }
-        let base = resolve(paletteForCanonical(name))
-        box.pal = ResolvedPalette(
-            background: base.background, foreground: base.foreground,
-            muted: base.muted, tertiary: base.tertiary,
-            primary: f.primary, secondary: f.secondary,
-            border: base.border, hover: base.hover,
-            selection: f.selection, error: base.error, font: base.font,
-            backgroundAlpha: base.backgroundAlpha,
-            vibrancyMaterial: base.vibrancyMaterial,
-            forceDarkAqua: base.forceDarkAqua)
+        box.pal = resolve(paletteForCanonical(name))
+            .animated(forTheme: name, at: phase)
         return true
     }
 
