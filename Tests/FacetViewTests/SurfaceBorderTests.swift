@@ -33,7 +33,8 @@ struct SurfaceBorderTests {
         #expect(b.effect != nil)
         #expect(b.glow)
         #expect(b.lineWidth == 1)
-        #expect(b.breathTo == 4)
+        // Half of the growth falls outside the surface: 0.5 + 7 / 2 is in sight.
+        #expect(b.breathTo == 7)
         #expect(b.cyclesColors)
         b.flash()
         #expect(b.flashToken == 1)

@@ -15,7 +15,7 @@ public struct SurfaceBorder {
     public private(set) var effect: EffectSpec?
     public private(set) var glow = false
     public private(set) var lineWidth: CGFloat = 1.5
-    /// The widest breath; equal to `lineWidth` when the width is fixed.
+    /// The widest stroke; equal to `lineWidth` when the width is fixed.
     public private(set) var breathTo: CGFloat = 1.5
     public private(set) var cycleSeconds: Double = 6
     public private(set) var cyclesColors = false
@@ -31,7 +31,10 @@ public struct SurfaceBorder {
         self.glow = glow && effect != nil
         if effect != nil, let minWidth, let maxWidth, maxWidth > minWidth {
             lineWidth = minWidth
-            breathTo = maxWidth
+            // The stroke widens to both sides of a line that lies `minWidth / 2`
+            // inside the edge, and the surface cuts the outer side off. This is
+            // the stroke that leaves `maxWidth` in sight.
+            breathTo = 2 * maxWidth - minWidth
         } else {
             lineWidth = width
             breathTo = width
