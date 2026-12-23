@@ -91,6 +91,11 @@ let package = Package(
         //          panel's shell) and ThemeKitUI `LinePetsView(lapSeconds:)`
         //          (the tree's pets), with Effects `linePetSpeed`
         //          (sill#250, t-yv9m)
+        //   11.0.0 Palette, PaletteKit, Effects, ListCore, ThemeKit,
+        //          ThemeKitUI
+        //   11.2.0 (minor) ThemeKit `ThemedTextField` names a content type,
+        //          so macOS 26's one-time-code AutoFill window, which takes
+        //          key, stays off facet's fields (sill#282, t-sy7k)
         // So there is no module facet can assume is insulated, and
         // ThemeKitUI is the highest-traffic one: the last two pin bumps
         // (#458 → 8.8.1, #462 → 8.8.2) both shipped to fix a ThemeKitUI
@@ -101,7 +106,7 @@ let package = Package(
         // For local, atomic sill↔facet editing, temporarily swap this for
         // `.package(path: "../sill")`.
         .package(url: "https://github.com/akira-toriyama/sill.git",
-                 .upToNextMinor(from: "10.4.0")),
+                 .upToNextMinor(from: "11.2.0")),
         // swift-toml-edit — the family's ONE TOML implementation. It was
         // sill's in-tree `Toml` until sill 0.11.0 moved it into its own repo;
         // FacetCore takes `Toml` (pure, Foundation-only) from here now. The
