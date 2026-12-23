@@ -68,6 +68,8 @@ facet は、swift app family の共有ライブラリに乗っている（計画
     （[Sources/FacetView/Palette.swift](Sources/FacetView/Palette.swift) が re-export する）。
     preset（`ThemeSpec`）も sill の側にある。
   - `Effects` — view の視覚効果（border など）。
+  - `Motion`（純粋）— 動きの計算。window の slide と rail の carousel の easing の曲線（`ThemedTransition.Easing`）と、
+    slide の途中の枠（`ThemedTransition.lerp`）。時計と描画は facet の側が持つ。
   - `ConfigSchema` — 1 つの宣言的な `Spec` が、config.toml の decode と、
     `config --emit-schema`（taplo の補完）と、`config --validate` を動かす（sill 1.29.0 の bridge、
     t-0029）→ この 3 つはずれようがない。

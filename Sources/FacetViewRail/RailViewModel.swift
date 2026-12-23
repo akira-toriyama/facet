@@ -20,6 +20,7 @@ import Observation
 import SwiftUI
 import FacetCore
 import FacetView
+import Motion
 
 // MARK: - View-facing value types
 
@@ -402,7 +403,7 @@ public final class RailViewModel {
             slideOffset = 0; slideProgress = 1
             stopSlide()
         } else {
-            let e = 1 - pow(1 - CGFloat(t), 3)   // ease-out cubic
+            let e = CGFloat(ThemedTransition.Easing.easeOutCubic(t))
             slideOffset = slideFrom * (1 - e)
             slideProgress = e
         }
