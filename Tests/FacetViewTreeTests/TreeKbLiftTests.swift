@@ -106,6 +106,24 @@ final class TreeKbLiftTests: XCTestCase {
         XCTAssertFalse(m.isKbDragging, "commit clears the lift")
     }
 
+    /// Under a filter, a section that starts to match appears above the aimed
+    /// one. The aim stays on the section the band showed, not on its index.
+    func testAimStaysOnItsSectionWhenOneAppearsAbove() {
+        func sections(_ firstTitle: String) -> [ProjectedSection] {
+            [sec("ws:0", "1", .workspace, [win(1, "Safari", firstTitle)], src: 0),
+             sec("ws:1", "2", .workspace, [win(2, "Mail", "Inbox")], src: 1),
+             sec("ws:2", "3", .workspace, [win(3, "Mail", "Sent")], src: 2)]
+        }
+        let m = vm(sections("GitHub"))
+        m.setQuery("mail")
+        m.parkCursor(on: .window(section: "ws:2", WindowID(serverID: 3)))
+        m.liftCursor()
+        m.aimDrag(-1)
+        m.apply(sections: sections("Mail — web"))
+        XCTAssertEqual(m.renderedSections.map(\.id), ["ws:0", "ws:1", "ws:2"])
+        XCTAssertEqual(m.commitDrag()?.1.placement, .onto(id: .header("ws:1")))
+    }
+
     func testHeaderLiftKeepsTheGapLadder() {
         let m = vm(ladder)
         m.parkCursor(on: .header("ws:0"))

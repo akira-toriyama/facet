@@ -417,18 +417,24 @@ public final class TreeViewModel {
 
     /// Keep a lift honest across the 2 s refresh (`apply`): the AppKit tree's
     /// lift survived reconciles, so this one does too — re-derive the chunk +
-    /// candidates against the NEW rows, clamp the aim, and only a vanished
+    /// candidates against the NEW rows, keep the aim on the target it had (a
+    /// section that appears above shifts every index), and only a vanished
     /// source cancels.
     private func reconcileKbDrag(_ ids: Set<TreeItemID>) {
         guard let s = kbDragSource else { return }
         guard ids.contains(s) else { cancelDrag(); return }
+        let aimed = kbDragAim.indices.contains(kbDragAimIndex)
+            ? kbDragAim[kbDragAimIndex] : nil
         // Same plan the lift built — re-derived against the refreshed
-        // sections (the aim INDEX is preserved via the clamp below).
+        // sections.
         let (chunk, aim, _) = liftPlan(for: s)
         kbDragChunk = chunk
         kbDragAim = aim
         if kbDragAim.isEmpty { cancelDrag() }
-        else { kbDragAimIndex = min(kbDragAimIndex, kbDragAim.count - 1) }
+        else {
+            kbDragAimIndex = kbDragAim.firstIndex { $0 == aimed }
+                ?? min(kbDragAimIndex, kbDragAim.count - 1)
+        }
     }
 
     /// The cursor row's spec (the `m`-menu needs its kind/pid), or nil.
