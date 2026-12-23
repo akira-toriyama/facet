@@ -198,7 +198,6 @@ final class PanelHost: NSObject {
         treeVM = TreeViewModel(palette: paletteBox.pal)
         treeHost = TreeHostingView(rootView: TreeContentView(model: treeVM))
         treeHost.autoresizingMask = [.width, .height]
-        skeletonView.isHidden = true
 
         effect = NSVisualEffectView()
         // Shown only when pal.background == nil (the `system` theme; every
@@ -237,7 +236,6 @@ final class PanelHost: NSObject {
 
         effect.addSubview(bgView)
         effect.addSubview(treeHost)
-        effect.addSubview(skeletonView)   // loading ghost, over the tree (Task 11)
         effect.addSubview(searchBar)
         bandHost = DesktopBandHostingView(rootView: DesktopBandView(
             ordinal: nil, palette: paletteBox.pal))
@@ -493,13 +491,24 @@ final class PanelHost: NSObject {
     /// `--loading` masks a mac-desktop switch. The Controller's
     /// `LoadingSkeleton` decides when content is ready; the Controller
     /// mirrors it here from `showLoading` and every `apply()`.
-    private let skeletonView = TreeSkeletonView()
-    private(set) var skeletonVisible = false
+    ///
+    /// It exists only while it is up: the bars' pulse has a clock, and each
+    /// `--loading` starts it from the beginning.
+    private var skeletonHost: NSHostingView<TreeSkeletonView>?
+    var skeletonVisible: Bool { skeletonHost != nil }
 
     func setSkeletonVisible(_ on: Bool) {
         guard skeletonVisible != on else { return }
-        skeletonVisible = on
-        skeletonView.isHidden = !on
+        guard on else {
+            skeletonHost?.removeFromSuperview()
+            skeletonHost = nil
+            return
+        }
+        let host = NSHostingView(rootView: TreeSkeletonView(palette: pal))
+        host.sizingOptions = []
+        host.frame = treeHost.frame
+        effect.addSubview(host, positioned: .above, relativeTo: treeHost)
+        skeletonHost = host
     }
 
     /// LIVE per-row viewport frames streamed by the list (top-left origin,
@@ -660,7 +669,7 @@ final class PanelHost: NSObject {
         // documentView width.
         let bodyH = max(f.height - sh - hb, 0)
         treeHost.frame = NSRect(x: 0, y: 0, width: f.width, height: bodyH)
-        skeletonView.frame = treeHost.frame
+        skeletonHost?.frame = treeHost.frame
         // Border tracks the panel size. Disable the implicit layer
         // animation so it doesn't lag a frame behind a live resize.
         CATransaction.begin()
@@ -685,10 +694,7 @@ final class PanelHost: NSObject {
         borderFX.apply(to: borderLayer)   // re-reads pal.primary when off
         searchBar.palette = pal
         renderBand()
-        skeletonView.barColor = pal.muted.withAlphaComponent(0.22)
-        // Opaque even for vibrancy themes: masking the switch is the whole
-        // job (`--loading` fires to HIDE the previous desktop's tree).
-        skeletonView.backdropColor = pal.background ?? .windowBackgroundColor
+        skeletonHost?.rootView = TreeSkeletonView(palette: pal)
         treeVM.palette = pal      // re-colour the SwiftUI tree (no re-flatten)
     }
 
@@ -862,51 +868,6 @@ extension PanelHost: NSWindowDelegate {
 
     nonisolated func windowDidResignKey(_ notification: Notification) {
         MainActor.assumeIsolated { onKeyChanged?(false) }
-    }
-}
-
-// MARK: - TreeSkeletonView (t-tsxg Task 11)
-
-/// The loading ghost painted over the SwiftUI tree while `--loading` masks a
-/// mac-desktop switch: three placeholder sections — a short header bar + two
-/// full row bars each — in the theme's muted ink. Host-side AppKit chrome
-/// (FacetApp is not sill's widget layer, so no floor policy applies); shown /
-/// hidden by `PanelHost.setSkeletonVisible`.
-final class TreeSkeletonView: NSView {
-    var barColor: NSColor = .secondaryLabelColor.withAlphaComponent(0.22) {
-        didSet { needsDisplay = true }
-    }
-    /// Opaque backdrop under the ghost bars. The AppKit tree's skeleton
-    /// REPLACED the tree wholesale; the host-side ghost was see-through, so
-    /// the live tree kept showing (and updating) beneath it — ledger M9,
-    /// measured in the capsule VM 2026-08-11. nil = clear (never desired,
-    /// but keeps a missing palette from painting black).
-    var backdropColor: NSColor? {
-        didSet { needsDisplay = true }
-    }
-    override var isFlipped: Bool { true }
-    override func draw(_ dirty: NSRect) {
-        if let backdropColor {
-            backdropColor.setFill()
-            bounds.fill()
-        }
-        let w = bounds.width - 24
-        guard w > 0 else { return }
-        barColor.setFill()
-        var y: CGFloat = 10
-        for _ in 0..<3 {
-            NSBezierPath(roundedRect:
-                NSRect(x: 12, y: y, width: w * 0.45, height: 12),
-                xRadius: 4, yRadius: 4).fill()
-            y += 26
-            for _ in 0..<2 {
-                NSBezierPath(roundedRect:
-                    NSRect(x: 12, y: y, width: w, height: 18),
-                    xRadius: 5, yRadius: 5).fill()
-                y += 28
-            }
-            y += 8
-        }
     }
 }
 

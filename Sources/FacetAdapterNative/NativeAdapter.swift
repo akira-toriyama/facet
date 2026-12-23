@@ -28,6 +28,7 @@ import Foundation
 import QuartzCore
 import FacetAccessibility
 import FacetCore
+import Motion
 
 public final class NativeAdapter: WindowBackend, @unchecked Sendable {
     public let name = "native"
@@ -232,7 +233,7 @@ public final class NativeAdapter: WindowBackend, @unchecked Sendable {
     var slideStart: Date?
     var slideDuration: TimeInterval = 0
     /// Easing for the in-flight animation; set when the driver starts.
-    var slideCurve: (Double) -> Double = SlideCurve.easeOutCubic
+    var slideCurve: ThemedTransition.Easing = .easeOutCubic
     /// True while the in-flight slide is a retile (no park bookkeeping),
     /// so an interrupt can drop it and retarget from current positions.
     var slideIsRetile = false
