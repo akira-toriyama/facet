@@ -231,8 +231,8 @@ content; writing only sections implies this type) or `isolate`.
 - **🪦 the old name `lens` (retired in t-mqqw)**: the optical metaphor's
   whole content is "look without touching", but this desktop **tiles real
   windows, parks them, and keeps the park after you leave**.
-  `type = "lens"` is a **loud reject** (no alias; `DesktopMeta.parse`
-  answers by name that "it was never a view"). Unprompted, the code had
+  `type = "lens"` is a **loud reject** (no alias; `configSpec` answers
+  `'lens' not in [workspace, isolate]`). Unprompted, the code had
   already converged on `IsolatePark` / `isolateParked` / `facet query`'s
   `parked` — the config word caught up with it.
 - **Don't call it:** lens (🪦 retired), board (the old concept — retired in
@@ -739,7 +739,7 @@ Folds a long predicate's duplication into one name.
 - Defined by **hand-editing config only (v1)**; hot-reload applies
   immediately. CLI/GUI only "use" aliases (save-as-alias is v2 = t-4xxz).
 - Code: `FacetFilter.aliasRef` + `resolvingAliases` (`FilterAlias.swift`)
-  / `FacetConfig.decodeFilterAliases` / `effectiveFilterAliases` /
+  / `FacetConfig.resolveAliases` / `effectiveFilterAliases` /
   `isolateAliasInheritedLabel`.
 - **Don't call it:** macro, saved filter, named query, filter variable,
   snippet
@@ -794,7 +794,7 @@ projection result `ProjectedSection`** (the latter's old name was
   `ProjectedSection` (projection result = one display unit; `id`
   〔`"ws:<index>"`〕 / `label` / `windows` / `sourceWorkspaceIndex` —
   `OverviewModels`) / `FilterProjection.project` (the projection, pure) /
-  `FacetConfig.macDesktopSectionConfigs` / `decodeDesktopSectionSections`
+  `SectionRow` (one row as written) / `FacetConfig.macDesktopSectionConfigs`
   / `effectiveMacDesktopSectionConfigs` (`FacetCore`)
 - **Don't call it:** group (the old name — old type `FilterGroup`), lens /
   `type="lens"` section (🪦 both retired — the successor is
@@ -814,8 +814,8 @@ receptacle from the substrate; that filter would vanish). So the **whole
 line DROPs** — the effective substrate stays identical to today, and only
 the concept disappears. This is a spot where **silence would be the worst
 answer**.
-- Behavior: `DesktopSection.parse` returns `(nil, "…retired…")` → the line
-  drops → `ConfigDiagnostic(.error)` → `config --validate` **exits 1**
+- Behavior: `SectionRow.finish` reports the retired key and returns nil → the
+  line drops → `ConfigDiagnostic(.error)` → `config --validate` **exits 1**
   (the schema also double-catches it as an unknown key via
   `additionalProperties:false`). The daemon stays **lenient** as ever
   (logs and starts)
@@ -870,9 +870,8 @@ loudly and **non-fatally**; the rest run; sheet/dialog always float). The
 wire follows the sibling top-level matcher [[exclude]] as **flat keys**
 (`match` + `workspace`/`tags`/`floating`/`sticky`/`master`) = the same
 `ApplyOp` vocabulary as [[apply]] but flat, not a nested table (strict
-schema for typo detection — sill `ConfigSchema` has no nested-object
-field type).
-- Code: `Rule` / `FacetConfig.rules` / `FacetConfig.decodeRuleSections` /
+schema for typo detection).
+- Code: `Rule` / `RuleRow` (one row as written) / `FacetConfig.resolveRules` /
   `effectiveRules` (`FacetCore`)
 - **Don't call it:** assign (the old name — removed in #191), exclude
   ([[exclude]] is the manageability **classification** — a different

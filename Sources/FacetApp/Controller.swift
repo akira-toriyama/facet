@@ -741,6 +741,13 @@ final class Controller: NSObject {
 
     func reloadConfig() {
         let fresh = FacetConfig.load(path: configPath)
+        // A file facet cannot read says nothing about what the user wants, and a
+        // save in the middle of an edit is often one. Keep the config in force.
+        guard !fresh.isRejected else {
+            logConfigDiagnostics(fresh.diagnostics)
+            log.line("config: reload refused — keeping the config in force")
+            return
+        }
         let oldTheme = config.effectiveTheme
         let oldPrev = config.effectiveTreePreviewMode
         // PR-B: snapshot the per-view effective themes so we can tell a
@@ -864,9 +871,11 @@ final class Controller: NSObject {
         // flow. (The decoders no longer `log.line` for themselves, so this is
         // the single place they surface — which also means bootstrap's double
         // `load` no longer double-logs them.)
-        for d in config.diagnostics {
-            log.line("config \(d.severity.rawValue): \(d.message)")
-        }
+        logConfigDiagnostics(config.diagnostics)
+    }
+
+    private func logConfigDiagnostics(_ diagnostics: [ConfigDiagnostic]) {
+        for d in diagnostics { log.line("config \(d.severity.rawValue): \(d.message)") }
     }
 
     /// Log `diagnostics` once per change, each line carrying `prefix`.

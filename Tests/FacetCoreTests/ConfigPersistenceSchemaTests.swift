@@ -7,20 +7,20 @@ import Foundation
 struct ConfigPersistenceSchemaTests {
 
     @Test func exportPathDecodesAndTrims() {
-        let c = FacetConfig.from(toml: parseTOMLSubset("""
+        let c = FacetConfig.load(source: """
             [config]
             export-path = "~/.config/facet/config.snapshot.toml"
-            """))
+            """)
         #expect(c.effectiveExportPath ==
                        "~/.config/facet/config.snapshot.toml")
     }
 
     @Test func exportPathBlankOrUnsetIsNil() {
         #expect(FacetConfig().effectiveExportPath == nil, "unset → auto-export off")
-        let blank = FacetConfig.from(toml: parseTOMLSubset("""
+        let blank = FacetConfig.load(source: """
             [config]
             export-path = "   "
-            """))
+            """)
         #expect(blank.effectiveExportPath == nil, "blank → auto-export off")
     }
 
@@ -30,27 +30,27 @@ struct ConfigPersistenceSchemaTests {
     /// returned the raw field would leak the padding (breaking downstream
     /// `resolvePath`) yet still pass that test.
     @Test func exportPathTrimsSurroundingWhitespace() {
-        let c = FacetConfig.from(toml: parseTOMLSubset("""
+        let c = FacetConfig.load(source: """
             [config]
             export-path = "  ~/foo/snap.toml  "
-            """))
+            """)
         #expect(c.effectiveExportPath == "~/foo/snap.toml")
     }
 
     @Test func autoPromoteDefaultsOff() {
         #expect(!(FacetConfig().effectiveAutoPromote), "default off")
-        let on = FacetConfig.from(toml: parseTOMLSubset("""
+        let on = FacetConfig.load(source: """
             [config]
             auto-promote = true
-            """))
+            """)
         #expect(on.effectiveAutoPromote)
     }
 
     @Test func definedTagsDecodesArrayOnly() {
-        let c = FacetConfig.from(toml: parseTOMLSubset("""
+        let c = FacetConfig.load(source: """
             [tags]
             defined = ["web", "code", "chat"]
-            """))
+            """)
         #expect(c.effectiveDefinedTags == ["web", "code", "chat"])
     }
 

@@ -29,7 +29,8 @@
 # still wins).
 #
 # Out-of-range / unknown values are silently clamped to safe
-# defaults rather than rejected — a typo can't break the layout.
+# defaults rather than rejected. A file that is not valid TOML is refused
+# whole: facet keeps its running config, or manages no mac desktop at launch.
 #
 # facet always launches in agent-only mode (no panel on screen); a
 # view appears only when summoned — `facet view --open tree|grid|rail`, a

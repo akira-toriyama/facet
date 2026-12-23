@@ -22,9 +22,11 @@ import Testing
 /// Severity is data, not control flow.
 struct ConfigDiagnosticsTests {
 
+    /// Every error the user is told, from both channels.
     private func errors(_ toml: String) -> [String] {
-        FacetConfig.load(source: toml).diagnostics
-            .filter { $0.severity == .error }.map(\.message)
+        let c = FacetConfig.load(source: toml)
+        return c.schemaWarnings.map(\.message)
+            + c.diagnostics.filter { $0.severity == .error }.map(\.message)
     }
     private func warnings(_ toml: String) -> [String] {
         FacetConfig.load(source: toml).diagnostics
@@ -56,14 +58,14 @@ struct ConfigDiagnosticsTests {
         expectError("""
         [desktop.2]
         label = "Web"
-        """, contains: "missing `type`")
+        """, contains: "desktop.2: 'label' requires 'type'")
     }
 
     @Test func unknownDesktopTypeIsAnError() {
         expectError("""
         [desktop.2]
         type = "board"
-        """, contains: "unknown `type`")
+        """, contains: "desktop.2.type: 'board' not in [workspace, isolate]")
     }
 
     /// The `lens` tombstone (t-mqqw) — a dead word, never an alias.
@@ -72,7 +74,7 @@ struct ConfigDiagnosticsTests {
         [desktop.2]
         type = "lens"
         match = 'app~=Chrome'
-        """, contains: "renamed to `type = \"isolate\"`")
+        """, contains: "desktop.2.type: 'lens' not in [workspace, isolate]")
     }
 
     /// A stray isolate-only key on a WORKSPACE desktop is the other severity:
@@ -94,11 +96,11 @@ struct ConfigDiagnosticsTests {
         expectError("""
         [desktop.0]
         type = "workspace"
-        """, contains: "not a mac-desktop ordinal")
+        """, contains: "'0' does not match the required pattern")
         expectError("""
         [desktop.foo]
         type = "workspace"
-        """, contains: "not a mac-desktop ordinal")
+        """, contains: "'foo' does not match the required pattern")
     }
 
     /// 🔴 The non-deterministic one. `Int` accepts a zero-pad, so `[desktop.01]`
@@ -147,7 +149,7 @@ struct ConfigDiagnosticsTests {
         #expect(c.isMacDesktopManaged(ordinal: 1))
         // The [desktop.01] drop is reported against its LITERAL header — sending
         // the user to `[desktop.1]` would point at the line that is FINE.
-        #expect(errors(toml).contains { $0.contains("[desktop.01]: isolate desktop") })
+        #expect(errors(toml).contains { $0.contains("desktop.01: isolate desktop") })
         // …and no collision is claimed, because there wasn't one: only one table
         // ever held the ordinal.
         #expect(!errors(toml).contains { $0.contains("both name mac desktop") })
@@ -167,7 +169,7 @@ struct ConfigDiagnosticsTests {
         expectError("""
         [[desktop.0.section]]
         label = "Code"
-        """, contains: "not a mac-desktop ordinal")
+        """, contains: "'0' does not match the required pattern")
     }
 
     /// An isolate desktop has no sections. The DESKTOP survives, but every
@@ -189,7 +191,7 @@ struct ConfigDiagnosticsTests {
         expectError("""
         [[rule]]
         tags = ["web"]
-        """, contains: "missing or blank `match`")
+        """, contains: "rule[0]: required key 'match' is missing")
     }
 
     /// Two ways to have no apply op, and both used to vanish without a trace:
@@ -199,7 +201,7 @@ struct ConfigDiagnosticsTests {
         [[rule]]
         match = 'app~=Chrome'
         tag = "web"
-        """, contains: "no `apply` key")
+        """, contains: "rule[0]: at least one of [workspace, tags, floating, sticky, master]")
     }
 
     /// … and the RIGHT key with the wrong shape. `tags` takes an array; a bare
@@ -210,14 +212,14 @@ struct ConfigDiagnosticsTests {
         [[rule]]
         match = 'app~=Chrome'
         tags = "web"
-        """, contains: "no `apply` key")
+        """, contains: "rule[0].tags: expected array of strings")
     }
 
     @Test func exclusionWithNoConstraintIsAnError() {
         expectError("""
         [[exclude]]
         action = "ignore"
-        """, contains: "no constraint")
+        """, contains: "exclude[0]: at least one of [app, title,")
     }
 
     // MARK: - match GRAMMAR (D1) — not a drop, but worse: a DEAD desktop
@@ -257,15 +259,41 @@ struct ConfigDiagnosticsTests {
 
     // MARK: - TOML syntax — the loudest hole of all
 
-    /// The lenient parser DROPS each line it can't read and carries on, and the
-    /// strict validate's `try?` swallowed the throw — so facet booted on a
-    /// half-read config, saying absolutely nothing. (`--validate` exits 2 here
-    /// via its own `validate` call; this pins that the DAEMON at least knows.)
-    @Test func unparseableTOMLIsAnError() {
-        expectError("""
+    /// A file that is not TOML is refused whole: nothing of it is used, no mac
+    /// desktop is managed, and the report names the line. A partial read would run
+    /// on half of what the user wrote.
+    @Test func unparseableTOMLIsRefusedWhole() {
+        let c = FacetConfig.load(source: """
+        [grid]
+        cols = 6
+
         [theme]
         name = "terminal
-        """, contains: "not parseable as TOML")
+        """)
+        #expect(c.isRejected)
+        #expect(c.effectiveGridCols == 4, "nothing before the broken line is used")
+        #expect(!c.isMacDesktopManaged(ordinal: 1))
+        #expect(c.schemaWarnings.isEmpty)
+        #expect(c.diagnostics.map(\.severity) == [.error])
+        #expect(c.diagnostics.first?.message.contains("not parseable as TOML: line 5") == true,
+                "\(c.diagnostics)")
+    }
+
+    /// A value of the wrong type is reported, and costs only itself.
+    @Test func aWrongTypeCostsOnlyItself() {
+        let c = FacetConfig.load(source: "[grid]\ncols = \"six\"\nlabel-position = \"down\"\n")
+        #expect(!c.isRejected)
+        #expect(c.effectiveGridCols == 4)
+        #expect(c.effectiveGridLabelPosition == "down")
+    }
+
+    /// A blank `match` and values that all come to nothing: only facet knows, so
+    /// the decode says it.
+    @Test func ruleThatComesToNothingIsAnError() {
+        expectError("[[rule]]\nmatch = '  '\nfloating = true\n", contains: "rule[0]: blank `match`")
+        expectError("[[rule]]\nmatch = 'app=x'\nworkspace = ''\n", contains: "sets nothing")
+        expectError("[[rule]]\nmatch = 'app=x'\ntags = ['a:b']\n",
+                    contains: "\"a:b\" is not a valid tag name")
     }
 
     /// ⬅ Also from the review. The grammar check used to number `[[rule]] #N` over
@@ -283,10 +311,10 @@ struct ConfigDiagnosticsTests {
         match = 'app~'
         tags = ["x"]
         """)
-        #expect(found.contains { $0.contains("[[rule]] #1") && $0.contains("no `apply` key") })
-        #expect(found.contains { $0.contains("[[rule]] #2 match") },
+        #expect(found.contains { $0.contains("rule[0]: at least one of [workspace,") })
+        #expect(found.contains { $0.contains("rule[1].match") },
                 "the malformed predicate is the file's SECOND rule: \(found)")
-        #expect(!found.contains { $0.contains("[[rule]] #1 match") })
+        #expect(!found.contains { $0.contains("rule[0].match") })
     }
 
     /// A tag name that fails `TagName` policy yields no op. The rule SURVIVED one
@@ -369,6 +397,7 @@ struct ConfigDiagnosticsTests {
         try Data([0xFF, 0xFE, 0xFD]).write(to: path)
 
         let c = FacetConfig.load(path: path.path)
+        #expect(c.isRejected)
         #expect(c.declaresDesktopBlocks, "an existing config is a configured user")
         #expect(!c.isMacDesktopManaged(ordinal: 1),
                 "facet must not seize desktops because it failed to read the file")

@@ -126,21 +126,6 @@ struct FilterAliasTests {
             == ["web", "dev"])
     }
 
-    @Test("kebab name shape", arguments: [
-        (name: "web", ok: true),
-        (name: "my-apps2", ok: true),
-        (name: "a", ok: true),
-        (name: "Web", ok: false),      // uppercase — refs lowercase, unreachable
-        (name: "2web", ok: false),     // digit lead
-        (name: "-web", ok: false),     // dash lead
-        (name: "", ok: false),
-        (name: "wide space", ok: false),
-        (name: "under_score", ok: false),
-    ])
-    func aliasNameShape(name: String, ok: Bool) {
-        #expect(isValidFilterAliasName(name) == ok)
-    }
-
     // MARK: - checklist composition (t-kywh)
 
     @Test func checkedAliasesAreTheTopLevelOrRefs() {

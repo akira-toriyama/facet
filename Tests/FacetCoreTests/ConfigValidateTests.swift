@@ -4,8 +4,7 @@ import Foundation
 
 /// `FacetConfig.validate(_:)` is the STRICT counterpart to the lenient
 /// `load()` — it surfaces the type / enum / range / unknown-key mismatches
-/// the loader silently clamps or drops (sill 1.29.0 `Spec.validate` bridge,
-/// driven by the SAME `configSpec` that decodes + emits the schema, t-0029).
+/// the loader silently clamps or drops (`Spec.validate`, driven by the SAME `configSpec` that decodes + emits the schema, t-0029).
 /// `config --validate` shows these; `load()` still forgives them at runtime.
 struct ConfigValidateTests {
 
@@ -27,6 +26,13 @@ struct ConfigValidateTests {
     /// An empty document (the missing-file case → all defaults) is valid.
     @Test func emptyDocumentIsValid() throws {
         #expect(try FacetConfig.validate("") == [])
+    }
+
+    /// A misspelled table used to pass: nothing declared it, and nothing said so.
+    @Test func unknownTableIsReported() throws {
+        let errors = try FacetConfig.validate("[gird]\ncols = 4\n")
+        #expect(errors.map(\.rule) == [.unknownKey(key: "gird")])
+        #expect(errors.first?.message == "gird: unknown table 'gird'")
     }
 
     /// `load()` silently ignores unknown keys; `validate` surfaces them.
@@ -59,10 +65,8 @@ struct ConfigValidateTests {
         #expect(throws: (any Error).self) { try FacetConfig.validate("[grid\nbad") }
     }
 
-    // MARK: - Coverage boundary on facet's bespoke arrays (t-0057 item #5)
+    // MARK: - Rows and named tables
 
-    /// `[[exclude]]` is an `.arrayOfTables` section — STRICTLY validated, so
-    /// a typo'd key IS reported (the spec's `descOnly` fields are the keyset).
     @Test func excludeArrayOfTablesUnknownKeyIsReported() throws {
         let errors = try FacetConfig.validate("""
         [[exclude]]
@@ -72,16 +76,9 @@ struct ConfigValidateTests {
         #expect(errors.contains {
             if case .unknownKey(let k) = $0.rule { return k == "bogus-key" }
             return false
-        }, "exclude is arrayOfTables (strict); got \(errors.map(\.rule))")
+        }, "got \(errors.map(\.rule))")
     }
 
-    // MARK: - Desktop typed open-map (t-kz0m) — `[[desktop.N.section]]` is now
-    // STRICTLY validated via the `dynamicValue` value shape. The raw-text decode
-    // is untouched (it never consulted the schema); only `--validate` / taplo
-    // gained field-level strictness. Flips the old permissive boundary.
-
-    /// A typo'd section key IS now reported (the value shape owns the section
-    /// vocabulary: type/label/match/layout/unassigned/apply).
     @Test func desktopSectionUnknownKeyIsReported() throws {
         let errors = try FacetConfig.validate("""
         [[desktop.1.section]]
@@ -91,7 +88,7 @@ struct ConfigValidateTests {
         #expect(errors.contains {
             if case .unknownKey(let k) = $0.rule { return k == "not-a-real-key" }
             return false
-        }, "desktop section is now strict; got \(errors.map(\.rule))")
+        }, "got \(errors.map(\.rule))")
     }
 
     /// t-ec9s: a section is a workspace SPATIAL cell now — the retired section-
@@ -140,7 +137,7 @@ struct ConfigValidateTests {
         }, "`[desktop.0]` should be reported; got \(errors.map(\.rule))")
     }
 
-    // MARK: - `[desktop.N]` needs `type`, as `DesktopMeta.parse` does
+    // MARK: - `[desktop.N]` needs `type`
 
     /// The decoder drops a `[desktop.N]` table without `type`; the schema used to
     /// call the same table valid, so the editor stayed green over it.
@@ -152,16 +149,18 @@ struct ConfigValidateTests {
                        "[desktop.1]\n\(line)\n[[desktop.1.section]]\nlabel = \"Code\"\n"] {
             #expect(try FacetConfig.validate(source).map(\.rule)
                 .contains(.dependency(key: key, needs: "type")), "\(source)")
-            #expect(FacetConfig.load(source: source).diagnostics.hasErrors,
+            #expect(FacetConfig.load(source: source).macDesktopMetaConfigs.isEmpty,
                     "the decoder agrees: \(source)")
         }
     }
 
     /// A bare `[desktop.1]` is dropped too. The `anyOf` rule is what turns it red
     /// in the editor; `Toml.parse` leaves an empty table out of its tree, so in
-    /// facet the decoder is the one that reports it.
-    @Test func emptyDesktopTableIsReported() throws {
-        #expect(FacetConfig.load(source: "[desktop.1]\n").diagnostics.hasErrors)
+    /// facet `load` reports it, beside section rows as well.
+    @Test(arguments: ["", "[[desktop.1.section]]\nlabel = \"Code\"\n"])
+    func emptyDesktopTableIsReported(rows: String) throws {
+        #expect(FacetConfig.load(source: "[desktop.1]\n" + rows).diagnostics
+            .contains { $0.severity == .error && $0.message.contains("missing `type`") })
         #expect(try FacetConfig.validate("[desktop.1]\nlabel = \"Web\"\n").map(\.rule)
             .contains(.anyOfRequired(keys: ["type", "section"])))
     }

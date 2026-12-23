@@ -85,18 +85,18 @@ struct FacetConfigTests {
     }
 
     @Test func treeLinePetsParsesArrayOnly() {
-        let arr = FacetConfig.from(toml: parseTOMLSubset("""
+        let arr = FacetConfig.load(source: """
             [tree]
             line-pets = ["chomp", "ghost"]
-            """))
+            """)
         #expect(arr.effectiveTreeLinePets == ["chomp", "ghost"],
                 "TOML array form")
         // The old lenient comma-string form is retired (family grammar:
         // arrays are arrays) — a string value is ignored, pets stay off.
-        let csv = FacetConfig.from(toml: parseTOMLSubset("""
+        let csv = FacetConfig.load(source: """
             [tree]
             line-pets = "chomp, ghost"
-            """))
+            """)
         #expect(csv.effectiveTreeLinePets == [],
                 "comma-string form no longer parses")
     }
@@ -120,18 +120,18 @@ struct FacetConfigTests {
     }
 
     @Test func treePetScaleParsesFloatViaTOML() {
-        let c = FacetConfig.from(toml: parseTOMLSubset("""
+        let c = FacetConfig.load(source: """
             [tree]
             pet-scale = 1.25
             pet-lap-seconds = 6
-            """))
+            """)
         #expect(c.effectiveTreePetScale == 1.25,
                 "fractional pet-scale survives the new .double parse")
         #expect(c.effectiveTreePetLapSeconds == 6)
     }
 
     @Test func exclusionRulesParsedFromTOML() {
-        let rules = FacetConfig.exclusionRules(fromTOML: """
+        let rules = FacetConfig.load(source: """
             [[exclude]]
             app = "com.apple.finder"
             action = "float"
@@ -143,7 +143,7 @@ struct FacetConfigTests {
 
             [[exclude]]
             subrole = "AXDialog"
-            """)
+            """).exclusionRules
         #expect(rules.count == 3)
         #expect(rules[0].matcher.app == "com.apple.finder")
         #expect(rules[0].action == .float)
@@ -158,13 +158,13 @@ struct FacetConfigTests {
     @Test func exclusionRuleWithNoMatchKeyDropped() {
         // A `[[exclude]]` with only `action` (no match key) is a
         // mistake and is dropped (it would match nothing anyway).
-        let rules = FacetConfig.exclusionRules(fromTOML: """
+        let rules = FacetConfig.load(source: """
             [[exclude]]
             action = "ignore"
 
             [[exclude]]
             app = "x"
-            """)
+            """).exclusionRules
         #expect(rules.count == 1)
         #expect(rules[0].matcher.app == "x")
     }
@@ -172,14 +172,14 @@ struct FacetConfigTests {
     @Test func exclusionRulesEmptyWhenAbsent() {
         let c = FacetConfig()
         #expect(c.effectiveExclusionRules.isEmpty)
-        #expect(FacetConfig.exclusionRules(fromTOML: """
+        #expect(FacetConfig.load(source: """
             [grid]
             cols = 2
-            """).isEmpty)
+            """).exclusionRules.isEmpty)
     }
 
     @Test func fromTOMLMapsAllRecognisedKeys() {
-        let parsed = parseTOMLSubset("""
+        let c = FacetConfig.load(source: """
             [theme]
             name = "dracula"
 
@@ -189,7 +189,6 @@ struct FacetConfigTests {
             thumbnail-refresh-seconds = 10
             theme = "github-light"
             """)
-        let c = FacetConfig.from(toml: parsed)
         #expect(c.effectiveTheme == "dracula")
         #expect(c.effectiveGridTheme == "github-light",
                 "per-view override parses")
@@ -228,7 +227,7 @@ struct FacetConfigTests {
     }
 
     @Test func emptyTOMLYieldsAllDefaults() {
-        let c = FacetConfig.from(toml: [:])
+        let c = FacetConfig.load(source: "")
         #expect(c.effectiveTheme == "terminal")
         #expect(c.effectiveGridCols == 4)
     }
@@ -454,12 +453,11 @@ struct FacetConfigTests {
         // were `.int`/asInt, a fractional `min-width = 0.5` was silently
         // dropped (asInt returns nil for a TOML double). As `.cgDbl`
         // they decode like the sibling `width`.
-        let parsed = parseTOMLSubset("""
+        let c = FacetConfig.load(source: """
             [border]
             min-width = 0.5
             max-width = 4.5
             """)
-        let c = FacetConfig.from(toml: parsed)
         #expect(c.borderMinWidth == CGFloat(0.5),
                 "fractional min-width decodes (was dropped under .int)")
         #expect(c.borderMaxWidth == CGFloat(4.5))

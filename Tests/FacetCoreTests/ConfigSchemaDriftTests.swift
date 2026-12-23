@@ -35,12 +35,14 @@ struct ConfigSchemaDriftTests {
         #expect(DesktopType.allCases.map(\.rawValue) == ["workspace", "isolate"])
 
         // `[[exclude]].action` derives its domain from ExclusionAction, and its
-        // enumDocs are index-aligned to the cases — guard both from the spec so
-        // a new case can't leave a doc-less (misaligned) enum value.
-        let action = FacetConfig.configSpec
-            .sections.first { $0.header == "exclude" }?
-            .fields.first { $0.key == "action" }
-        #expect(action?.domain == ExclusionAction.allCases.map(\.rawValue))
-        #expect(action?.enumDocs?.count == ExclusionAction.allCases.count)
+        // hover docs are index-aligned to the cases: guard both, so a new case
+        // can't leave a doc-less (misaligned) enum value.
+        let schema = try #require(JSONSerialization.jsonObject(
+            with: Data(FacetConfig.jsonSchema.utf8)) as? NSDictionary)
+        let action = "properties.exclude.items.properties.action"
+        #expect(schema.value(forKeyPath: "\(action).enum") as? [String]
+            == ExclusionAction.allCases.map(\.rawValue))
+        let docs = schema.value(forKeyPath: "\(action).x-taplo.docs.enumValues") as? [String]
+        #expect(docs?.count == ExclusionAction.allCases.count)
     }
 }
