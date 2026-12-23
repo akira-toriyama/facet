@@ -182,6 +182,15 @@ struct DesktopMetaDecodeTests {
                 "none → isolate is a flip (the desktop gains a type)")
     }
 
+    /// A start with a refused file manages nothing, so repairing the file is not a
+    /// flip: nothing has to wait for a restart.
+    @Test func typeFlipsEmptyAfterARefusedFile() {
+        let refused = FacetConfig.load(source: "[grid\n")
+        let repaired = FacetConfig.load(source: "[[desktop.1.section]]\nlabel = \"Alpha\"\n")
+        #expect(refused.isRejected)
+        #expect(refused.desktopTypeFlips(against: repaired) == [])
+    }
+
     @Test func typeFlipsEmptyWhenTypesUnchanged() {
         // A match / label edit on the SAME isolate type is not a type flip.
         var a = FacetConfig()

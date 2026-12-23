@@ -734,8 +734,13 @@ public struct FacetConfig: Sendable {
     /// `Controller.reloadConfig` uses this to warn LOUD rather than silently
     /// half-apply a type flip (which would strand windows). Sorted for a
     /// deterministic warning order. t-63h2.
+    ///
+    /// None after a refused file: it is only ever in force from launch (a reload
+    /// refuses one), so facet has managed no mac desktop and seeded no catalog,
+    /// and the repaired file applies in full.
     public func desktopTypeFlips(against other: FacetConfig) -> [Int] {
-        Set(macDesktopMetaConfigs.keys)
+        guard !isRejected else { return [] }
+        return Set(macDesktopMetaConfigs.keys)
             .union(macDesktopSectionConfigs.keys)
             .union(other.macDesktopMetaConfigs.keys)
             .union(other.macDesktopSectionConfigs.keys)
