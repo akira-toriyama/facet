@@ -91,7 +91,7 @@ let package = Package(
         //          panel's shell) and ThemeKitUI `LinePetsView(lapSeconds:)`
         //          (the tree's pets), with Effects `linePetSpeed`
         //          (sill#250, t-yv9m)
-        //   11.0.0 Palette, PaletteKit, Effects, ListCore, ThemeKit,
+        //   11.0.0 Palette, PaletteKit, Effects, Motion, ListCore, ThemeKit,
         //          ThemeKitUI
         //   11.2.0 (minor) ThemeKitUI `ListItem.laidOutHeight` and
         //          `contentHeight(of:collapsed:metrics:)`, which size the tree
