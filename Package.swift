@@ -70,7 +70,7 @@ let package = Package(
         // (t-kz0m; see FacetConfig+Spec.swift `desktop`). sill's macOS-26
         // floor (t-tbar) is what facet's `.macOS("26.0")` above tracks.
         //
-        // BUMPING THIS: facet links TWELVE sill products (see the targets
+        // BUMPING THIS: facet links THIRTEEN sill products (see the targets
         // below). Every sill major from 4.0.0 on has touched at least one of
         // them, measured by
         // `git diff --name-only <prev> <tag> -- Sources`:
@@ -101,7 +101,7 @@ let package = Package(
         // ThemeKitUI is the highest-traffic one: the last two pin bumps
         // (#458 → 8.8.1, #462 → 8.8.2) both shipped to fix a ThemeKitUI
         // regression facet's own suite did not catch. Read sill's release
-        // notes for the linked twelve and re-run the VM gate; a green
+        // notes for the linked thirteen and re-run the VM gate; a green
         // `swift build` proves nothing about the view layer.
         //
         // For local, atomic sill↔facet editing, temporarily swap this for
@@ -145,10 +145,17 @@ let package = Package(
             // process-wide `log` (Logging.swift), so every layer logs
             // through one handle.
             .product(name: "LogKit", package: "sill"),
+            // Motion: the rect lerp a window slide tweens along. Pure
+            // (Foundation + CoreGraphics), like Palette.
+            .product(name: "Motion", package: "sill"),
         ]),
         .target(name: "FacetAccessibility", dependencies: ["FacetCore"]),
         .target(name: "FacetAdapterNative",
-                dependencies: ["FacetCore", "FacetAccessibility"]),
+                dependencies: [
+                    "FacetCore", "FacetAccessibility",
+                    // Motion: the easing curves of the window slide.
+                    .product(name: "Motion", package: "sill"),
+                ]),
         .target(name: "FacetView", dependencies: [
             "FacetCore",
             .product(name: "Palette", package: "sill"),
@@ -182,6 +189,8 @@ let package = Package(
             .product(name: "Palette", package: "sill"),
             .product(name: "PaletteKit", package: "sill"),
             .product(name: "Effects", package: "sill"),
+            // Motion: the carousel slide's easing curve.
+            .product(name: "Motion", package: "sill"),
             // ThemeKitUI: AnimatedBorderView renders the `[border]` neon
             // frame; the carousel itself is host-side (t-n3be: no sill
             // grid kit under the rail — rule-of-three fails).
@@ -246,7 +255,11 @@ let package = Package(
                         .product(name: "Palette", package: "sill"),
                     ]),
         .testTarget(name: "FacetAdapterNativeTests",
-                    dependencies: ["FacetAdapterNative", "FacetCore"]),
+                    dependencies: [
+                        "FacetAdapterNative", "FacetCore",
+                        // Motion: the curves AnimPresetTests compares against.
+                        .product(name: "Motion", package: "sill"),
+                    ]),
         .testTarget(name: "FacetAccessibilityTests",
                     dependencies: ["FacetAccessibility", "FacetCore"]),
         .testTarget(name: "FacetViewTests",

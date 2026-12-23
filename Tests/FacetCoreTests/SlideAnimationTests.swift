@@ -1,107 +1,14 @@
+// The window-move animation: one window's tween (`WindowSlide`) and the
+// `[animation]` settings. The easing curves are sill's `Motion`, tested there;
+// which curve a name runs on is `AnimPresetTests`.
+
 import Testing
 import CoreGraphics
 @testable import FacetCore
 
-/// Pure-logic tests for the workspace-switch slide (Frame E). The clock +
-/// AX writes live in the adapter; only the easing + interpolation are
-/// testable here. Accuracy literals are non-Optional FloatingPoint so
-/// these compile under CI's XCTest (CLT-only setups can't run them).
 struct SlideAnimationTests {
 
-    @Test func easeOutCubicEndpoints() {
-        #expect(abs(SlideCurve.easeOutCubic(0) - 0) < 0.0001)
-        #expect(abs(SlideCurve.easeOutCubic(1) - 1) < 0.0001)
-    }
-
-    @Test func easeOutCubicClampsOutOfRange() {
-        #expect(abs(SlideCurve.easeOutCubic(-1) - 0) < 0.0001)
-        #expect(abs(SlideCurve.easeOutCubic(2) - 1) < 0.0001)
-    }
-
-    @Test func easeOutCubicLeadsLinearEarly() {
-        // Ease-OUT starts fast: the eased value sits above the diagonal.
-        #expect(SlideCurve.easeOutCubic(0.25) > 0.25)
-        #expect(SlideCurve.easeOutCubic(0.5) > 0.5)
-    }
-
-    @Test func easeOutCubicMonotonic() {
-        var prev = SlideCurve.easeOutCubic(0)
-        for i in 1...20 {
-            let v = SlideCurve.easeOutCubic(Double(i) / 20)
-            #expect(v >= prev)
-            prev = v
-        }
-    }
-
-    @Test func easeOutQuintEndpointsAndClamp() {
-        #expect(abs(SlideCurve.easeOutQuint(0) - 0) < 0.0001)
-        #expect(abs(SlideCurve.easeOutQuint(1) - 1) < 0.0001)
-        #expect(abs(SlideCurve.easeOutQuint(-1) - 0) < 0.0001)
-        #expect(abs(SlideCurve.easeOutQuint(2) - 1) < 0.0001)
-    }
-
-    @Test func easeOutQuintMonotonic() {
-        var prev = SlideCurve.easeOutQuint(0)
-        for i in 1...20 {
-            let v = SlideCurve.easeOutQuint(Double(i) / 20)
-            #expect(v >= prev)
-            prev = v
-        }
-    }
-
-    @Test func easeOutQuintSnappierThanCubic() {
-        // "Crisp": quint settles faster, so it sits above cubic mid-tween.
-        for i in 1...19 {
-            let t = Double(i) / 20
-            #expect(SlideCurve.easeOutQuint(t) >
-                                 SlideCurve.easeOutCubic(t))
-        }
-    }
-
-    @Test func easeInOutCubicEndpointsAndClamp() {
-        #expect(abs(SlideCurve.easeInOutCubic(0) - 0) < 0.0001)
-        #expect(abs(SlideCurve.easeInOutCubic(1) - 1) < 0.0001)
-        #expect(abs(SlideCurve.easeInOutCubic(-1) - 0) < 0.0001)
-        #expect(abs(SlideCurve.easeInOutCubic(2) - 1) < 0.0001)
-    }
-
-    @Test func easeInOutCubicSymmetricMidpoint() {
-        // Eased at both ends → passes exactly through the centre.
-        #expect(abs(SlideCurve.easeInOutCubic(0.5) - 0.5) < 0.0001)
-    }
-
-    @Test func easeInOutCubicEasesInThenOut() {
-        // First half below the diagonal (slow start), second half above.
-        #expect(SlideCurve.easeInOutCubic(0.25) < 0.25)
-        #expect(SlideCurve.easeInOutCubic(0.75) > 0.75)
-    }
-
-    @Test func easeInOutCubicMonotonic() {
-        var prev = SlideCurve.easeInOutCubic(0)
-        for i in 1...20 {
-            let v = SlideCurve.easeInOutCubic(Double(i) / 20)
-            #expect(v >= prev)
-            prev = v
-        }
-    }
-
-    @Test func springEndpointsAndClamp() {
-        #expect(abs(SlideCurve.spring(0) - 0) < 0.0001)
-        #expect(abs(SlideCurve.spring(1) - 1) < 0.0001)
-        #expect(abs(SlideCurve.spring(-1) - 0) < 0.0001)
-        #expect(abs(SlideCurve.spring(2) - 1) < 0.0001)
-    }
-
-    @Test func springOvershootsAboveOne() {
-        // Underdamped: the response rises past 1 before settling — the
-        // The "premium bounce". Scan the whole tween for the peak.
-        var peak = 0.0
-        for i in 0...100 { peak = max(peak, SlideCurve.spring(Double(i) / 100)) }
-        #expect(peak > 1.0,
-                             "underdamped spring should overshoot above 1")
-    }
-
-    @Test func windowSlideTranslationKeepsSize() {
+    @Test func aTranslationKeepsTheSize() {
         // Pure translation (WS-switch slide): size constant, origin
         // tweens, resizes == false so the adapter skips setSize.
         let move = WindowSlide(id: WindowID(serverID: 1),
@@ -114,7 +21,7 @@ struct SlideAnimationTests {
         #expect(abs(move.frame(atEased: 0.5).width - 300) < 0.0001)
     }
 
-    @Test func windowSlideResizeInterpolatesSize() {
+    @Test func aResizeInterpolatesTheSize() {
         // Retile / layout-change: size tweens too; resizes == true.
         let grow = WindowSlide(id: WindowID(serverID: 2),
                                from: CGRect(x: 0, y: 0, width: 200, height: 100),

@@ -573,7 +573,7 @@ auto-trigger).
 - Code: `Controller.showLoading` → `LoadingSkeleton` (held over the
   tree's `TreeShownContent`; `Controller.apply` lowers it on the first
   different content) → `PanelHost.setSkeletonVisible` /
-  `TreeSkeletonView` (the host-side ghost that draws it)
+  `TreeSkeletonView` (the ghost that draws it, over the tree)
 - **Don't call it:** placeholder, loader, spinner
 
 ### anchor

@@ -68,6 +68,8 @@ facet は、swift app family の共有ライブラリに乗っている（計画
     （[Sources/FacetView/Palette.swift](Sources/FacetView/Palette.swift) が re-export する）。
     preset（`ThemeSpec`）も sill の側にある。
   - `Effects` — view の視覚効果（border など）。
+  - `Motion`（純粋）— 動きの計算。window の slide と rail の carousel の easing の曲線（`ThemedTransition.Easing`）と、
+    slide の途中の枠（`ThemedTransition.lerp`）。時計と描画は facet の側が持つ。
   - `ConfigSchema` — 1 つの宣言的な `Spec` が、config.toml の decode と、
     `config --emit-schema`（taplo の補完）と、`config --validate` を動かす（sill 1.29.0 の bridge、
     t-0029）→ この 3 つはずれようがない。
@@ -78,9 +80,9 @@ facet は、swift app family の共有ライブラリに乗っている（計画
     （facet-3。host の key monitor が、その生きた `isComposing` / `focus()` のハンドルを必要とする）。
   - `ThemeKitUI`（SwiftUI の widget）— SwiftUI への移行（#448 tree / #456 grid / #457 rail）からの、
     3 つの view すべての描画面。tree の下に `ThemedListView`、grid の下に `ThemedGrid`、grid と rail の
-    `[border]` の枠に `AnimatedBorderView` を使う（tree の border は、今も `CALayer` の上の facet 自前の
-    `BorderFX`）。3 つの view target がすべて link する。sill を上げるときに最も影響の大きい module で
-    ある（Package.swift の pin のコメントを見る）。
+    `[border]` の枠に `AnimatedBorderView`、loading skeleton の棒に `ThemedSkeletonView` を使う（tree の
+    border は、今も `CALayer` の上の facet 自前の `BorderFX`）。3 つの view target がすべて link する。sill を
+    上げるときに最も影響の大きい module である（Package.swift の pin のコメントを見る）。
   - `ListCore`（純粋）— tree の DnD の計算（`DragContext` / `DropTarget` / drag の候補）。drop の経路の
     ために、`FacetApp` も link する。
   - `GridCore`（純粋）— grid の計算（`nextGridIndex` / fit のサイズ決め）。host が動かす、grid の

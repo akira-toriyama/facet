@@ -4,8 +4,7 @@
 // the capsule VM gate.
 
 import Testing
-import AppKit
-import SwiftUI
+import CoreGraphics
 import FacetView
 @testable import FacetViewTree
 
@@ -23,30 +22,12 @@ struct DesktopBandRenderTests {
     /// Alpha of the band's pixels down the column at `x` points, one sample per
     /// point row, rendered at the default tree width.
     private func alphaColumn(x: CGFloat, ordinal: Int?) -> [UInt8] {
-        let width = defaultTreePanelWidth, height = DesktopBandView.height
-        let host = NSHostingView(rootView: DesktopBandView(ordinal: ordinal,
-                                                           palette: resolve(.terminal)))
-        host.frame = NSRect(x: 0, y: 0, width: width, height: height)
-        host.layoutSubtreeIfNeeded()
-        let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds)!
-        host.cacheDisplay(in: host.bounds, to: rep)
-        let img = rep.cgImage!
-        var buf = [UInt8](repeating: 0, count: img.width * img.height * 4)
-        buf.withUnsafeMutableBytes { raw in
-            let ctx = CGContext(data: raw.baseAddress, width: img.width, height: img.height,
-                                bitsPerComponent: 8, bytesPerRow: img.width * 4,
-                                space: CGColorSpace(name: CGColorSpace.sRGB)!,
-                                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
-            ctx.draw(img, in: CGRect(x: 0, y: 0, width: img.width, height: img.height))
-        }
-        let scale = CGFloat(img.width) / width
-        let col = Int(x * scale)
-        return (0..<Int(height)).map { y in
-            // Max over the device rows of this point row, so a hairline that
-            // lands across two rows at 1x is still seen.
-            (Int(CGFloat(y) * scale)..<Int(CGFloat(y + 1) * scale))
-                .map { buf[($0 * img.width + col) * 4 + 3] }.max() ?? 0
-        }
+        let band = RenderedView(
+            DesktopBandView(ordinal: ordinal, palette: resolve(.terminal)),
+            size: CGSize(width: defaultTreePanelWidth, height: DesktopBandView.height))
+        // Max over the device rows of a point row, so a hairline that lands
+        // across two rows at 1x is still seen.
+        return band.column(x: x).map { $0.map(\.alpha).max() ?? 0 }
     }
 
     @Test func theDividerSitsSixPointsAboveTheBottom() {
