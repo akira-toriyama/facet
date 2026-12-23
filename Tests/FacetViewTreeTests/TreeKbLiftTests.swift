@@ -58,7 +58,7 @@ final class TreeKbLiftTests: XCTestCase {
 
     func testWindowLiftSeedsAimOnItsOwnSection() {
         let m = vm(ladder)
-        let aim = aimAfter(m, lift: .window(group: 2, WindowID(serverID: 3)),
+        let aim = aimAfter(m, lift: .window(section: "ws:2", WindowID(serverID: 3)),
                            presses: 0)
         XCTAssertEqual(aim, .onto(id: .header("ws:2")),
                        "the aim starts on the lifted row's OWN section, "
@@ -69,7 +69,7 @@ final class TreeKbLiftTests: XCTestCase {
         // ws:0 has 2 windows — the fine ladder needed several presses to
         // leave it; the coarse ladder crosses it in one.
         let m = vm(ladder)
-        let aim = aimAfter(m, lift: .window(group: 0, WindowID(serverID: 1)),
+        let aim = aimAfter(m, lift: .window(section: "ws:0", WindowID(serverID: 1)),
                            presses: 1)
         XCTAssertEqual(aim, .onto(id: .header("ws:1")),
                        "one ↓ = the NEXT section, however many rows the "
@@ -78,7 +78,7 @@ final class TreeKbLiftTests: XCTestCase {
 
     func testAimClampsAtTheLastWorkspaceSection() {
         let m = vm(ladder)
-        let aim = aimAfter(m, lift: .window(group: 0, WindowID(serverID: 1)),
+        let aim = aimAfter(m, lift: .window(section: "ws:0", WindowID(serverID: 1)),
                            presses: 9)
         XCTAssertEqual(aim, .onto(id: .header("ws:2")), "clamped at the end")
     }
@@ -89,7 +89,7 @@ final class TreeKbLiftTests: XCTestCase {
         var secs = ladder
         secs.append(sec("m", "matched", .matched, [win(9, "Notes", "memo")], src: nil))
         let m = vm(secs)
-        let aim = aimAfter(m, lift: .window(group: 2, WindowID(serverID: 3)),
+        let aim = aimAfter(m, lift: .window(section: "ws:2", WindowID(serverID: 3)),
                            presses: 5)
         XCTAssertEqual(aim, .onto(id: .header("ws:2")),
                        "the ladder ends at the last WORKSPACE section — "
@@ -98,12 +98,25 @@ final class TreeKbLiftTests: XCTestCase {
 
     func testCommitCarriesTheLiftedSource() {
         let m = vm(ladder)
-        m.parkCursor(on: .window(group: 0, WindowID(serverID: 2)))
+        m.parkCursor(on: .window(section: "ws:0", WindowID(serverID: 2)))
         m.liftCursor()
         m.aimDrag(1)
         let commit = m.commitDrag()
-        XCTAssertEqual(commit?.0.sourceID, .window(group: 0, WindowID(serverID: 2)))
+        XCTAssertEqual(commit?.0.sourceID, .window(section: "ws:0", WindowID(serverID: 2)))
         XCTAssertFalse(m.isKbDragging, "commit clears the lift")
+    }
+
+    /// The pointer can reorder the sections while a keyboard lift is up. The
+    /// aim stays on the section the band showed, not on its index.
+    func testAimStaysOnItsSectionWhenTheSectionsAreReordered() {
+        let m = vm(ladder)
+        let w1 = TreeItemID.window(section: "ws:0", WindowID(serverID: 1))
+        m.parkCursor(on: w1)
+        m.liftCursor()
+        m.aimDrag(1)
+        m.apply(sections: [ladder[2], ladder[0], ladder[1]])
+        XCTAssertEqual(m.kbDragSource, w1)
+        XCTAssertEqual(m.commitDrag()?.1.placement, .onto(id: .header("ws:1")))
     }
 
     func testHeaderLiftKeepsTheGapLadder() {

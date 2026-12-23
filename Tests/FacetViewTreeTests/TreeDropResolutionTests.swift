@@ -52,7 +52,7 @@ final class TreeDropResolutionTests: XCTestCase {
     /// rejecting it here removes the promise as well as the no-op.
     func testChunkOverAWindowGapIsRejected() {
         let r = resolveTreeDrop(drag(.header("ws:0")),
-                                between(.window(group: 1, WindowID(serverID: 2))),
+                                between(.window(section: "ws:1", WindowID(serverID: 2))),
                                 sections: twoSections(), sectionMode: true,
                                 isolateDesktop: false)
         XCTAssertNil(r)
@@ -79,20 +79,34 @@ final class TreeDropResolutionTests: XCTestCase {
     // MARK: window moves
 
     func testWindowOntoARowInAnotherSectionResolves() {
-        let r = resolveTreeDrop(drag(.window(group: 0, WindowID(serverID: 1))),
-                                onto(.window(group: 1, WindowID(serverID: 2))),
+        let r = resolveTreeDrop(drag(.window(section: "ws:0", WindowID(serverID: 1))),
+                                onto(.window(section: "ws:1", WindowID(serverID: 2))),
                                 sections: twoSections(), sectionMode: true,
                                 isolateDesktop: false)
         XCTAssertEqual(r, .window(id: WindowID(serverID: 1), from: 0, to: 1))
     }
 
-    /// A refresh that puts a section above these two renumbers both. A window
-    /// id from before it names the old ordinal, which is another section now.
-    func testIdsFromBeforeARefreshAreRejected() {
+    /// A refresh that puts a section above these two moves both down. A window
+    /// id from before it still names its section.
+    func testIdsFromBeforeASectionAppearedAboveResolve() {
         let refreshed = [sec("ws:9", .workspace, [win(9, "Notes")], src: 9)] + twoSections()
-        let stale = TreeItemID.window(group: 0, WindowID(serverID: 1))
-        let safari = TreeItemID.window(group: 1, WindowID(serverID: 1))
-        let terminal = TreeItemID.window(group: 2, WindowID(serverID: 2))
+        for sectionMode in [true, false] {
+            let r = resolveTreeDrop(drag(.window(section: "ws:0", WindowID(serverID: 1))),
+                                    onto(.window(section: "ws:1", WindowID(serverID: 2))),
+                                    sections: refreshed, sectionMode: sectionMode,
+                                    isolateDesktop: false)
+            XCTAssertEqual(r, .window(id: WindowID(serverID: 1), from: 1, to: 2))
+        }
+    }
+
+    /// The window left the section its id names (a refresh landed mid-drag).
+    func testIdsOfAWindowThatLeftItsSectionAreRejected() {
+        let refreshed = [sec("ws:0", .workspace, [], src: 0),
+                         sec("ws:1", .workspace, [win(1, "Safari")], src: 1),
+                         sec("ws:2", .workspace, [win(2, "Terminal")], src: 2)]
+        let stale = TreeItemID.window(section: "ws:0", WindowID(serverID: 1))
+        let safari = TreeItemID.window(section: "ws:1", WindowID(serverID: 1))
+        let terminal = TreeItemID.window(section: "ws:2", WindowID(serverID: 2))
         for sectionMode in [true, false] {
             func resolve(_ s: TreeItemID, _ t: ListCore.DropTarget<TreeItemID>) -> TreeDropResolution? {
                 resolveTreeDrop(drag(s), t, sections: refreshed,
@@ -107,7 +121,7 @@ final class TreeDropResolutionTests: XCTestCase {
     }
 
     func testWindowOntoItsOwnSectionIsRejected() {
-        let r = resolveTreeDrop(drag(.window(group: 0, WindowID(serverID: 1))),
+        let r = resolveTreeDrop(drag(.window(section: "ws:0", WindowID(serverID: 1))),
                                 onto(.header("ws:0")),
                                 sections: twoSections(), sectionMode: true,
                                 isolateDesktop: false)
@@ -118,8 +132,8 @@ final class TreeDropResolutionTests: XCTestCase {
     func testWindowDraggedOutOfAHoldingSectionIsRejected() {
         let secs = [sec("iso:matched", .matched, [win(1, "Safari")], src: nil),
                     sec("iso:holding", .holding, [win(2, "Terminal")], src: nil)]
-        let r = resolveTreeDrop(drag(.window(group: 1, WindowID(serverID: 2))),
-                                onto(.window(group: 0, WindowID(serverID: 1))),
+        let r = resolveTreeDrop(drag(.window(section: "iso:holding", WindowID(serverID: 2))),
+                                onto(.window(section: "iso:matched", WindowID(serverID: 1))),
                                 sections: secs, sectionMode: true, isolateDesktop: true)
         XCTAssertNil(r)
     }
@@ -128,8 +142,8 @@ final class TreeDropResolutionTests: XCTestCase {
     func testWindowDroppedIntoAHoldingSectionIsRejected() {
         let secs = [sec("iso:matched", .matched, [win(1, "Safari")], src: nil),
                     sec("iso:holding", .holding, [win(2, "Terminal")], src: nil)]
-        let r = resolveTreeDrop(drag(.window(group: 0, WindowID(serverID: 1))),
-                                onto(.window(group: 1, WindowID(serverID: 2))),
+        let r = resolveTreeDrop(drag(.window(section: "iso:matched", WindowID(serverID: 1))),
+                                onto(.window(section: "iso:holding", WindowID(serverID: 2))),
                                 sections: secs, sectionMode: true, isolateDesktop: true)
         XCTAssertNil(r)
     }
@@ -139,8 +153,8 @@ final class TreeDropResolutionTests: XCTestCase {
     func testDegradeDestinationWithoutAWorkspaceIndexIsRejected() {
         let secs = [sec("ws:0", .workspace, [win(1, "Safari")], src: 0),
                     sec("orphan", .workspace, [win(2, "Terminal")], src: nil)]
-        let r = resolveTreeDrop(drag(.window(group: 0, WindowID(serverID: 1))),
-                                onto(.window(group: 1, WindowID(serverID: 2))),
+        let r = resolveTreeDrop(drag(.window(section: "ws:0", WindowID(serverID: 1))),
+                                onto(.window(section: "orphan", WindowID(serverID: 2))),
                                 sections: secs, sectionMode: false,
                                 isolateDesktop: false)
         XCTAssertNil(r)
@@ -154,7 +168,7 @@ final class TreeDropResolutionTests: XCTestCase {
     /// below the tree became a real move (measured: docY 145…175 committed
     /// into the last section).
     func testWindowToTheEndGapAborts() {
-        let r = resolveTreeDrop(drag(.window(group: 0, WindowID(serverID: 1))),
+        let r = resolveTreeDrop(drag(.window(section: "ws:0", WindowID(serverID: 1))),
                                 between(nil),
                                 sections: twoSections(), sectionMode: true,
                                 isolateDesktop: false)
@@ -165,7 +179,7 @@ final class TreeDropResolutionTests: XCTestCase {
     /// the first section). An interior header's gap still targets the
     /// previous section — see the test below.
     func testWindowAboveTheFirstHeaderAborts() {
-        let r = resolveTreeDrop(drag(.window(group: 1, WindowID(serverID: 2))),
+        let r = resolveTreeDrop(drag(.window(section: "ws:1", WindowID(serverID: 2))),
                                 between(.header("ws:0")),
                                 sections: twoSections(), sectionMode: true,
                                 isolateDesktop: false)
@@ -206,11 +220,11 @@ final class TreeDropResolutionTests: XCTestCase {
 
     /// The degrade path shares the `.window` branch — same escape bands.
     func testDegradeWindowEscapeBandsAbort() {
-        XCTAssertNil(resolveTreeDrop(drag(.window(group: 0, WindowID(serverID: 1))),
+        XCTAssertNil(resolveTreeDrop(drag(.window(section: "ws:0", WindowID(serverID: 1))),
                                      between(nil),
                                      sections: twoSections(), sectionMode: false,
                                      isolateDesktop: false))
-        XCTAssertNil(resolveTreeDrop(drag(.window(group: 1, WindowID(serverID: 2))),
+        XCTAssertNil(resolveTreeDrop(drag(.window(section: "ws:1", WindowID(serverID: 2))),
                                      between(.header("ws:0")),
                                      sections: twoSections(), sectionMode: false,
                                      isolateDesktop: false))
@@ -220,7 +234,7 @@ final class TreeDropResolutionTests: XCTestCase {
     /// no sections; this is where the tree's meaning is applied).
     func testBetweenAboveAHeaderTargetsThePreviousSection() {
         let secs = twoSections() + [sec("ws:2", .workspace, [win(3, "Notes")], src: 2)]
-        let r = resolveTreeDrop(drag(.window(group: 2, WindowID(serverID: 3))),
+        let r = resolveTreeDrop(drag(.window(section: "ws:2", WindowID(serverID: 3))),
                                 between(.header("ws:1")),
                                 sections: secs, sectionMode: true,
                                 isolateDesktop: false)
@@ -239,7 +253,7 @@ final class TreeDropResolutionTests: XCTestCase {
     ///
     /// bite-exempt: pins behaviour the retired AppKit tree defined, not a fix
     func testWindowOntoAnotherSectionsHeaderMoves() {
-        let r = resolveTreeDrop(drag(.window(group: 0, WindowID(serverID: 1))),
+        let r = resolveTreeDrop(drag(.window(section: "ws:0", WindowID(serverID: 1))),
                                 onto(.header("ws:1")),
                                 sections: twoSections(), sectionMode: true,
                                 isolateDesktop: false)
@@ -252,8 +266,8 @@ final class TreeDropResolutionTests: XCTestCase {
     func testWindowIntoTheGapBetweenAnotherSectionsRowsMoves() {
         let secs = [sec("ws:0", .workspace, [win(1, "Safari")], src: 0),
                     sec("ws:1", .workspace, [win(2, "Terminal"), win(3, "Notes")], src: 1)]
-        let r = resolveTreeDrop(drag(.window(group: 0, WindowID(serverID: 1))),
-                                between(.window(group: 1, WindowID(serverID: 3))),
+        let r = resolveTreeDrop(drag(.window(section: "ws:0", WindowID(serverID: 1))),
+                                between(.window(section: "ws:1", WindowID(serverID: 3))),
                                 sections: secs, sectionMode: true,
                                 isolateDesktop: false)
         XCTAssertEqual(r, .window(id: WindowID(serverID: 1), from: 0, to: 1))
@@ -263,8 +277,8 @@ final class TreeDropResolutionTests: XCTestCase {
     ///
     /// bite-exempt: pins behaviour the retired AppKit tree defined, not a fix
     func testDegradeWindowOntoAnotherWorkspacesRowMoves() {
-        let r = resolveTreeDrop(drag(.window(group: 1, WindowID(serverID: 2))),
-                                onto(.window(group: 0, WindowID(serverID: 1))),
+        let r = resolveTreeDrop(drag(.window(section: "ws:1", WindowID(serverID: 2))),
+                                onto(.window(section: "ws:0", WindowID(serverID: 1))),
                                 sections: twoSections(), sectionMode: false,
                                 isolateDesktop: false)
         XCTAssertEqual(r, .window(id: WindowID(serverID: 2), from: 1, to: 0))

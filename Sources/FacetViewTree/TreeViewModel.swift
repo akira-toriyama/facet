@@ -120,12 +120,10 @@ public final class TreeViewModel {
                 s.sectionType == .workspace && effActive != nil
                     && s.sourceWorkspaceIndex == effActive
             })
-        // The EMITTED sections, aligned with the rows' group ordinals (the
-        // same zero-match drop buildTreeRows walks). Hosts resolve a
-        // TreeItemID's group against THIS array — never against their own
-        // section list, whose indices diverge from emitted ordinals the
-        // moment a query drops a section (the t-tsxg facet-3 ordinal bug,
-        // fixed at the root here).
+        // The EMITTED sections (the same zero-match drop buildTreeRows walks).
+        // A `TreeDropResolution` ordinal indexes THIS array — never the host's
+        // own section list, whose positions differ the moment a query drops a
+        // section (the t-tsxg facet-3 ordinal bug).
         renderedSections = sections.filter { s in
             query.isEmpty || s.windows.contains { matches(query, $0, titleOverride) }
         }
@@ -182,16 +180,14 @@ public final class TreeViewModel {
     /// focused window keeps the fill (they are the only sections shown there).
     private func focusedRowID(sections: [ProjectedSection],
                               activeWorkspaceIndex: Int?) -> TreeItemID? {
-        var group = 0
         for s in sections {
-            let wins = s.windows.filter { matches(query, $0, titleOverride) }
-            if !query.isEmpty && wins.isEmpty { continue }   // mirror buildTreeRows' group numbering
             let active = s.sourceWorkspaceIndex == nil
                 || s.sourceWorkspaceIndex == activeWorkspaceIndex
-            if active, let w = wins.first(where: { $0.isFocused }) {
-                return .window(group: group, w.id)
+            if active, let w = s.windows.first(where: {
+                $0.isFocused && matches(query, $0, titleOverride)
+            }) {
+                return .window(section: s.id, w.id)
             }
-            group += 1
         }
         return nil
     }
@@ -262,31 +258,23 @@ public final class TreeViewModel {
         highlight = ids[min(max(pos + delta, 0), ids.count - 1)]
     }
 
-    /// Jump to the prev/next render group: its first window, else its header
-    /// (empty group). Group ordinals ARE the header
-    /// order: `buildTreeRows` numbers emitted sections 0…n in row order.
+    /// Jump to the prev/next rendered section: its first window, else its
+    /// header (empty section).
     public func jumpSection(_ delta: Int) {
         let headerIDs: [TreeItemID] = rows.compactMap {
             if case .header = $0.kind { return $0.id }
             return nil
         }
         guard !headerIDs.isEmpty else { return }
-        let curGroup: Int? = {
-            switch highlight {
-            case .window(let g, _): return g
-            case .header: return headerIDs.firstIndex { $0 == highlight }
-            case nil: return nil
-            }
-        }()
-        let g = min(max((curGroup ?? 0) + delta, 0), headerIDs.count - 1)
-        if let firstWin = rows.first(where: {
-            if case .window(let rg, _) = $0.id { return rg == g }
+        let current = highlight.flatMap { h in
+            headerIDs.firstIndex { $0.sectionID == h.sectionID }
+        } ?? 0
+        let target = headerIDs[min(max(current + delta, 0), headerIDs.count - 1)]
+        let firstWindow = rows.first {
+            if case .window(let sid, _) = $0.id { return sid == target.sectionID }
             return false
-        }) {
-            highlight = firstWin.id
-        } else {
-            highlight = headerIDs[g]
         }
+        highlight = firstWindow?.id ?? target
     }
 
     /// The row the cursor is on — Enter's commit target.
@@ -340,8 +328,8 @@ public final class TreeViewModel {
     /// `dragSourceValidator` and its click / Enter guard all ask here, and it
     /// asks the pure `isHoldingSection` about the rendered sections.
     public func isHoldingRow(_ id: TreeItemID) -> Bool {
-        guard case .window(let g, _) = id else { return false }
-        return isHoldingSection(renderedSections, group: g)
+        guard case .window(let sid, _) = id else { return false }
+        return isHoldingSection(renderedSections, id: sid)
     }
 
     /// The chunk + aim ladder + start index a lift of `id` uses — shared by
@@ -352,24 +340,16 @@ public final class TreeViewModel {
     /// commit then dropped).
     private func liftPlan(for h: TreeItemID)
         -> ([TreeItemID], [ListCore.DropTarget<TreeItemID>], Int) {
-        if case .header = h {
-            if sectionMode {
-                let chunk = chunkMemberIDs(forHeader: h, rows: visibleAsRows)
-                let aim = dragCandidates(source: h, rows: visibleAsRows,
-                                         mode: .both, chunkIDs: chunk,
-                                         validate: kbValidate)
-                return (chunk, aim, 0)
-            }
-            // Degrade: the header lifts ALONE and walks the per-workspace
-            // ladder — commit = workspace-content swap.
-            let (aim, start) = sectionLadderAim(
-                ownGroup: sectionOrdinal(of: h, in: renderedSections) ?? 0)
-            return ([], aim, start)
+        if case .header = h, sectionMode {
+            let chunk = chunkMemberIDs(forHeader: h, rows: visibleAsRows)
+            let aim = dragCandidates(source: h, rows: visibleAsRows,
+                                     mode: .both, chunkIDs: chunk,
+                                     validate: kbValidate)
+            return (chunk, aim, 0)
         }
-        let (aim, start) = sectionLadderAim(ownGroup: {
-            if case .window(let g, _) = h { return g }
-            return 0
-        }())
+        // A window (commit = move), or a header in the degrade, which lifts
+        // ALONE and walks the per-workspace ladder (commit = content swap).
+        let (aim, start) = sectionLadderAim(ownSection: h.sectionID)
         return ([], aim, start)
     }
 
@@ -390,13 +370,12 @@ public final class TreeViewModel {
     /// `dropBand` covers it), so the affordance reads "lands in THAT
     /// section" — section-granular, like the commit. Shared by the window
     /// lift (move) and the degrade header lift (swap).
-    private func sectionLadderAim(ownGroup g: Int)
+    private func sectionLadderAim(ownSection own: String)
         -> ([ListCore.DropTarget<TreeItemID>], Int) {
         var aim: [ListCore.DropTarget<TreeItemID>] = []
         var start = 0
-        for (k, sec) in renderedSections.enumerated()
-        where sec.sourceWorkspaceIndex != nil {
-            if k == g { start = aim.count }
+        for sec in renderedSections where sec.sourceWorkspaceIndex != nil {
+            if sec.id == own { start = aim.count }
             aim.append(ListCore.DropTarget(placement: .onto(id: .header(sec.id))))
         }
         return (aim, start)
@@ -438,18 +417,24 @@ public final class TreeViewModel {
 
     /// Keep a lift honest across the 2 s refresh (`apply`): the AppKit tree's
     /// lift survived reconciles, so this one does too — re-derive the chunk +
-    /// candidates against the NEW rows, clamp the aim, and only a vanished
-    /// source cancels.
+    /// candidates against the NEW rows, keep the aim on the target it had (a
+    /// reorder of the sections shifts the indices), and only a vanished source
+    /// cancels.
     private func reconcileKbDrag(_ ids: Set<TreeItemID>) {
         guard let s = kbDragSource else { return }
         guard ids.contains(s) else { cancelDrag(); return }
+        let aimed = kbDragAim.indices.contains(kbDragAimIndex)
+            ? kbDragAim[kbDragAimIndex] : nil
         // Same plan the lift built — re-derived against the refreshed
-        // sections (the aim INDEX is preserved via the clamp below).
+        // sections.
         let (chunk, aim, _) = liftPlan(for: s)
         kbDragChunk = chunk
         kbDragAim = aim
         if kbDragAim.isEmpty { cancelDrag() }
-        else { kbDragAimIndex = min(kbDragAimIndex, kbDragAim.count - 1) }
+        else {
+            kbDragAimIndex = kbDragAim.firstIndex { $0 == aimed }
+                ?? min(kbDragAimIndex, kbDragAim.count - 1)
+        }
     }
 
     /// The cursor row's spec (the `m`-menu needs its kind/pid), or nil.
@@ -480,12 +465,7 @@ public final class TreeViewModel {
     public func sectionMemberIDs(ordinal: Int) -> [TreeItemID] {
         guard ordinal >= 0, ordinal < renderedSections.count else { return [] }
         let sid = renderedSections[ordinal].id
-        return rows.compactMap { r in
-            switch r.id {
-            case .header(let s): return s == sid ? r.id : nil
-            case .window(let g, _): return g == ordinal ? r.id : nil
-            }
-        }
+        return rows.map(\.id).filter { $0.sectionID == sid }
     }
 
     /// Content-space offset (y-down from the tree's top) of the row's TOP —

@@ -110,16 +110,15 @@ public func resolveTreeDrop(
     }
 }
 
-/// The section a row id names in `secs`, or nil when that row is not there.
-/// A window id carries the ordinal its section had when the row was built, and
-/// the list can hand back an id from before the last refresh: the ordinal then
-/// names another section, so the window itself has to be in it (t-dgm2).
+/// The position in `secs` of the section a row id names, or nil when that row
+/// is not there. The list can hand back an id from before the last refresh, and
+/// the window may have left the section since, so the window itself has to be in
+/// it (t-dgm2).
 func sectionOrdinal(of id: TreeItemID, in secs: [ProjectedSection]) -> Int? {
-    switch id {
-    case .header(let sid): return secs.firstIndex { $0.id == sid }
-    case .window(let g, let wid):
-        return secs.indices.contains(g) && secs[g].windows.contains { $0.id == wid } ? g : nil
-    }
+    guard let g = secs.firstIndex(where: { $0.id == id.sectionID }) else { return nil }
+    if case .window(_, let wid) = id,
+       !secs[g].windows.contains(where: { $0.id == wid }) { return nil }
+    return g
 }
 
 /// The section ordinal a placement lands in: `.onto` a row → that row's

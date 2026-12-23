@@ -4,12 +4,12 @@ import FacetView
 @testable import FacetViewTree
 
 final class BuildTreeRowsTests: XCTestCase {
-    func testCompositeIDDistinguishesSameWindowInTwoGroups() {
+    func testCompositeIDDistinguishesSameWindowInTwoSections() {
         let wid = WindowID(serverID: 42)
-        let a = TreeItemID.window(group: 0, wid)
-        let b = TreeItemID.window(group: 1, wid)
+        let a = TreeItemID.window(section: "ws:0", wid)
+        let b = TreeItemID.window(section: "ws:1", wid)
         XCTAssertNotEqual(a, b)                       // same window, two sections
-        XCTAssertEqual(a, .window(group: 0, wid))     // stable
+        XCTAssertEqual(a, .window(section: "ws:0", wid))     // stable
         XCTAssertNotEqual(TreeItemID.header("ws:0"), .header("ws:1"))
     }
 }
@@ -39,19 +39,19 @@ extension BuildTreeRowsTests {
         XCTAssertEqual(rows[0].id, .header("ws:0"))
         XCTAssertEqual(rows[0].primary, "workspace · 1 (1)")
         guard case .window(pid: 1) = rows[1].kind else { return XCTFail() }
-        XCTAssertEqual(rows[1].id, .window(group: 0, WindowID(serverID: 1)))
+        XCTAssertEqual(rows[1].id, .window(section: "ws:0", WindowID(serverID: 1)))
         XCTAssertEqual(rows[1].primary, "Safari")
         XCTAssertEqual(rows[1].secondary, "GitHub")
     }
 
-    func testGroupOrdinalIncrementsPerSection() {
+    func testWindowIDNamesItsSection() {
         let w = win(1, "Safari", "GitHub")
         let rows = buildTreeRows(sections: [
             sec("ws:0", "1", .workspace, [w], src: 0),
             sec("section:0:dev", "dev", .matched, [w], src: nil),   // same window, lens
         ], query: "")
-        XCTAssertEqual(rows[1].id, .window(group: 0, WindowID(serverID: 1)))
-        XCTAssertEqual(rows[3].id, .window(group: 1, WindowID(serverID: 1)))
+        XCTAssertEqual(rows[1].id, .window(section: "ws:0", WindowID(serverID: 1)))
+        XCTAssertEqual(rows[3].id, .window(section: "section:0:dev", WindowID(serverID: 1)))
     }
 
     func testFuzzyFilterDropsNonMatchesAndEmptySections() {

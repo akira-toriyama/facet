@@ -60,12 +60,12 @@ final class TreeRestoreTests: XCTestCase {
                                        isolateDesktop: false),
                        .swap(from: 0, to: 2))
         XCTAssertEqual(resolveTreeDrop(ctx(.header("ws:0")),
-                                       onto(.window(group: 2, WindowID(serverID: 3))),
+                                       onto(.window(section: "ws:2", WindowID(serverID: 3))),
                                        sections: secs, sectionMode: false,
                                        isolateDesktop: false),
                        .swap(from: 0, to: 2))
         let gapInside = ListCore.DropTarget<TreeItemID>(
-            placement: .between(beforeID: .window(group: 2, WindowID(serverID: 3))))
+            placement: .between(beforeID: .window(section: "ws:2", WindowID(serverID: 3))))
         XCTAssertEqual(resolveTreeDrop(ctx(.header("ws:0")), gapInside,
                                        sections: secs, sectionMode: false,
                                        isolateDesktop: false),
@@ -74,7 +74,7 @@ final class TreeRestoreTests: XCTestCase {
 
     func testDegradeHeaderOntoItsOwnSectionIsRefused() {
         XCTAssertNil(resolveTreeDrop(ctx(.header("ws:0")),
-                                     onto(.window(group: 0, WindowID(serverID: 1))),
+                                     onto(.window(section: "ws:0", WindowID(serverID: 1))),
                                      sections: ladder, sectionMode: false,
                                      isolateDesktop: false))
     }
@@ -114,9 +114,9 @@ final class TreeRestoreTests: XCTestCase {
 
     func testHoldingRowNeverLifts() {
         let m = vm(isolate, isolateDesktop: true)
-        let holding = TreeItemID.window(group: 1, WindowID(serverID: 2))
+        let holding = TreeItemID.window(section: "holding:1", WindowID(serverID: 2))
         XCTAssertTrue(m.isHoldingRow(holding))
-        XCTAssertFalse(m.isHoldingRow(.window(group: 0, WindowID(serverID: 1))))
+        XCTAssertFalse(m.isHoldingRow(.window(section: "section:0:dev", WindowID(serverID: 1))))
         m.parkCursor(on: holding)
         m.liftCursor()
         XCTAssertFalse(m.isKbDragging, "a holding row is not a drag source")
@@ -128,14 +128,14 @@ final class TreeRestoreTests: XCTestCase {
         let m = vm(ladder, sectionMode: true)
         XCTAssertEqual(m.dragChunkMembers(for: .header("ws:0")),
                        [.header("ws:0"),
-                        .window(group: 0, WindowID(serverID: 1)),
-                        .window(group: 0, WindowID(serverID: 2))],
+                        .window(section: "ws:0", WindowID(serverID: 1)),
+                        .window(section: "ws:0", WindowID(serverID: 2))],
                        "section mode: a header drags its whole section (reorder)")
         m.apply(sections: ladder, sectionMode: false)
         XCTAssertEqual(m.dragChunkMembers(for: .header("ws:0")), [],
                        "degrade: the header lifts alone (swap aims .onto)")
         XCTAssertEqual(m.dragChunkMembers(
-                           for: .window(group: 0, WindowID(serverID: 1))), [],
+                           for: .window(section: "ws:0", WindowID(serverID: 1))), [],
                        "a window row always travels alone")
     }
 
@@ -145,23 +145,42 @@ final class TreeRestoreTests: XCTestCase {
         let m = vm(ladder)
         XCTAssertEqual(m.sectionMemberIDs(ordinal: 0),
                        [.header("ws:0"),
-                        .window(group: 0, WindowID(serverID: 1)),
-                        .window(group: 0, WindowID(serverID: 2))])
+                        .window(section: "ws:0", WindowID(serverID: 1)),
+                        .window(section: "ws:0", WindowID(serverID: 2))])
         XCTAssertEqual(m.sectionMemberIDs(ordinal: 1), [.header("ws:1")])
         XCTAssertEqual(m.sectionMemberIDs(ordinal: 9), [])
+    }
+
+    /// A filter drops a section, so the positions in `renderedSections` are not
+    /// the ones in the tree's input: the drop and its band name the section the
+    /// user sees.
+    func testADropUnderAFilterLandsInTheSectionOnScreen() {
+        let m = vm([sec("ws:0", "1", .workspace, [win(1, "Safari", "GitHub")], src: 0),
+                    sec("ws:1", "2", .workspace, [win(2, "Mail", "Inbox")], src: 1),
+                    sec("ws:2", "3", .workspace, [win(3, "Mail", "Sent")], src: 2)])
+        m.setQuery("mail")
+        let w2 = TreeItemID.window(section: "ws:1", WindowID(serverID: 2))
+        let w3 = TreeItemID.window(section: "ws:2", WindowID(serverID: 3))
+        guard case .window(_, let from, let to) = resolveTreeDrop(
+            ctx(w2), onto(w3), sections: m.renderedSections,
+            sectionMode: true, isolateDesktop: false)
+        else { return XCTFail("the drop is refused") }
+        XCTAssertEqual(m.renderedSections[from].id, "ws:1")
+        XCTAssertEqual(m.renderedSections[to].id, "ws:2")
+        XCTAssertEqual(m.sectionMemberIDs(ordinal: to), [.header("ws:2"), w3])
     }
 
     // MARK: - M12: the cursor re-anchors when its row vanishes
 
     func testCursorReanchorsAtTheVanishedRowsPosition() {
         let m = vm(ladder)
-        let w1 = TreeItemID.window(group: 0, WindowID(serverID: 1))
+        let w1 = TreeItemID.window(section: "ws:0", WindowID(serverID: 1))
         m.parkCursor(on: w1)                        // row index 1
         var gone = ladder
         gone[0] = sec("ws:0", "1", .workspace,
                       [win(2, "Terminal", "zsh")], src: 0)   // w1 closed
         m.apply(sections: gone)
-        XCTAssertEqual(m.highlight, .window(group: 0, WindowID(serverID: 2)),
+        XCTAssertEqual(m.highlight, .window(section: "ws:0", WindowID(serverID: 2)),
                        "the row that slid into the vanished slot takes the cursor")
     }
 
@@ -210,14 +229,14 @@ final class TreeRestoreTests: XCTestCase {
                            [win(1, "Safari", "G", focused: true),
                             win(2, "Terminal", "z")], src: 0)]
         let m = vm(focused, active: 0)
-        let w1 = TreeItemID.window(group: 0, WindowID(serverID: 1))
+        let w1 = TreeItemID.window(section: "ws:0", WindowID(serverID: 1))
         XCTAssertEqual(m.listItems.first { $0.id == w1 }?.isEmphasized, true,
                        "the focused window keeps its accent-semibold mark (L4)")
         XCTAssertEqual(m.listItems.first {
-            $0.id == .window(group: 0, WindowID(serverID: 2))
+            $0.id == .window(section: "ws:0", WindowID(serverID: 2))
         }?.isEmphasized, false)
         // The claim moves — the emphasis follows without a projection.
-        let w2 = TreeItemID.window(group: 0, WindowID(serverID: 2))
+        let w2 = TreeItemID.window(section: "ws:0", WindowID(serverID: 2))
         m.setOptimistic(w2)
         XCTAssertEqual(m.listItems.first { $0.id == w2 }?.isEmphasized, true)
         XCTAssertEqual(m.listItems.first { $0.id == w1 }?.isEmphasized, false)
@@ -228,10 +247,10 @@ final class TreeRestoreTests: XCTestCase {
                         [win(1, "Safari", "G", onscreen: false),
                          win(2, "Terminal", "z")], src: 0)])
         XCTAssertEqual(m.listItems.first {
-            $0.id == .window(group: 0, WindowID(serverID: 1))
+            $0.id == .window(section: "ws:0", WindowID(serverID: 1))
         }?.isDimmed, true, "hidden (Cmd+H'd) rows read faded — M10")
         XCTAssertEqual(m.listItems.first {
-            $0.id == .window(group: 0, WindowID(serverID: 2))
+            $0.id == .window(section: "ws:0", WindowID(serverID: 2))
         }?.isDimmed, false)
     }
 
