@@ -28,7 +28,7 @@ extension FacetApp {
             case "--status": return .ok(try StatusSnapshot.read(from: statusPath).render())
             case "--tags":
                 return .ok(try json(TagQueryEntry.inUse(in: WindowQuery.read(from: windowsPath))))
-            case "--windows": 
+            case "--windows":
                 return try windowsOutcome(path: windowsPath, filter: filter, configPath: configPath)
             default: preconditionFailure("facet: `query \(verb)` reads nothing")
             }

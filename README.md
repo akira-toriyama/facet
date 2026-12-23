@@ -455,26 +455,18 @@ Frequently-touched keys:
   else unnamed and shown by its 1-based index); `layout` is an optional
   layout seed; the count of these is that desktop's workspace count. A
   window's membership changes only by drag or `facet window --move-to N`.
-  **`unassigned = true` — the "lost & found" receptacle — is a RETIRED
-  key**, so if your config still has one (the old template called it
-  *Recommended!!*), **delete that section block; you lose nothing.** Every
-  managed window is in exactly one workspace, and nothing in facet could
-  ever put a window in the receptacle — it rendered a section that could
-  only ever be empty. A leftover row is not quietly ignored: the whole
-  section is **DROPPED, loudly** (`facet config --validate` says so and
-  exits 1) rather than becoming an ordinary workspace cell — that would
-  hand you an extra workspace and change your layout in silence.
-  (There is no section `type` any more either — a saved cross-workspace filter is
-  now a whole **isolate desktop**, `[desktop.N] type = "isolate"` below; a stray
-  `type` / `match` / `apply` on a section is ignored on load and flagged by
-  `config --validate`.) `facet workspace --rename` overrides a label at
+  A section has no other key: any other one is ignored on load, the row
+  stays a workspace, and `config --validate` reports the key and exits 1.
+  To filter windows across workspaces, make the whole desktop an **isolate
+  desktop** (`[desktop.N] type = "isolate"`, below).
+  `facet workspace --rename` overrides a label at
   runtime. Two modes: **no** `[[desktop.N.section]]` anywhere → every mac
   desktop gets the default workspaces automatically; **any** present →
   **opt-in**: facet manages only the mac desktops that have a section
   block; a mac desktop without one is left untouched (windows as-is, panel
   hidden there). **A block facet cannot decode does not hand the other
-  desktops back**: if every declared block is dropped (a stale
-  `[[desktop.N.tab]]`, one typo'd `[desktop.N]`), facet manages **nothing**
+  desktops back**: if every declared block is dropped (say, the only
+  `[desktop.N]` has a typo in its `type`), facet manages **nothing**
   and tells you why — run `facet config --validate`. Being opt-in is what
   you *wrote*, not what survived; a broken block must never promote facet
   to seizing desktops you never gave it. All three views render the same section list, with exactly
@@ -622,16 +614,16 @@ facet query --tags                # every tag in use, sorted by name, with
                                   # so a hidden window and one on another mac
                                   # desktop count. [] until a window is tagged
 
-# Config — the STRICT counterpart to the lenient loader. It answers "what will
+# Config — it loads the file the way the server does and answers "what will
 # facet actually DO with this file?", so it reports BOTH what breaks the schema
-# (wrong type / bad enum / out-of-range / unknown key or table / a `[[rule]]`
+# (wrong type / unknown name / out-of-range / unknown key or table / a `[[rule]]`
 # with no apply key / an `[[exclude]]` with no constraint) AND what facet throws
 # AWAY although the schema allows it: an `[desktop.N] type = "isolate"` with no
 # `match`, a `match` that names an alias you never defined. The schema is the one
 # that powers editor completion, so the editor (taplo) marks the same violations.
 # CI-friendly exit codes: 0 valid, 1 violation, dropped block or unparseable
-# TOML. WARNINGS print but never fail the check: a layout name facet does not
-# know, a partial `[tree]` geometry, a key that does nothing where it stands.
+# TOML. WARNINGS print but never fail the check: a partial `[tree]` geometry, a
+# key that does nothing where it stands, a filter field facet does not have.
 facet config --validate           # lint the config file
 
 # Server controls

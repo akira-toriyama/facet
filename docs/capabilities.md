@@ -269,9 +269,9 @@ that starts with such a file manages no mac desktop until the file is fixed.
 | `[desktop.N]` | `type` (`workspace` / `isolate`, required), `label`, `match`, `layout`, `show-non-matching` | | |
 | `[[desktop.N.section]]` | `label`, `layout` | | |
 
-Retired keys that must stay loud errors (never silent): `type = "lens"` (reported
-like any unknown type, with the list of types), `unassigned` on a section,
-`[[desktop.N.tab]]`.
+A key, table or name that facet does not have must stay a loud error (never
+silent). That includes three that earlier versions had: `type = "lens"` (reported
+with the list of types), `unassigned` on a section, `[[desktop.N.tab]]`.
 
 A `[desktop.N]` table that has keys but no `type`, or is `isolate` without
 `match`, is dropped together with its `[[desktop.N.section]]` rows.
