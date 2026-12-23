@@ -19,6 +19,9 @@ public struct TreeContentView: View {
     var onDrop: (ListCore.DragContext<TreeItemID>,
                  ListCore.DropTarget<TreeItemID>) -> Void = { _, _ in }
     var onRowRects: ([TreeItemID: CGRect]) -> Void = { _ in }
+    /// Right-click on a row or a header (sill's `onSecondaryClick`), at a point in
+    /// AppKit screen coordinates. Works on a passive panel.
+    var onSecondaryClick: (TreeItemID, CGPoint) -> Void = { _, _ in }
     /// Host pre-validation (sill's `dropTargetValidator`): the SAME rule set the
     /// commit uses, so a placement the host would refuse draws no affordance and
     /// joins no keyboard aim. Default accepts everything (the pre-wiring
@@ -38,7 +41,7 @@ public struct TreeContentView: View {
     /// commits (window move / workspace swap); `[]` keeps the line/ring.
     var dropBand: (ListCore.DropTarget<TreeItemID>) -> [TreeItemID] = { _ in [] }
 
-    /// Public so `PanelHost` (FacetApp) can host this in an `NSHostingView`.
+    /// Public so `PanelHost` (FacetApp) can build the panel around it.
     /// Callbacks default to no-ops — the host wires real #66 activation
     /// (Task 12), the drop commits (facet-2), and hover-preview as they land.
     /// `onRowRects` streams the LIVE per-row viewport frames (scroll-true) —
@@ -50,6 +53,7 @@ public struct TreeContentView: View {
                 onDrop: @escaping (ListCore.DragContext<TreeItemID>,
                                    ListCore.DropTarget<TreeItemID>) -> Void = { _, _ in },
                 onRowRects: @escaping ([TreeItemID: CGRect]) -> Void = { _ in },
+                onSecondaryClick: @escaping (TreeItemID, CGPoint) -> Void = { _, _ in },
                 dropIsValid: @escaping (ListCore.DragContext<TreeItemID>,
                                         ListCore.DropTarget<TreeItemID>) -> Bool = { _, _ in true },
                 dragSourceIsValid: @escaping (TreeItemID) -> Bool = { _ in true },
@@ -61,6 +65,7 @@ public struct TreeContentView: View {
         self.onHover = onHover
         self.onDrop = onDrop
         self.onRowRects = onRowRects
+        self.onSecondaryClick = onSecondaryClick
         self.dropIsValid = dropIsValid
         self.dragSourceIsValid = dragSourceIsValid
         // The chunk rule lives on the model (it owns the rows + render mode);
@@ -85,6 +90,10 @@ public struct TreeContentView: View {
         // text stays reachable via the title tooltip below (ledger M6).
         style.horizontalContentScroll = false
         style.hosted = false
+        // The host drives the keyboard. A list that takes focus drew macOS's focus
+        // ring, a blue line under the "Desktop N" band, while the panel held key
+        // (seen in the capsule VM, 2026-12-23).
+        style.takesKeyboardFocus = false
         // facet-2: sill-native mouse DnD (drag gesture + ghost + insertion /
         // onto visuals). `.both` resolves onto-vs-between by row fraction;
         // what a header drag carries is the model's `dragChunkMembers` rule
@@ -118,5 +127,6 @@ public struct TreeContentView: View {
         .dragSourceValidator(dragSourceIsValid)
         .dragChunk(dragChunk)
         .dropBand(dropBand)
+        .onSecondaryClick(onSecondaryClick)
     }
 }

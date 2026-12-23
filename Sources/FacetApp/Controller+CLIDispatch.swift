@@ -352,11 +352,11 @@ extension Controller {
         // desktop): `apply()` keeps it up while the content stays the same
         // and lowers it on the first different content.
         loadingSkeleton.show(over: panelHost.treeVM.shownContent(
-            macDesktop: panelHost.handleOrdinal))
+            macDesktop: panelHost.chrome.ordinal))
         // Task 11: raise the host-side ghost over the SwiftUI tree; the panel
         // sizes to the skeleton's fixed shape (`autoContentHeight`) until the
         // next content-ready `apply()` lowers both again.
-        panelHost.setSkeletonVisible(true)
+        panelHost.chrome.skeletonVisible = true
         panelHost.layout()
         if !panelHost.isVisible { panelHost.show() }
         loadingTimer?.invalidate()

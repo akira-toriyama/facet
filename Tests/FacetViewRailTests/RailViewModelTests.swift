@@ -2,9 +2,9 @@
 // snapshot → cells derivation (one cell per workspace), the carousel
 // browse cursor (seed / wrap / re-centre), the host-driven keyboard model
 // (Tab slots / lifts / aim / commit), the three drag kinds with their
-// landing gates + refresh suppression, scroll accumulation, the commit
-// zoom funnel, and the `[border]` config mapping. Render behaviour is
-// VM territory; everything here is deterministic state.
+// landing gates + refresh suppression, scroll accumulation, and the commit
+// zoom funnel. Render behaviour is VM territory; everything here is
+// deterministic state.
 
 import Testing
 import AppKit
@@ -614,28 +614,5 @@ struct RailViewModelTests {
         #expect(vm.headerCellAt(CGPoint(x: hp.midX, y: hp.midY))?.id == "ws:1")
         // Outside the viewport nothing hits.
         #expect(vm.stripCellAt(CGPoint(x: 1, y: 1)) == nil)
-    }
-
-    // MARK: - Border mapping
-
-    @Test func borderConfigMapsToEffectAndBreathing() {
-        let vm = makeVM(workspaces: [ws(0, active: true)])
-        vm.applyBorder(effectName: "off", glow: true, width: 2,
-                       cycleSeconds: 6, cycleColors: false,
-                       minWidth: nil, maxWidth: nil)
-        #expect(vm.borderEffect == nil)
-        #expect(!vm.borderGlow)
-        vm.flashBorder()
-        #expect(vm.borderFlashToken == 0)         // no-op when off
-        vm.applyBorder(effectName: "neon", glow: true, width: 2,
-                       cycleSeconds: 6, cycleColors: true,
-                       minWidth: 1, maxWidth: 4)
-        #expect(vm.borderEffect != nil)
-        #expect(vm.borderGlow)
-        #expect(vm.borderLineWidth == 1)
-        #expect(vm.borderBreathTo == 4)
-        #expect(vm.borderCyclesColors)
-        vm.flashBorder()
-        #expect(vm.borderFlashToken == 1)
     }
 }

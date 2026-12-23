@@ -112,7 +112,7 @@ extension Controller {
         gridHosting = host
         // Screen-edge neon border for the overview + an entrance flash.
         applyBorderFromConfig()
-        vm.flashBorder()
+        vm.border.flash()
 
         // Kick off captures (snapshot-on-show). Cells paint app icons first
         // and progressively swap to real thumbnails as captures land.

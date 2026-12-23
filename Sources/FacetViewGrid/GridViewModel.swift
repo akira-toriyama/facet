@@ -21,7 +21,6 @@ import SwiftUI
 import FacetCore
 import FacetView
 import PaletteKit
-import Effects
 import ThemeKitUI
 
 // MARK: - View-facing value types
@@ -157,15 +156,8 @@ public final class GridViewModel {
         NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
     }
 
-    // MARK: Border (`[border]` — rendered by sill's AnimatedBorderView)
-
-    public private(set) var borderEffect: EffectSpec?
-    public private(set) var borderGlow = false
-    public private(set) var borderLineWidth: CGFloat = 1.5
-    public private(set) var borderBreathTo: CGFloat = 1.5
-    public private(set) var borderCycleSeconds: Double = 6
-    public private(set) var borderCyclesColors = false
-    public private(set) var borderFlashToken = 0
+    /// `[border]`; drawn only while an effect is on.
+    public var border = SurfaceBorder()
 
     public init(palette: ResolvedPalette) {
         self.palette = palette
@@ -749,33 +741,6 @@ public final class GridViewModel {
     /// Teardown backstop: only fires if a zoom is actually pending.
     public func finishZoomIfPending() {
         if zoomPerform != nil { finishZoom() }
-    }
-
-    // MARK: - Border ([border] config → sill AnimatedBorderView inputs)
-
-    /// Push the `[border]` config. `effectName == "off"` (or unknown) leaves
-    /// `borderEffect == nil` — the grid draws NO border then (unlike the tree
-    /// panel's static primary stroke).
-    public func applyBorder(effectName: String, glow: Bool, width: CGFloat,
-                            cycleSeconds: CGFloat, cycleColors: Bool,
-                            minWidth: CGFloat?, maxWidth: CGFloat?) {
-        borderEffect = borderEffectFor(effectName)
-        borderGlow = glow && borderEffect != nil
-        if let mn = minWidth, let mx = maxWidth, mx > mn {
-            borderLineWidth = mn
-            borderBreathTo = mx
-        } else {
-            borderLineWidth = width
-            borderBreathTo = width          // fixed width — no breathing
-        }
-        borderCycleSeconds = max(1, Double(cycleSeconds))
-        borderCyclesColors = cycleColors
-    }
-
-    /// WS-switch flash (no-op when off — parity with the old `BorderFX`).
-    public func flashBorder() {
-        guard borderEffect != nil else { return }
-        borderFlashToken += 1
     }
 }
 

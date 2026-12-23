@@ -2,7 +2,7 @@
 // switch: three placeholder sections, each a short header bar and two full row
 // bars. The bars are sill's `ThemedSkeletonView`, so the pulse and its Reduce
 // Motion still come from there. When it goes up and down is `LoadingSkeleton`'s
-// rule; the panel host (FacetApp's PanelHost) mounts it.
+// rule; `TreePanelView` lays it over the list.
 
 import SwiftUI
 import AppKit

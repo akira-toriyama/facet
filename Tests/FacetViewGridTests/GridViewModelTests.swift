@@ -1,9 +1,8 @@
 // GridViewModel contract tests — the pure/logic layer behind the SwiftUI
 // grid: snapshot → cells derivation (one cell per workspace), the
-// host-driven keyboard model (cursor / window slots / lifts), the landing
-// gates + refresh suppression the old `layoutCells` kept, and the `[border]`
-// config mapping. Render behaviour is prism/VM territory; everything here is
-// deterministic state.
+// host-driven keyboard model (cursor / window slots / lifts), and the landing
+// gates + refresh suppression the old `layoutCells` kept. Render behaviour is
+// prism/VM territory; everything here is deterministic state.
 
 import Testing
 import AppKit
@@ -473,33 +472,6 @@ struct GridViewModelTests {
         vm.finishZoomIfPending()
         vm.finishZoomIfPending()
         #expect(performs == 1)
-    }
-
-    // MARK: - Border mapping
-
-    @Test func borderMapsOffAndBreathing() {
-        let vm = makeVM(workspaces: [ws(0)])
-        vm.applyBorder(effectName: "off", glow: true, width: 2,
-                       cycleSeconds: 6, cycleColors: false,
-                       minWidth: nil, maxWidth: nil)
-        #expect(vm.borderEffect == nil)    // off → NO border (grid contract)
-        let t0 = vm.borderFlashToken
-        vm.flashBorder()
-        #expect(vm.borderFlashToken == t0) // flash is a no-op when off
-        vm.applyBorder(effectName: "neon", glow: false, width: 2,
-                       cycleSeconds: 6, cycleColors: true,
-                       minWidth: 1, maxWidth: 4)
-        #expect(vm.borderEffect != nil)
-        #expect(vm.borderLineWidth == 1)   // min/max set → breathes 1…4
-        #expect(vm.borderBreathTo == 4)
-        #expect(vm.borderCyclesColors)
-        vm.flashBorder()
-        #expect(vm.borderFlashToken == t0 + 1)
-        vm.applyBorder(effectName: "neon", glow: false, width: 2,
-                       cycleSeconds: 6, cycleColors: false,
-                       minWidth: nil, maxWidth: nil)
-        #expect(vm.borderLineWidth == 2)   // bare width → fixed, no breathing
-        #expect(vm.borderBreathTo == 2)
     }
 
     // MARK: - Reorder passthrough

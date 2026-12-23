@@ -31,10 +31,10 @@ core, the non-activating window shell, selectable rich text) still has to move.
 
 | Surface | What the user sees | Rendered by today | Target |
 |---|---|---|---|
-| tree view panel | the long-lived panel: pinned "Desktop N" band, search field, sections and window rows | sill `makeWindowShell` panel (`ShellPanel`, `resizable`, key gated by `keyMode`; t-yv9m) → `NSVisualEffectView` + plain `NSView` background + `CALayer` border driven by `BorderFX` → `TreeHostingView` (own `NSHostingView` subclass) hosting `TreeContentView` → sill `ThemedListView` | SwiftUI for the rest |
-| "Desktop N" band | grip dots + desktop label + hairline; drag moves the panel, double-click resets it, right-click opens the desktop menu | SwiftUI `DesktopBandView` (`GripDots`) in `DesktopBandHostingView` (own `NSHostingView` subclass: first mouse, the three gestures, hover; t-yv9m) | done |
+| tree view panel | the long-lived panel: pinned "Desktop N" band, search field, sections and window rows | sill `makeWindowShell` panel (`ShellPanel`, `resizable`, key gated by `keyMode`; t-yv9m) → one `NSHostingView` of SwiftUI `TreePanelView`: sill `ThemedBackdropView`, `DesktopBandView`, `TreeContentView` → sill `ThemedListView`, sill `AnimatedBorderView` (t-97k7) | done |
+| "Desktop N" band | grip dots + desktop label + hairline; drag moves the panel, double-click resets it, right-click opens the desktop menu | SwiftUI `DesktopBandView` (`GripDots`; t-yv9m), which also takes the first click and shows the open hand; the three gestures run in `PanelHost`'s mouse monitor (t-97k7) | done |
 | search field | type-to-filter, IME-aware, clear button | sill `ThemedTextField` (AppKit IME floor) | stays (floor) |
-| loading skeleton | grey bars over the tree while a mac-desktop switch settles | SwiftUI `TreeSkeletonView` over sill `ThemedSkeletonView`, in an `NSHostingView` that lives while the skeleton is up (t-czwh) | done |
+| loading skeleton | grey bars over the tree while a mac-desktop switch settles | SwiftUI `TreeSkeletonView` over sill `ThemedSkeletonView` (t-czwh), an overlay of the list in `TreePanelView` (t-97k7) | done |
 | line pets | arcade sprites walking the tree panel's border | sill `LinePetsView(lapSeconds:)` in a sill `OverlayShell` riding the panel through `ChildOverlayGlue` (t-yv9m) | done |
 | hover preview | a captured image of the window under the tree cursor / pointer | `PreviewOverlay`: SwiftUI `PreviewCard` in a sill `OverlayShell` (t-yv9m) | done |
 | real-window DnD prediction | while a real window is dragged: the layout the drop would produce | `DndPredictionOverlay`: SwiftUI `DndPredictionView` (`Canvas`) over the pure `dndPredictionSlots`, in a sill `OverlayShell` (t-yv9m) | done |
@@ -313,15 +313,15 @@ sill part.
 | `TagEditListView`, `TagEditContainerView` | `FacetView/TagEditPanel.swift` | removed by t-2d89: SwiftUI over sill parts, behaviour in `TagEditState` | deleted | t-2d89 |
 | `SectionRenameContainerView`, `AliasPickListView` | `FacetView/SectionRenamePanel.swift` | removed by t-2d89: SwiftUI over sill parts, behaviour in `SectionEditState` | deleted | t-2d89 |
 | `PopupMenuView` | `FacetView/PopupMenu.swift` | every context menu | sill `ThemedMenu` | t-5yt5 |
-| `TreeHostingView` | `FacetApp/PanelHost.swift` | `NSHostingView` subclass: right-click capture, first-mouse on the blank area, open-hand cursor | sill seam, or stays only if it is part of the shell floor | not yet assigned |
-| `DesktopBandHostingView` | `FacetApp/PanelHost.swift` | added by t-yv9m in place of `HandleBar`'s event half: `NSHostingView` subclass that claims the band's hits, accepts first mouse, hands a drag to `performDrag`, double-click / right-click to `PanelHost`, hover to the cursor | the same decision as `TreeHostingView` | not yet assigned |
+| `TreeHostingView` | `FacetApp/PanelHost.swift` | removed by t-97k7: right-click is sill's `ThemedListView.onSecondaryClick`; the first click and the open hand on the blank area are SwiftUI (`allowsWindowActivationEvents`, `pointerStyle`) in `TreePanelView` | deleted | t-97k7 |
+| `DesktopBandHostingView` | `FacetApp/PanelHost.swift` | removed by t-97k7: the band takes the first click and shows its cursor in SwiftUI, and `PanelHost`'s mouse monitor runs the drag, the double-click and the right-click | deleted | t-97k7 |
 
 AppKit that is not its own class but is not a sill part either:
 
 | What | Where | Note | Task |
 |---|---|---|---|
-| tree border: `CALayer` + `BorderFX` | `FacetApp/PanelHost.swift`, `FacetView/BorderFX.swift` | grid and rail already use sill's `AnimatedBorderView` | not yet assigned |
-| tree backdrop: `NSVisualEffectView` (behind-window blur) + plain `NSView` | `FacetApp/PanelHost.swift` | sill's `ThemedBackdropView` has no blur — moving to it would drop the blur | not yet assigned (needs a decision) |
+| tree border: `CALayer` + `BorderFX` | `FacetApp/PanelHost.swift`, `FacetView/BorderFX.swift` | removed by t-97k7: sill's `AnimatedBorderView`, as in the grid and the rail | t-97k7 |
+| tree backdrop: `NSVisualEffectView` (behind-window blur) + plain `NSView` | `FacetApp/PanelHost.swift` | removed by t-97k7: sill's `ThemedBackdropView`, which blurs what is behind the window for a palette with a vibrancy material | t-97k7 |
 | `NSPanel.clickThroughOverlay` factory | `FacetView/OverlayPanel.swift` | removed by t-yv9m: sill's `WindowShellSpec.overlay` | t-yv9m |
 | hover preview `NSPanel` + `NSImageView` | `FacetView/PreviewOverlay.swift` | removed by t-yv9m: sill `OverlayShell` + SwiftUI | t-yv9m |
 | line-pet `NSPanel` | `FacetApp/PanelHost.swift` | removed by t-yv9m: sill `OverlayShell` + `ChildOverlayGlue` | t-yv9m |

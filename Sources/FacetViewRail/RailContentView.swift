@@ -18,8 +18,6 @@ import FacetCore
 import FacetView
 import Palette
 import PaletteKit
-import Effects
-import ThemeKitUI
 
 /// The named coordinate space every drag location uses — owned by the
 /// root stack (the overlay is full-screen, so it equals rail space).
@@ -52,8 +50,8 @@ public struct RailContentView: View {
                 // Border under the ghost (the old ghost was a subview above
                 // the whole draw) and hidden during the zoom (the old draw
                 // early-returned past it).
-                if model.borderEffect != nil, model.zoom == nil {
-                    borderLayer
+                if model.border.effect != nil, model.zoom == nil {
+                    model.border.view(palette: model.palette, in: Rectangle())
                         .allowsHitTesting(false)
                 }
 
@@ -171,22 +169,6 @@ public struct RailContentView: View {
                 .transition(GhostReturnTransition(from: g.location, home: g.home))
                 .zIndex(1)
         }
-    }
-
-    // MARK: - Border (`[border]` — sill's AnimatedBorderView)
-
-    private var borderLayer: some View {
-        var border = AnimatedBorderView(
-            palette: model.palette,
-            effect: model.borderEffect,
-            in: Rectangle(),                          // square screen frame
-            lineWidth: model.borderLineWidth,
-            breathTo: model.borderBreathTo,
-            cycleSeconds: model.borderCycleSeconds,
-            glow: model.borderGlow ? .bloom : .none,
-            flashToken: model.borderFlashToken)
-        border.cyclesColors = model.borderCyclesColors
-        return border
     }
 
     // MARK: - Commit zoom (hero → full screen)
