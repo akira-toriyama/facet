@@ -1,0 +1,103 @@
+# Every key, with a value of another type.
+
+[theme]
+name = 1
+color-cycle-ms = "9000"
+
+[window]
+raise-on-open = true
+
+[grid]
+cols = 6.5
+label-position = 1
+thumbnail-refresh-seconds = "10"
+theme = 1
+
+[rail]
+edge = 1
+cells = "9"
+strip = 40.5
+theme = false
+
+[tree]
+preview-mode = 1
+theme = 1
+pos-x = "40"
+pos-y = 80.5
+width = "260"
+height = "360"
+line-pets = "chomp, ghost"
+pet-scale = "1.5"
+pet-lap-seconds = "12"
+
+[layout]
+default = 1
+inner-gap = 8.5
+outer-gap = "12"
+outer-gap-top = "1"
+outer-gap-bottom = "2"
+outer-gap-left = "3"
+outer-gap-right = "4"
+smart-gaps = "true"
+
+[animation]
+enabled = 1
+duration-ms = "300"
+curve = 1
+event-driven = "false"
+
+[border]
+effect = 1
+glow = "false"
+width = "2"
+color-cycle-ms = "8000"
+min-width = "0.5"
+max-width = "4.5"
+
+[config]
+export-path = 1
+auto-promote = "true"
+
+[tags]
+defined = ["web", 1, "code"]
+
+[alias]
+web = 1
+
+[[exclude]]
+app = 1
+
+[[exclude]]
+title = "^$"
+max-width = "400"
+action = 1
+
+[[rule]]
+match = "app=Safari"
+workspace = 1
+tags = "web"
+floating = "true"
+
+[[rule]]
+match = "app=Safari"
+tags = ["web", 1]
+sticky = "true"
+master = true
+
+[desktop.1]
+type = 1
+
+[[desktop.2.section]]
+label = 1
+layout = 1
+
+[desktop.3]
+type = "isolate"
+match = 1
+
+[desktop.4]
+type = "isolate"
+match = "app=Safari"
+label = 1
+layout = 1
+show-non-matching = 1

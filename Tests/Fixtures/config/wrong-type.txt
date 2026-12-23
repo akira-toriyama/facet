@@ -1,0 +1,105 @@
+error: alias.web: expected string
+error: animation.enabled: expected boolean
+error: animation.duration-ms: expected integer
+error: animation.curve: expected string
+error: animation.event-driven: expected boolean
+error: border.effect: expected string
+error: border.glow: expected boolean
+error: border.width: expected number
+error: border.color-cycle-ms: expected integer
+error: border.min-width: expected number
+error: border.max-width: expected number
+error: config.export-path: expected string
+error: config.auto-promote: expected boolean
+error: desktop.1.type: expected string
+error: desktop.2.section[0].label: expected string
+error: desktop.2.section[0].layout: expected string
+error: desktop.3.match: expected string
+error: desktop.4.label: expected string
+error: desktop.4.layout: expected string
+error: desktop.4.show-non-matching: expected boolean
+error: exclude[0].app: expected string
+error: exclude[1].max-width: expected integer
+error: exclude[1].action: expected string
+error: grid.cols: expected integer
+error: grid.label-position: expected string
+error: grid.thumbnail-refresh-seconds: expected integer
+error: grid.theme: expected string
+error: layout.default: expected string
+error: layout.inner-gap: expected integer
+error: layout.outer-gap: expected integer
+error: layout.outer-gap-top: expected integer
+error: layout.outer-gap-bottom: expected integer
+error: layout.outer-gap-left: expected integer
+error: layout.outer-gap-right: expected integer
+error: layout.smart-gaps: expected boolean
+error: rail.edge: expected string
+error: rail.cells: expected integer
+error: rail.strip: expected integer
+error: rail.theme: expected string
+error: rule[0].workspace: expected string
+error: rule[0].tags: expected array of strings
+error: rule[0].floating: expected boolean
+error: rule[1].tags[1]: expected string
+error: rule[1].sticky: expected boolean
+error: tags.defined[1]: expected string
+error: theme.name: expected string
+error: theme.color-cycle-ms: expected integer
+error: tree.preview-mode: expected string
+error: tree.theme: expected string
+error: tree.pos-x: expected integer
+error: tree.pos-y: expected integer
+error: tree.width: expected integer
+error: tree.height: expected integer
+error: tree.line-pets: expected array of strings
+error: tree.pet-scale: expected number
+error: tree.pet-lap-seconds: expected number
+error: window.raise-on-open: expected string
+error: config: desktop.3: isolate desktop needs a non-empty `match`; dropping it
+
+theme.name = terminal
+theme.color-cycle-ms is set = false
+theme.color-cycle-ms in seconds = 6.0
+window.raise-on-open = raise
+grid.cols = 4
+grid.label-position = up
+grid.thumbnail-refresh-seconds = 4.0
+grid.theme = terminal
+rail.edge = bottom
+rail.cells = 7
+rail.strip = 30
+rail.theme = terminal
+tree.preview-mode = popover
+tree.theme = terminal
+tree frame = nil
+tree.line-pets = []
+tree.pet-scale = 0.9
+tree.pet-lap-seconds = 8.0
+layout.default = float
+layout.inner-gap = 0.0
+layout.outer-gap-top = 0.0
+layout.outer-gap-bottom = 0.0
+layout.outer-gap-left = 0.0
+layout.outer-gap-right = 0.0
+layout.smart-gaps = false
+animation.enabled = false
+animation.duration-ms = nil
+animation.curve = cubic
+animation.event-driven = false
+border.effect = off
+border.glow = true
+border.width = 1.5
+border.color-cycle-ms is set = false
+border.color-cycle-ms in seconds = 6.0
+border.min-width = nil
+border.max-width = nil
+config.export-path = nil
+config.auto-promote = false
+tags.defined = ["web", "code"]
+
+exclude 0: ExclusionRule(matcher: FacetCore.WindowMatcher(app: nil, title: Optional("^$"), role: nil, subrole: nil, maxWidth: nil, maxHeight: nil), action: FacetCore.ExclusionAction.float)
+rule 0: Rule(match: "app=Safari", apply: [FacetCore.ApplyOp.addTag("web"), FacetCore.ApplyOp.setMaster(true)])
+desktop 4: DesktopMeta(type: FacetCore.DesktopType.isolate, label: "", match: "app=Safari", layout: nil, showNonMatching: false)
+desktop 2 section: DesktopSectionOrigin(section: FacetCore.DesktopSection(label: "", layout: nil), declOrder: 0, headerName: "desktop.2.section", rawOrdinal: 0)
+refused = false
+managed desktops of 1...13 = 2 4

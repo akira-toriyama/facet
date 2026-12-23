@@ -1,0 +1,100 @@
+# Every key, at a valid value that is not its default.
+
+[theme]
+name = "dracula"
+color-cycle-ms = 9000
+
+[window]
+raise-on-open = "activate"
+
+[grid]
+cols = 6
+label-position = "down"
+thumbnail-refresh-seconds = 10
+theme = "github-light"
+
+[rail]
+edge = "left"
+cells = 9
+strip = 40
+theme = "system"
+
+[tree]
+preview-mode = "mirror"
+theme = "random"
+pos-x = 40
+pos-y = 80
+width = 260
+height = 360
+line-pets = ["ghost", "chomp"]
+pet-scale = 1.5
+pet-lap-seconds = 12
+
+[layout]
+default = "master-left"
+inner-gap = 8
+outer-gap = 12
+outer-gap-top = 1
+outer-gap-bottom = 2
+outer-gap-left = 3
+outer-gap-right = 4
+smart-gaps = true
+
+[animation]
+enabled = true
+duration-ms = 300
+curve = "spring"
+event-driven = false
+
+[border]
+effect = "neon"
+glow = false
+width = 2
+color-cycle-ms = 8000
+min-width = 0.5
+max-width = 4.5
+
+[config]
+export-path = "~/snapshot.toml"
+auto-promote = true
+
+[tags]
+defined = ["web", "code"]
+
+[alias]
+web = "app~=Chrome or app~=Safari"
+work = "@web and not floating"
+
+[[exclude]]
+app = "com.apple.finder"
+title = "^$"
+role = "AXWindow"
+subrole = "AXDialog"
+max-width = 400
+max-height = 300
+action = "manage"
+
+[[rule]]
+match = "@web"
+workspace = "Web"
+tags = ["web"]
+floating = true
+sticky = false
+master = true
+
+[desktop.1]
+type = "workspace"
+label = "Main"
+
+[[desktop.1.section]]
+label = "Code"
+layout = "bsp"
+
+[[desktop.1.section]]
+
+[desktop.2]
+type = "isolate"
+label = "Web"
+match = "@work"
+layout = "spiral"
+show-non-matching = true

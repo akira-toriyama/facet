@@ -1,0 +1,61 @@
+error: animation.duration-ms: must be ≥ 80 (got 1)
+error: border.width: must be ≥ 0.5 (got 0.1)
+error: border.color-cycle-ms: must be ≥ 1000 (got 1)
+error: border.min-width: must be ≥ 0.5 (got 0)
+error: border.max-width: must be ≥ 0.5 (got 0)
+error: grid.cols: must be ≥ 1 (got 0)
+error: grid.thumbnail-refresh-seconds: must be ≥ 0 (got -1)
+error: layout.inner-gap: must be ≥ 0 (got -5)
+error: layout.outer-gap: must be ≥ 0 (got -5)
+error: layout.outer-gap-top: must be ≥ 0 (got -5)
+error: layout.outer-gap-bottom: must be ≥ 0 (got -5)
+error: layout.outer-gap-left: must be ≥ 0 (got -5)
+error: layout.outer-gap-right: must be ≥ 0 (got -5)
+error: rail.cells: must be ≥ 1 (got 0)
+error: rail.strip: must be ≥ 8 (got 1)
+error: theme.color-cycle-ms: must be ≥ 1000 (got 1)
+error: tree.pet-scale: must be ≥ 0.1 (got -3)
+error: tree.pet-lap-seconds: must be ≥ 0.5 (got 0)
+
+theme.name = terminal
+theme.color-cycle-ms is set = true
+theme.color-cycle-ms in seconds = 1.0
+window.raise-on-open = raise
+grid.cols = 1
+grid.label-position = up
+grid.thumbnail-refresh-seconds = nil
+grid.theme = terminal
+rail.edge = bottom
+rail.cells = 1
+rail.strip = 8
+rail.theme = terminal
+tree.preview-mode = popover
+tree.theme = terminal
+tree frame = nil
+tree.line-pets = []
+tree.pet-scale = 0.1
+tree.pet-lap-seconds = 0.5
+layout.default = float
+layout.inner-gap = 0.0
+layout.outer-gap-top = 0.0
+layout.outer-gap-bottom = 0.0
+layout.outer-gap-left = 0.0
+layout.outer-gap-right = 0.0
+layout.smart-gaps = false
+animation.enabled = false
+animation.duration-ms = 80
+animation.curve = cubic
+animation.event-driven = false
+border.effect = off
+border.glow = true
+border.width = 0.5
+border.color-cycle-ms is set = true
+border.color-cycle-ms in seconds = 1.0
+border.min-width = 0.5
+border.max-width = 0.5
+config.export-path = nil
+config.auto-promote = false
+tags.defined = []
+
+refused = false
+managed desktops of 1...13 = 1 2 3 4 5 6 7 8 9 10 11 12 13

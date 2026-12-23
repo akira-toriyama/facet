@@ -1,0 +1,29 @@
+# Every number that has an upper bound, over it.
+
+[theme]
+color-cycle-ms = 999999
+
+[grid]
+cols = 99
+thumbnail-refresh-seconds = 200
+
+[rail]
+cells = 999
+strip = 999
+
+[layout]
+inner-gap = 9999
+outer-gap = 9999
+outer-gap-top = 9999
+outer-gap-bottom = 9999
+outer-gap-left = 9999
+outer-gap-right = 9999
+
+[animation]
+duration-ms = 5000
+
+[border]
+width = 99
+color-cycle-ms = 999999
+min-width = 99
+max-width = inf

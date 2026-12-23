@@ -1,0 +1,49 @@
+# Names in another case or with spaces around them, and empty strings.
+
+[theme]
+name = " Dracula "
+
+[window]
+raise-on-open = "OFF"
+
+[grid]
+label-position = "DOWN"
+theme = " "
+
+[rail]
+edge = "LEFT"
+theme = "Random"
+
+[tree]
+preview-mode = "Mirror"
+theme = "GitHub-Light"
+line-pets = ["Chomp", "  ghost ", ""]
+
+[layout]
+default = "BSP"
+
+[animation]
+enabled = true
+curve = "Spring"
+
+[border]
+effect = "NEON"
+
+[config]
+export-path = "  "
+
+[tags]
+defined = [" web ", "code", "", "web"]
+
+[[exclude]]
+app = "x"
+action = "IGNORE"
+
+[[desktop.1.section]]
+label = " Code "
+layout = "Stack"
+
+[desktop.2]
+type = "Isolate"
+match = "app=Safari"
+layout = "BSP"
