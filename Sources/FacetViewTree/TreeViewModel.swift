@@ -418,8 +418,8 @@ public final class TreeViewModel {
     /// Keep a lift honest across the 2 s refresh (`apply`): the AppKit tree's
     /// lift survived reconciles, so this one does too — re-derive the chunk +
     /// candidates against the NEW rows, keep the aim on the target it had (a
-    /// section that appears above shifts every index), and only a vanished
-    /// source cancels.
+    /// reorder of the sections shifts the indices), and only a vanished source
+    /// cancels.
     private func reconcileKbDrag(_ ids: Set<TreeItemID>) {
         guard let s = kbDragSource else { return }
         guard ids.contains(s) else { cancelDrag(); return }

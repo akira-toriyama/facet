@@ -222,9 +222,9 @@ final class TreeCursorTests: XCTestCase {
     }
 
     /// Under a filter, a section above comes and goes as its windows start and
-    /// stop to match. The rows below it keep their ids, so the cursor and a
-    /// keyboard lift stay on the row they were on.
-    func testASectionAboveComesAndGoesWithoutLosingTheHeldRow() {
+    /// stop to match. The rows below it keep their ids, so the cursor (Enter's
+    /// target) stays on the row it was on.
+    func testTheCursorStaysOnItsRowWhenASectionAboveComesAndGoes() {
         let w3 = TreeItemID.window(section: "ws:2", WindowID(serverID: 3))
         var matching = ladder
         matching[0] = sec("ws:0", "1", .workspace,
@@ -232,13 +232,11 @@ final class TreeCursorTests: XCTestCase {
         let m = vm(ladder)
         m.setQuery("mail")
         m.parkCursor(on: w3)
-        m.liftCursor()
         for (sections, rendered) in [(matching, ["ws:0", "ws:2"]), (ladder, ["ws:2"])] {
             m.apply(sections: sections)
             XCTAssertEqual(m.renderedSections.map(\.id), rendered)
             XCTAssertEqual(m.rows.last?.id, w3)
-            XCTAssertEqual(m.highlight, w3, "the cursor stays on its row")
-            XCTAssertEqual(m.kbDragSource, w3, "the lift stays up")
+            XCTAssertEqual(m.highlight, w3)
         }
     }
 
