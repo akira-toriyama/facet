@@ -25,4 +25,4 @@ permissions:
 
 jobs:
   swift-latest:
-    uses: akira-toriyama/.github/.github/workflows/swift-latest.yml@v2
+    uses: akira-toriyama/.github/.github/workflows/swift-latest.yml@4319b3ed3aef1f768f2b3fbf8079de2ee2e0b882
