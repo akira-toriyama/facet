@@ -8,10 +8,7 @@
 // Facets are authored as FLAT keys on the rule table (`workspace` / `tags` /
 // `floating` / `sticky` / `master`) — the SAME vocabulary as a section's
 // `apply`, decoded by the shared `ApplyOp.list`, but flat (like `[[exclude]]`)
-// rather than a nested `apply = { … }`. The reason is schema fidelity: sill's
-// `ConfigSchema` has no nested-object field kind, and a `[[rule]]` row is a
-// strict object (`additionalProperties: false`), so flat keys let the schema
-// validate every key (typo-catching) instead of waving a nested table through.
+// rather than a nested `apply = { … }`.
 
 import Foundation
 

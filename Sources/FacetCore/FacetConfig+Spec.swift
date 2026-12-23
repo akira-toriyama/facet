@@ -1,17 +1,13 @@
 // FacetConfig+Spec — the ONE declarative description of facet's
-// `config.toml` surface. sill's `ConfigSchema.Spec` turns this single
-// source into ALL THREE:
+// `config.toml` surface. sill's `ConfigSchema.Spec` turns it into ALL THREE:
 //
-//   • the decode (`FacetConfig.from(toml:)` → `configSpec.decode`)
+//   • the decode (`FacetConfig.load` → `configSpec.decode`)
 //   • the JSON Schema (`facet config --emit-schema`) taplo uses for editor
 //     completion + validation
-//   • runtime validation (`facet config --validate` → `configSpec.validate`,
-//     sill 1.29.0 bridge — see FacetConfig+Validate.swift)
+//   • runtime validation (`facet config --validate` → `configSpec.validate`)
 //
 // so a key can never be in the parser but missing from the schema (or
-// vice-versa). The `apply` closures reproduce the old hand-written reads
-// EXACTLY (same `Toml.Value` accessor, write-only-when-present), so the
-// resolved config is byte-identical — see FacetCoreTests.
+// vice-versa).
 //
 // Enum DOMAINS come from the single sources of truth: sill's
 // `canonical*Names` (theme / effect / pet) and facet's own enums
@@ -19,10 +15,9 @@
 // the `effective*` accessors (advisory in the editor; the app still
 // clamps at runtime so a typo can't break the layout).
 //
-// NOT decoded here (facet parses these from the raw TOML text itself —
-// they're non-uniform): the `[[exclude]]` / `[[desktop.N.section]]`
-// arrays-of-tables. The spec still DESCRIBES them so completion covers
-// them.
+// A row or a named table that lacks a required key or breaks one of its
+// table's `rules` is dropped by the decode without a word, because
+// `validate` reports it. `finish` (FacetConfig+Rows.swift) sees only what is left.
 
 import CoreGraphics
 import ConfigSchema
@@ -35,70 +30,51 @@ import Toml
 // keeps taplo from flagging the common inherit sentinel.
 private let perViewThemeDomain = canonicalThemeNames + [""]
 
-// The typed value shape for `[desktop.<N>]` ordinal keys — the open-map the
-// bare `.dynamicTable` couldn't express (t-kz0m). Hand-built at the DESCRIPTOR
-// layer (ObjectShape / NestedTable / NestedObject / SchemaField) rather than a
-// new authoring builder, per t-0avb B1. Canonical spec: t-0avb "the settled value shape".
-// `permissive` defaults false → `additionalProperties: false`, so taplo AND the
-// runtime validator reject typo'd keys / non-ordinal `[desktop.foo]`. The
-// per-type conditionals are deferred to `DesktopMeta.parse`, the enforcement
-// authority (t-0avb B5, retargeted by t-ec9s when `type` moved onto the
-// desktop): the shared `valueShape` below declares `match` / `layout` /
-// `show-non-matching` for BOTH types — a schema can't say "lens REQUIRES
-// `match`, workspace IGNORES it" — so `parse` drops a `match`-less lens LOUD
-// and logs-then-ignores those keys on a workspace desktop.
-private enum DesktopSchema {
-    // One `[[desktop.N.section]]` row — a workspace SPATIAL cell (t-ec9s: the
-    // section-lens type was retired; `lens` is now only a `[desktop.N]` type).
-    // `additionalProperties: false` (the permissive default is off), so a stray
-    // `type` / `match` / `apply` from the retired section-lens era fails
-    // `config --validate` loudly.
-    static var sectionItemShape: ObjectShape {
-        ObjectShape(fields: [
-            SchemaField("label", .string, doc: "Display name; unset shows the section's 1-based index."),
-            SchemaField("layout", .string, doc: "Layout-engine name for this workspace cell."),
-            // `unassigned` was RETIRED (t-6rbc). Dropping the field makes
-            // `additionalProperties: false` report a stale one as an unknown key —
-            // belt to the decode diagnostic's braces, which names it as retired
-            // and DROPS the row (so it can't silently become a workspace cell).
-        ], doc: "One workspace spatial cell.")
-    }
+// One `[[desktop.N.section]]` row: a workspace SPATIAL cell. A stray `type` /
+// `match` / `apply` (the retired section-lens, t-ec9s) is an unknown key.
+// `unassigned` (t-6rbc) is too, and `SectionRow.finish` says what becomes of the
+// row.
+private var sectionTable: ConfigSchema.Table<SectionRow> {
+    .init(
+        doc: "One workspace spatial cell.",
+        fields: [
+            .string("label", \.label, doc: "Display name; unset shows the section's 1-based index."),
+            .string("layout", \.layout, doc: "Layout-engine name for this workspace cell."),
+        ])
+}
 
-    // The value each `[desktop.<N>]` ordinal key maps to. A SINGLE typed table
-    // (t-0sbm): `type`/`label` (+ lens-only `match`/`layout`/
-    // `show-non-matching`) directly on the desktop. A `workspace` desktop
-    // carries its `[[desktop.N.section]]` array.
-    //
-    // `type` is required the way `DesktopMeta.parse` requires it: a `[desktop.N]`
-    // table without one is dropped whole. NOT a plain `required: ["type"]`:
-    // `[[desktop.N.section]]` rows alone build the same object with `section` as
-    // its only key, and that config is valid (it implies `workspace`). So each
-    // key of the table needs `type`, and an object with neither is an error. A
-    // bare `[desktop.N]` header beside section rows is the same data as the rows
-    // alone, so only the decoder reports that one.
-    static var valueShape: ObjectShape {
-        let fields = [
-            SchemaField("type", .string,
-                        doc: "REQUIRED on a `[desktop.N]` table. workspace = spatial sections you file windows into (tree/grid/rail); isolate = membership comes from `match`: facet tiles the matched windows with `layout` and ANCHOR-PARKS the rest, for as long as you are on that desktop (tree only).",
-                        enumDomain: DesktopType.allCases.map(\.rawValue)),
-            SchemaField("label", .string, doc: "Display name for this mac desktop."),
-            SchemaField("match", .string, doc: "isolate desktop only — a facet-filter WHERE-clause selecting the tiled windows. Everything it does not select is anchor-parked off-screen."),
-            SchemaField("layout", .string, doc: "isolate desktop only — layout-engine name for the matched windows."),
-            SchemaField("show-non-matching", .boolean, doc: "isolate desktop only — also show the parked non-matching windows as a second tree section (the `holding` section). They are parked either way; this only decides whether the tree lists them."),
-        ]
-        return ObjectShape(fields: fields, exclusions: [
-            .anyOfRequired(["type", "section"]),
-        ] + fields.map(\.key).filter { $0 != "type" }.map {
-            .dependency(key: $0, needs: "type")
-        }, nested: [
-            NestedTable(key: "section", item: sectionItemShape),
-        ], doc: "One mac desktop (N = Mission Control ordinal): its `type`/`label`, plus its display sections.")
-    }
+// What `[desktop.N]` and its `[[desktop.N.section]]` rows build together
+// (t-0sbm). `type` is not simply `required()`: section rows alone are a valid
+// workspace desktop. So each key of the table needs `type`, and a desktop with
+// neither is an error. A bare `[desktop.N]` header beside section rows is the
+// same data as the rows alone, so only `load` can report that one.
+private var desktopTable: ConfigSchema.Table<DesktopRow> {
+    let settings: [ConfigSchema.Field<DesktopRow>] = [
+        .string("label", \.label, doc: "Display name for this mac desktop."),
+        .string("match", \.match, doc: "isolate desktop only — a facet-filter WHERE-clause selecting the tiled windows. Everything it does not select is anchor-parked off-screen."),
+        .string("layout", \.layout, doc: "isolate desktop only — layout-engine name for the matched windows."),
+        .bool("show-non-matching", \.showNonMatching, doc: "isolate desktop only — also show the parked non-matching windows as a second tree section (the `holding` section). They are parked either way; this only decides whether the tree lists them."),
+    ]
+    return ConfigSchema.Table(
+        doc: "One mac desktop (N = Mission Control ordinal): its `type`/`label`, plus its display sections.",
+        rules: [.anyOfRequired(["type", "section"])]
+            + settings.map { .dependency(key: $0.key, needs: "type") },
+        fields: [
+            .enumeration("type", \.type, doc: "REQUIRED on a `[desktop.N]` table. workspace = spatial sections you file windows into (tree/grid/rail); isolate = membership comes from `match`: facet tiles the matched windows with `layout` and ANCHOR-PARKS the rest, for as long as you are on that desktop (tree only)."),
+        ] + settings + [
+            .rejected("tab", "boards were retired (t-0sbm) and this block is IGNORED. "
+                + "Type the desktop with [desktop.N], or give it [[desktop.N.section]] rows"),
+        ],
+        sections: [
+            .rows("section", \.sections, seed: SectionRow(), row: sectionTable) { row, entry in
+                row.finish(&entry)
+            },
+        ])
 }
 
 public extension FacetConfig {
 
-    /// The single declarative spec. Drives `from(toml:)`,
+    /// The single declarative spec. Drives `load`,
     /// `config --emit-schema`, and `config --validate`. Sections mirror the
     /// `[blocks]` in `config.toml`.
     /// Computed (not a stored `let`) so it needn't be `Sendable` — the
@@ -241,15 +217,7 @@ public extension FacetConfig {
                              + "auto-export as you create tags."),
             ]),
 
-            // `[alias]` is an OPEN name→string map (t-5312): filter aliases,
-            // NAME = 'facet filter expr', referenced as `@NAME` anywhere a
-            // filter appears. Declared `.dynamicTable` (names can't be
-            // enumerated); the Spec layer has no typed open-STRING-map kind
-            // yet (sill's descriptor layer does — `openStringMap` — but the
-            // `Spec` bridge doesn't reach it), so value typing + name shape +
-            // resolvability are enforced by `decodeFilterAliases`' loud
-            // diagnostics, which `config --validate` promotes to exit 1.
-            .init("alias", kind: .dynamicTable,
+            .map("alias", \.filterAliasConfigs, keyPattern: filterAliasNamePattern,
                   doc: "Filter aliases: NAME = 'facet filter expression' "
                      + "(e.g. web = 'app~=Chrome or app~=Safari'). Reference "
                      + "as `@NAME` anywhere a filter appears — [desktop.N] "
@@ -259,50 +227,63 @@ public extension FacetConfig {
                      + "aliases may reference other aliases (cycles are "
                      + "rejected loudly). An isolate desktop whose match is a "
                      + "single alias reference and whose label is omitted "
-                     + "takes the alias name as its display name."),
+                     + "takes the alias name as its display name.",
+                  entry: .string("<name>", \.self), finish: finishAlias),
 
-            // ── Schema-only below (facet decodes these from raw text) ──
-
-            .init("exclude", kind: .arrayOfTables,
+            .rows("exclude", \.exclusionRules, seed: ExcludeRow(),
                   doc: "Windows matching a rule are floated/ignored, not tiled.",
-                  fields: [
-                .descOnly("app", doc: "App-name regex (substring unless anchored)."),
-                .descOnly("title", doc: "Title regex."),
-                .descOnly("role", doc: "AX role (exact)."),
-                .descOnly("subrole", doc: "AX subrole (exact)."),
-                .descOnly("max-width", .integer),
-                .descOnly("max-height", .integer),
-                .descOnly("action", enum: ExclusionAction.allCases.map(\.rawValue),
-                          enumDocs: [  // index-aligned to ExclusionAction.allCases (float/ignore/manage)
-                            "Float it: still tracked + shown in the tree, just not tiled (default).",
-                            "Drop it entirely: never enters a workspace, never shown.",
-                            "Force-tile it even though the allowlist would otherwise float/ignore it.",
-                          ],
-                          default: .string("float")),
-            ]),
+                  row: .init(
+                    // Without one of these a rule matches nothing.
+                    rules: [.anyOfRequired(["app", "title", "role", "subrole",
+                                            "max-width", "max-height"])],
+                    fields: [
+                        .string("app", \.app, doc: "App-name regex (substring unless anchored)."),
+                        .string("title", \.title, doc: "Title regex."),
+                        .string("role", \.role, doc: "AX role (exact)."),
+                        .string("subrole", \.subrole, doc: "AX subrole (exact)."),
+                        .int("max-width", \.maxWidth),
+                        .int("max-height", \.maxHeight),
+                        .enumeration("action", \.action,
+                                     enumDocs: [  // index-aligned to ExclusionAction.allCases (float/ignore/manage)
+                                        "Float it: still tracked + shown in the tree, just not tiled (default).",
+                                        "Drop it entirely: never enters a workspace, never shown.",
+                                        "Force-tile it even though the allowlist would otherwise float/ignore it.",
+                                     ],
+                                     default: .float),
+                    ])) { row, _ in row.rule },
 
-            .init("rule", kind: .arrayOfTables,
+            .rows("rule", \.staged.rules, seed: RuleRow(),
                   doc: "Adopt-rules (#282 Phase 3): a NEW window matching "
                      + "`match` (a facet filter WHERE-clause) gets these facets "
                      + "set on creation — the declarative successor to the "
                      + "retired `[[assign]]`. The keys after `match` are the "
                      + "section `apply` vocabulary, flat here.",
-                  fields: [
-                .descOnly("match",
-                          doc: "facet filter WHERE-clause selecting the windows "
-                             + "to adopt (e.g. `app=Safari and not floating`)."),
-                .descOnly("workspace",
-                          doc: "Move a matched window to this named workspace."),
-                .descArray("tags", doc: "Tags to add to a matched window."),
-                .descOnly("floating", .boolean,
-                          doc: "Force a matched window floating (or tiled = false)."),
-                .descOnly("sticky", .boolean,
-                          doc: "Pin a matched window across mac-desktop / workspace switches."),
-                .descOnly("master", .boolean,
-                          doc: "Make a matched window the layout master."),
-            ]),
+                  row: .init(
+                    rules: [.anyOfRequired(["workspace", "tags", "floating",
+                                            "sticky", "master"])],
+                    fields: [
+                        .string("match", \.match, default: "",
+                                doc: "facet filter WHERE-clause selecting the windows "
+                                   + "to adopt (e.g. `app=Safari and not floating`).")
+                            .required(),
+                        // `ApplyOp.list` reads the rest off the row.
+                        .schemaOnly("workspace",
+                                    doc: "Move a matched window to this named workspace."),
+                        .schemaOnly("tags", .stringArray(item: nil),
+                                    doc: "Tags to add to a matched window."),
+                        .schemaOnly("floating", .scalar(.boolean),
+                                    doc: "Force a matched window floating (or tiled = false)."),
+                        .schemaOnly("sticky", .scalar(.boolean),
+                                    doc: "Pin a matched window across mac-desktop / workspace switches."),
+                        .schemaOnly("master", .scalar(.boolean),
+                                    doc: "Make a matched window the layout master."),
+                    ])) { row, entry in row.finish(&entry) },
 
-            .init("desktop", kind: .dynamicTable,
+            // Stored under the name as written: `[desktop.1]` and `[desktop.01]` are
+            // one mac desktop, and `resolveDesktops` merges them. The pattern
+            // accepts `1` / `01` / `10` and refuses `0` / `foo`.
+            .tables("desktop", \.staged.desktops, seed: DesktopRow(),
+                  keyPattern: "^0*[1-9][0-9]*$",
                   doc: "`[desktop.N]` configures one mac desktop (N = Mission "
                      + "Control ordinal) — a SINGLE TYPED table: `type` "
                      + "(workspace / isolate) is REQUIRED on it, and a table "
@@ -328,12 +309,7 @@ public extension FacetConfig {
                      + "loud-reject there). Any `[desktop.N]` or "
                      + "`[[desktop.N.section]]` block makes facet opt-in — it "
                      + "then manages ONLY the configured mac desktops.",
-                  // Typed open-map: each ordinal key maps to a
-                  // `{ …scalars, section[] }` value (t-kz0m). keyPattern mirrors the runtime
-                  // `Int(mid) >= 1` guard (FacetConfig+Decode.swift) — accepts
-                  // `1`/`01`/`10`, rejects `0`/`00`/`foo` (t-0avb B2).
-                  dynamicValue: DynamicValue(keyPattern: "^0*[1-9][0-9]*$",
-                                             shape: DesktopSchema.valueShape)),
+                  table: desktopTable) { row, entry in row.finish(&entry) },
         ]
         )
     }
@@ -375,72 +351,69 @@ public extension FacetConfig {
 }
 
 // MARK: - Field builders (keypath + Toml accessor → declarative field)
+//
+// Unlike sill's builders they store the number the file holds, unclamped, and
+// show a default for an Optional property: the `effective*` accessors clamp and
+// default. The bounds are `Int` where sill's are, or a call without `default:`
+// would pick sill's builder.
 
 private extension ConfigSchema.Field where Root == FacetConfig {
     static func str(_ key: String, _ kp: WritableKeyPath<FacetConfig, String?>,
                     enum domain: [String]? = nil, enumDocs: [String?]? = nil,
                     default def: String? = nil, doc: String? = nil) -> Self {
         .init(key: key, kind: .scalar(.string),
-              apply: { c, v in if let s = v.asString { c[keyPath: kp] = s } },
+              apply: { c, v in write(v.asString, to: kp, of: &c) },
               domain: domain, enumDocs: enumDocs, def: def.map { .string($0) }, doc: doc)
     }
     static func int(_ key: String, _ kp: WritableKeyPath<FacetConfig, Int?>,
-                    min lo: Double? = nil, max hi: Double? = nil,
+                    min lo: Int? = nil, max hi: Int? = nil,
                     default def: Int? = nil, doc: String? = nil) -> Self {
         .init(key: key, kind: .scalar(.integer),
-              apply: { c, v in if let n = v.asInt { c[keyPath: kp] = n } },
-              def: def.map { .int($0) }, min: lo, max: hi, doc: doc)
+              apply: { c, v in write(v.asInt, to: kp, of: &c) },
+              def: def.map { .int($0) }, min: lo.map(Double.init), max: hi.map(Double.init),
+              doc: doc)
     }
     static func dbl(_ key: String, _ kp: WritableKeyPath<FacetConfig, Double?>,
                     min lo: Double? = nil, max hi: Double? = nil,
                     default def: Double? = nil, doc: String? = nil) -> Self {
         .init(key: key, kind: .scalar(.number),
-              apply: { c, v in if let d = v.asDouble { c[keyPath: kp] = d } },
+              apply: { c, v in write(v.asDouble, to: kp, of: &c) },
               def: def.map { .number($0) }, min: lo, max: hi, doc: doc)
     }
     static func bool(_ key: String, _ kp: WritableKeyPath<FacetConfig, Bool?>,
                      default def: Bool? = nil, doc: String? = nil) -> Self {
         .init(key: key, kind: .scalar(.boolean),
-              apply: { c, v in if let b = v.asBool { c[keyPath: kp] = b } },
+              apply: { c, v in write(v.asBool, to: kp, of: &c) },
               def: def.map { .bool($0) }, doc: doc)
     }
     /// Integer in TOML → `CGFloat` field (the px-gap pattern).
     static func cgInt(_ key: String, _ kp: WritableKeyPath<FacetConfig, CGFloat?>,
-                      min lo: Double? = nil, max hi: Double? = nil,
+                      min lo: Int? = nil, max hi: Int? = nil,
                       default def: Int? = nil, doc: String? = nil) -> Self {
         .init(key: key, kind: .scalar(.integer),
-              apply: { c, v in if let n = v.asInt { c[keyPath: kp] = CGFloat(n) } },
-              def: def.map { .int($0) }, min: lo, max: hi, doc: doc)
+              apply: { c, v in write(v.asInt.map { CGFloat($0) }, to: kp, of: &c) },
+              def: def.map { .int($0) }, min: lo.map(Double.init), max: hi.map(Double.init),
+              doc: doc)
     }
     /// Number in TOML → `CGFloat` field (`border.width` accepts `2` or `1.5`).
     static func cgDbl(_ key: String, _ kp: WritableKeyPath<FacetConfig, CGFloat?>,
                       min lo: Double? = nil, max hi: Double? = nil,
                       default def: Double? = nil, doc: String? = nil) -> Self {
         .init(key: key, kind: .scalar(.number),
-              apply: { c, v in if let d = v.asDouble { c[keyPath: kp] = CGFloat(d) } },
+              apply: { c, v in write(v.asDouble.map { CGFloat($0) }, to: kp, of: &c) },
               def: def.map { .number($0) }, min: lo, max: hi, doc: doc)
     }
     static func strArray(_ key: String, _ kp: WritableKeyPath<FacetConfig, [String]?>,
                          item: [String]? = nil, doc: String? = nil) -> Self {
         .init(key: key, kind: .stringArray(item: item),
-              apply: { c, v in if let a = v.asStringArray { c[keyPath: kp] = a } },
+              apply: { c, v in write(v.asStringArray, to: kp, of: &c) },
               doc: doc)
     }
-    /// Schema-only scalar for an `[[array-of-tables]]` row (no decode —
-    /// facet parses those from raw text); a no-op `apply`.
-    static func descOnly(_ key: String, _ scalar: ConfigSchema.Scalar = .string,
-                         enum domain: [String]? = nil, enumDocs: [String?]? = nil,
-                         default def: ConfigSchema.DefaultValue? = nil,
-                         doc: String? = nil) -> Self {
-        .init(key: key, kind: .scalar(scalar), apply: { _, _ in },
-              domain: domain, enumDocs: enumDocs, def: def, doc: doc)
-    }
-    /// Schema-only string-array for an `[[array-of-tables]]` row (no decode —
-    /// facet parses those from raw text); a no-op `apply`. The array sibling
-    /// of `descOnly` (e.g. `[[rule]]`'s `tags`).
-    static func descArray(_ key: String, item: [String]? = nil,
-                          doc: String? = nil) -> Self {
-        .init(key: key, kind: .stringArray(item: item), apply: { _, _ in },
-              doc: doc)
+
+    private static func write<V>(_ value: V?, to kp: WritableKeyPath<FacetConfig, V?>,
+                                 of config: inout FacetConfig) -> Bool {
+        guard let value else { return false }
+        config[keyPath: kp] = value
+        return true
     }
 }

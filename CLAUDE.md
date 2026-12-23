@@ -70,9 +70,9 @@ facet は、swift app family の共有ライブラリに乗っている（計画
   - `Effects` — view の視覚効果（border など）。
   - `Motion`（純粋）— 動きの計算。window の slide と rail の carousel の easing の曲線（`ThemedTransition.Easing`）と、
     slide の途中の枠（`ThemedTransition.lerp`）。時計と描画は facet の側が持つ。
-  - `ConfigSchema` — 1 つの宣言的な `Spec` が、config.toml の decode と、
-    `config --emit-schema`（taplo の補完）と、`config --validate` を動かす（sill 1.29.0 の bridge、
-    t-0029）→ この 3 つはずれようがない。
+  - `ConfigSchema` — 1 つの宣言的な `Spec`（`FacetConfig.configSpec`）が、config.toml のすべての block の
+    decode と、`config --emit-schema`（taplo の補完）と、`config --validate` を動かす → この 3 つはずれようが
+    ない。
   - `LogKit`（純粋）— 2 段の logger。facet 全体の `log` の実体（*ログ* の節を見る）。
   - `FileWatch` — config.toml の hot reload（`FileWatcher`）。[Main.swift](Sources/FacetApp/Main.swift) が、
     最初の読み込みより前に始める。
@@ -436,19 +436,31 @@ FACET_DEBUG=1 .build/release/facet 2>&1 | tee /tmp/facet-bug-$(date +%H%M%S).log
 - **実行時の CLI の上書きは、セッション限りである**。`facet daemon --theme dracula` は、メモリの中の palette を入れ替え
   るが、永続化はしない。残すには `~/.config/facet/config.toml` を編集する。`view --open ...` も同じである（toggle
   するだけで、既定は変えない）。
+- **読めないファイルは、丸ごと使わない**。TOML として読めない（UTF-8 でない、権限が無い、も同じ）ファイルから、
+  facet は何も取らない（`FacetConfig.isRejected`）。一部だけを読むと、ユーザーが書いたものの半分で動くことに
+  なる。hot reload では、効いている設定を保ち、`config: reload refused` をログに出す
+  （`Controller.reloadConfig`）。起動時には保つ設定が無いので、直るまで、どの mac desktop も管理しない。
+  auto-promote は、読めない snapshot を昇格させない。
 - **TOML のキーはすべて、範囲外 / 未知の値を、拒否せずに既定値へ clamp する**。typo が layout を壊すことは
   決してない — ユーザーは、その 1 つのキーが既定値になるだけである。clamp は `FacetConfig` の `effective*`
   accessor にある。必ずこれを通して読み、生の Optional のフィールドは決して読まない。
 - **CLAMP はほぼ黙って行い、DROP は黙らずに行う**（t-r5yz）。decode がするのは clamp だけではない。block を
   丸ごと捨てることもある（`match` の無い isolate desktop、適用するキーの無い `[[rule]]`、制約がゼロの
   `[[exclude]]`）。捨てた block は、既定値になった値とは違う: ユーザーが書いたのに、facet は何も残さなかった。
-  そうした drop はどれも、`FacetConfig.diagnostics` に `ConfigDiagnostic(.error, …)` を足す。残ったが無視した
-  キーは `.warning` を足す。**severity はデータであって、制御の流れではない** — 2 つの利用者がこれを違う
-  ように読む。それが設計のすべてである:
-  - **daemon**（`Controller.logConfigWarnings`）は、すべての severity をログに出し、**それでも起動する**。
-    壊れた設定のせいで起動しないことは決してない。
-  - **`facet config --validate`** は、`.error` を **exit 1** に上げる。「facet はこのファイルをどう扱うか」に
-    答えることだけが仕事のツールなので、desktop を捨てておいて「config valid」と言うのは嘘だった。
+  そうした drop は、どれも次の 2 つのどちらかに出る:
+  - **`FacetConfig.schemaWarnings`**: `configSpec` の表の規則（`required()`、`anyOfRequired`、`dependency`）を
+    破った行と表。sill の decode は、これを黙って捨てる。`validate` が報告するからである。だから、
+    `[desktop.N]` が規則を破ると、その `[[desktop.N.section]]` の行も一緒に落ちる。
+  - **`FacetConfig.diagnostics`**: それ以外。行ごとの判定（[FacetConfig+Rows.swift](Sources/FacetCore/FacetConfig+Rows.swift)
+    の `finish`）と、複数の表が要る判定（`resolveAliases` / `resolveRules` / `resolveDesktops`）が、
+    `ConfigDiagnostic(.error, …)` を足す。残ったが無視したキーは `.warning` を足す。
+
+  **severity はデータであって、制御の流れではない** — 2 つの利用者がこれを違うように読む。それが設計の
+  すべてである:
+  - **daemon**（`Controller.logConfigWarnings`）は、両方をログに出し、**それでも起動する**。壊れた設定の
+    せいで起動しないことは決してない。
+  - **`facet config --validate`** は、schema の違反と `.error` を **exit 1** に上げる。「facet はこのファイルを
+    どう扱うか」に答えることだけが仕事のツールなので、desktop を捨てておいて「config valid」と言うのは嘘だった。
 
   decode の経路を足すときは、1 つの規則で分類する: **書いたのに失われた → `.error`。値を clamp した →
   `.warning`。** decoder は報告し、自分では `log.line` しない（それでは `FACET_DEBUG` のときに stderr に届く
@@ -459,17 +471,19 @@ FACET_DEBUG=1 .build/release/facet 2>&1 | tee /tmp/facet-bug-$(date +%H%M%S).log
     `unassigned = true` が実例である。フィールドだけを外していたら、古い受け皿の行は黙って普通の workspace の
     セルに昇格していた。mac desktop に workspace が増え、どこにもメッセージが無いまま、ユーザーの layout が
     変わる。
-  - そこで decoder は、廃止したキー用の分岐を残し、その行を捨てる: `DesktopSection.parse` が
-    `(nil, "…retired…")` を返す → `ConfigDiagnostic(.error)` → `config --validate` は 1 で終わる（両方の経路
+  - そこで decoder は、廃止したキー用の分岐を残し、その行を捨てる: `SectionRow.finish` が、廃止したことを
+    報告して nil を返す → `ConfigDiagnostic(.error)` → `config --validate` は 1 で終わる（両方の経路
     から。意味の診断は廃止したキーとして名指し、厳密な schema は未知のキーとして報告する）。daemon は、いつも
     どおり寛容である: ログに出して起動する。昇格させずに捨てるので、有効な workspace の土台も、以前と
     **バイト単位で同じ**に保たれる（`workspaceSubstrateSections` は、以前は受け皿を workspace の一覧から
     除いていた。削除したのは、その filter である）。
-  - **キーを廃止するときのチェックリスト**: (1) decoder でキーを照合し、行 / block を捨て、注記に task の id を
-    書く。(2) **すべての値**を照合する — 廃止した `unassigned = false` も、同じく廃止である。素通りさせると、
-    同じ幻の workspace が裏口から現れる。(3) **それをまた出力しうる writer を、すべて消す** — `unassigned` を
-    書き戻していた `ConfigSnapshot` の分岐は、AUTO-PROMOTE ZOMBIE、つまり、廃止したキーが config.toml に
-    自分で復活しうる唯一の道だった。
+  - **キーを廃止するときのチェックリスト**: (1) `finish` でキーを照合し、行 / block を捨て、注記に task の id を
+    書く。行を捨てなくても意味が変わらないキーなら、`configSpec` に `.rejected("key", "理由")` を置けば足りる
+    （`[[desktop.N.tab]]` が実例）。(2) **すべての値**の扱いを、「同じ文面は、同じ workspace になる」で決める —
+    捨てるのは `unassigned = true` の行だけである。`unassigned = false` の行は、受け皿だったことが無く、もとから
+    workspace のセルなので、`.warning` を足して残す。捨てると、ユーザーの workspace が 1 つ消える。
+    (3) **それをまた出力しうる writer を、すべて消す** — `unassigned` を書き戻していた `ConfigSnapshot` の
+    分岐は、AUTO-PROMOTE ZOMBIE、つまり、廃止したキーが config.toml に自分で復活しうる唯一の道だった。
   - ここで黙るのは、考えうる最悪の答えである。無視したキーは、ユーザーに伝えなかった振る舞いの変更である。
 - **TOML / CLI の表面を足すときは、裸のトップレベルより section の中を選ぶ**。新しい TOML の設定項目は、同じ
   キー（``color``、``size`` など）が section をまたいで繰り返されるとしても、名前のある ``[section]`` の下に

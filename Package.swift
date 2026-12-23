@@ -63,12 +63,8 @@ let package = Package(
     dependencies: [
         // Shared theming foundation (plan atelier). Pinned to a SemVer
         // tag for release/CI reproducibility; `.upToNextMinor` keeps it on
-        // a single minor. Floor 8.8.0 carries `ObjectShape.dynamicValue` —
-        // the TYPED open-map value schema for dynamic-ordinal tables that
-        // gives the ONE `configSpec` `[desktop.<N>]` field-level completion
-        // and strict validation instead of a bare permissive object
-        // (t-kz0m; see FacetConfig+Spec.swift `desktop`). sill's macOS-26
-        // floor (t-tbar) is what facet's `.macOS("26.0")` above tracks.
+        // a single minor. sill's macOS-26 floor (t-tbar) is what facet's
+        // `.macOS("26.0")` above tracks.
         //
         // BUMPING THIS: facet links THIRTEEN sill products (see the targets
         // below). Every sill major from 4.0.0 on has touched at least one of
@@ -100,6 +96,9 @@ let package = Package(
         //   11.2.1 (patch) ThemeKit `ThemedTextField` names a content type,
         //          so macOS 26's one-time-code AutoFill window, which takes
         //          key, stays off facet's fields (sill#282, t-sy7k)
+        //   12.0.0 ConfigSchema (rows, named tables and maps decode through
+        //          the one `Spec`, sill#265), CLIKit (`needsDaemon`,
+        //          sill#266), DaemonKit, Effects, ThemeKitUI
         // So there is no module facet can assume is insulated, and
         // ThemeKitUI is the highest-traffic one: the last two pin bumps
         // (#458 → 8.8.1, #462 → 8.8.2) both shipped to fix a ThemeKitUI
@@ -110,7 +109,7 @@ let package = Package(
         // For local, atomic sill↔facet editing, temporarily swap this for
         // `.package(path: "../sill")`.
         .package(url: "https://github.com/akira-toriyama/sill.git",
-                 .upToNextMinor(from: "11.2.1")),
+                 .upToNextMinor(from: "12.0.0")),
         // swift-toml-edit — the family's ONE TOML implementation. It was
         // sill's in-tree `Toml` until sill 0.11.0 moved it into its own repo;
         // FacetCore takes `Toml` (pure, Foundation-only) from here now. The
@@ -120,7 +119,7 @@ let package = Package(
         // line-based strict scanner and made `parse` delegate to
         // `parseWithSpans` (swift-toml-edit#19): an engine rewrite BEHIND
         // the same `parse` / `parseFlat` surface, so it was a pin-only bump.
-        // facet reads `parseFlat` (`.tables` / `.arrays`), the lossless
+        // facet reads `parseWithSpans` (the tree and its headers), the lossless
         // `Toml.Annotated` DOM, and the scalar `settingValue(_:atTable:forKey:)`
         // that ConfigSnapshot writes an isolate desktop's retargeted
         // `[desktop.N] match=` with (t-sgqk).
@@ -142,7 +141,7 @@ let package = Package(
             // ConfigSchema: one declarative `Spec` drives the config.toml
             // decode, the JSON Schema emitted for taplo completion
             // (`facet config --emit-schema`), AND `facet config --validate`
-            // (sill 1.29.0 bridge) — so all three never drift.
+            // — so all three never drift.
             .product(name: "ConfigSchema", package: "sill"),
             // LogKit: the family's two-level logger. FacetCore owns the
             // process-wide `log` (Logging.swift), so every layer logs

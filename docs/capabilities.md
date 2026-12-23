@@ -220,9 +220,13 @@ Known drift at this baseline: `--help` lists 13 themes, one of them retired
 
 `~/.config/facet/config.toml`; the template is [`config.toml`](../config.toml),
 the schema sidecar `config.schema.json` is written next to the user's file at
-startup. Out-of-range values clamp (a warning); a block facet throws away is an
-error that `config --validate` turns into exit 1. Hot reload on file change and
-on `daemon --reload`.
+startup. An out-of-range value clamps, and a block facet cannot use is thrown
+away; `config --validate` reports each as an error and exits 1. Hot reload on
+file change and on `daemon --reload`.
+
+A file that is not valid TOML, not UTF-8 or not readable is refused whole. A
+running facet keeps the config in force and logs `config: reload refused`; one
+that starts with such a file manages no mac desktop until the file is fixed.
 
 | Table | Key | Domain | Default |
 |---|---|---|---|
@@ -265,8 +269,12 @@ on `daemon --reload`.
 | `[desktop.N]` | `type` (`workspace` / `isolate`, required), `label`, `match`, `layout`, `show-non-matching` | | |
 | `[[desktop.N.section]]` | `label`, `layout` | | |
 
-Retired keys that must stay loud errors (never silent): `type = "lens"`,
-`unassigned` on a section, `[[desktop.N.tab]]`.
+Retired keys that must stay loud errors (never silent): `type = "lens"` (reported
+like any unknown type, with the list of types), `unassigned` on a section,
+`[[desktop.N.tab]]`.
+
+A `[desktop.N]` table that has keys but no `type`, or is `isolate` without
+`match`, is dropped together with its `[[desktop.N.section]]` rows.
 
 Any `[desktop.N]` or `[[desktop.N.section]]` block makes facet manage only the
 configured mac desktops.
