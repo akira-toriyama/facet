@@ -17,55 +17,41 @@ import Testing
 /// The guard survives as the thing that names the retired block.
 struct RetiredBoardGuardTests {
 
-    @Test func findsRetiredBoardHeaders() {
-        let found = FacetConfig.retiredBoardHeaders(inTOML: """
+    private func reports(_ toml: String) -> [String] {
+        FacetConfig.load(source: toml).schemaWarnings.map(\.message)
+    }
+
+    /// Nested board sections (`[[desktop.1.tab.section]]`) sit inside the retired
+    /// block, so one report covers them.
+    @Test func everyRetiredBoardIsNamed() {
+        let found = reports("""
         [[desktop.2.tab]]
         label = "Web"
 
         [[desktop.1.tab]]
         label = "Code"
-        """)
-        #expect(found == ["desktop.1.tab", "desktop.2.tab"])   // sorted
-    }
-
-    /// The match is on the literal array-of-tables header, so it is
-    /// nesting-agnostic: a board's nested section blocks surface too, and a
-    /// legacy `[[desktop.N.tab.section]]` can never be mistaken for a real
-    /// `[[desktop.N.section]]` (its ordinal parses as `Int("1.tab")` → nil).
-    @Test func findsBoardsRegardlessOfNesting() {
-        let found = FacetConfig.retiredBoardHeaders(inTOML: """
-        [[desktop.1.tab]]
-        label = "Web"
 
         [[desktop.1.tab.section]]
         label = "Docs"
-        """)
-        #expect(found == ["desktop.1.tab"])
+        """).filter { $0.contains("boards were retired") }
+        #expect(found.count == 2)
+        #expect(found.first?.hasPrefix("desktop.1.tab: ") == true)
+        #expect(found.last?.hasPrefix("desktop.2.tab: ") == true)
     }
 
+    /// A section merely LABELLED "tab" is not a board.
     @Test func migratedConfigIsQuiet() {
-        let found = FacetConfig.retiredBoardHeaders(inTOML: """
+        #expect(reports("""
         [desktop.1]
         type = "workspace"
 
         [[desktop.1.section]]
-        label = "Code"
+        label = "tab"
 
         [desktop.2]
         type = "isolate"
         match = 'app=Safari'
-        """)
-        #expect(found.isEmpty)
-    }
-
-    /// `tab` must be the last path component — a section merely LABELLED "tab"
-    /// is not a board.
-    @Test func doesNotFalsePositiveOnSomethingNamedTab() {
-        let found = FacetConfig.retiredBoardHeaders(inTOML: """
-        [[desktop.1.section]]
-        label = "tab"
-        """)
-        #expect(found.isEmpty)
+        """).isEmpty)
     }
 
     // MARK: - the flip, and its repair (t-r5yz / (c))
@@ -90,7 +76,7 @@ struct RetiredBoardGuardTests {
         // And it is LOUD about why it is doing nothing: the retired block, plus
         // the all-dropped summary.
         #expect(c.diagnostics.hasErrors)
-        #expect(c.diagnostics.contains { $0.message.contains("desktop.1.tab") })
+        #expect(c.schemaWarnings.contains { $0.message.contains("desktop.1.tab") })
         #expect(c.diagnostics.contains { $0.message.contains("NONE of them decoded") })
     }
 

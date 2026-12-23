@@ -17,7 +17,7 @@ struct ConfigSnapshotTests {
 
     /// Re-parse a rendered snapshot back into origins for value assertions.
     private func origins(_ text: String, ordinal: Int) -> [DesktopSectionOrigin] {
-        FacetConfig.decodeDesktopSectionOrigins(fromTOML: text)[ordinal] ?? []
+        FacetConfig.load(source: text).macDesktopSectionOrigins[ordinal] ?? []
     }
 
     /// Round-trip stability: a rendered snapshot re-parses to itself (byte id).
@@ -503,32 +503,39 @@ struct ConfigSnapshotTests {
         assertStable(out)
     }
 
-    // MARK: - exotic header spelling: skip rather than mis-edit
+    // MARK: - other ways to write the same rows
 
-    @Test func ambiguousHeaderSpellingSkipsRatherThanMisEdits() {
-        // A quoted-key spelling decodes to the SAME path [desktop,1,section] as
-        // the canonical one but is DROPPED by facet's decode (Int("\"1\"") fails).
-        // swift-toml-edit still counts it under the path, so the rawOrdinal would
-        // misalign — the writer must SKIP, never edit the wrong block.
+    /// A quoted key is the same path, so both blocks are rows of desktop 1 and each
+    /// slot's edit lands on its own block.
+    @Test func quotedHeaderSpellingIsTheSameRows() {
         let cfg = """
         [[desktop.1.section]]
         label = "Web"
         layout = "a"
 
         [[desktop."1".section]]
-        label = "Ghost"
+        label = "Docs"
         layout = "z"
         """
         var ov = ConfigSnapshot.Overrides()
-        ov.workspaceLayout = [1: [0: "safari"]]
+        ov.workspaceLayout = [1: [1: "bsp"]]
         let out = ConfigSnapshot.render(configText: cfg, overrides: ov)
-
-        // Neither block is mis-edited: the canonical Web layout is untouched and
-        // the unmanaged quoted block keeps its value.
-        #expect(out.contains(#"layout = "a""#), "canonical Web block untouched (skipped)")
-        #expect(out.contains(#"layout = "z""#), "unmanaged quoted block untouched")
-        #expect(!(out.contains("safari")), "no edit applied under ambiguity")
+        #expect(origins(out, ordinal: 1).map(\.section.layout) == ["a", "bsp"])
         assertStable(out)
+    }
+
+    /// Inline rows and an inline desktop have no header to edit. Writing one beside
+    /// them would define the table twice, and facet refuses such a file whole.
+    @Test func inlineTablesAreSkippedNotDuplicated() {
+        let cfg = """
+        [desktop]
+        1 = { section = [{ label = "Web" }] }
+        2 = { type = "isolate", match = 'app=Safari' }
+        """
+        var ov = ConfigSnapshot.Overrides()
+        ov.workspaceLabel = [1: [0: "Browsers"]]
+        ov.isolateMatch = [2: "tag~=web"]
+        #expect(ConfigSnapshot.render(configText: cfg, overrides: ov) == cfg)
     }
 
     @Test func emptyOverridesReturnsInputUnchanged() {

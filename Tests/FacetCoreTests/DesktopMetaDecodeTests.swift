@@ -20,8 +20,12 @@ import Foundation
 ///     the table is ignored w/ caveat.
 struct DesktopMetaDecodeTests {
 
+    private func metas(_ toml: String) -> [Int: DesktopMeta] {
+        FacetConfig.load(source: toml).macDesktopMetaConfigs
+    }
+
     @Test func decodesIsolateDesktop() {
-        let m = FacetConfig.decodeDesktopTables(fromTOML: """
+        let m = metas("""
         [desktop.2]
         type = "isolate"
         label = "Web"
@@ -34,31 +38,39 @@ struct DesktopMetaDecodeTests {
             showNonMatching: true))
     }
 
-    /// The tombstone (t-mqqw). `lens` was renamed to `isolate`; facet keeps no
-    /// compatibility aliases, so the retired spelling must DROP the desktop —
-    /// and it must say so BY NAME rather than falling into the generic
-    /// "unknown type" message, because a silently-dropped desktop goes hands-off
-    /// (no panel) and reads as "facet broke".
+    /// `lens` was renamed to `isolate` (t-mqqw), and facet keeps no compatibility
+    /// aliases: the retired spelling DROPS the desktop, and the report lists what
+    /// to write instead.
     @Test func retiredLensTypeIsALoudRejectNotAnAlias() {
-        let m = FacetConfig.decodeDesktopTables(fromTOML: """
+        let c = FacetConfig.load(source: """
         [desktop.2]
         type = "lens"
         label = "Web"
         match = 'app~=Chrome'
         """)
-        #expect(m[2] == nil, "`type = \"lens\"` must NOT decode as an isolate desktop")
+        #expect(c.macDesktopMetaConfigs.isEmpty)
+        #expect(c.schemaWarnings.map(\.message)
+            == ["desktop.2.type: 'lens' not in [workspace, isolate]"])
+        #expect(!c.isMacDesktopManaged(ordinal: 2))
+    }
 
-        // …and the drop names the rename, so the reader knows what to write.
-        let (meta, note) = DesktopMeta.parse(fromTOMLRow: [
-            "type": .string("lens"), "match": .string("app~=Chrome"),
-        ])
-        #expect(meta == nil)
-        #expect(note?.contains("isolate") == true, "the note must name the new spelling")
-        #expect(note?.contains("never a view") == true, "…and say why it moved")
+    /// A table that breaks a rule goes whole, its section rows included: what is
+    /// left would be a workspace desktop nobody asked for.
+    @Test(arguments: ["label = \"Web\"", "type = \"isolate\""])
+    func aBrokenTableTakesItsSectionRowsAlong(line: String) {
+        let c = FacetConfig.load(source: """
+        [desktop.1]
+        \(line)
+
+        [[desktop.1.section]]
+        label = "Code"
+        """)
+        #expect(c.macDesktopSectionConfigs.isEmpty && c.macDesktopMetaConfigs.isEmpty)
+        #expect(!c.isMacDesktopManaged(ordinal: 1))
     }
 
     @Test func decodesWorkspaceDesktopTypeAndLabelOnly() {
-        let m = FacetConfig.decodeDesktopTables(fromTOML: """
+        let m = metas("""
         [desktop.1]
         type = "workspace"
         label = "Main"
@@ -67,7 +79,7 @@ struct DesktopMetaDecodeTests {
     }
 
     @Test func isolateWithoutMatchDrops() {
-        let m = FacetConfig.decodeDesktopTables(fromTOML: """
+        let m = metas("""
         [desktop.1]
         type = "isolate"
         label = "Web"
@@ -76,7 +88,7 @@ struct DesktopMetaDecodeTests {
     }
 
     @Test func unknownTypeDrops() {
-        let m = FacetConfig.decodeDesktopTables(fromTOML: """
+        let m = metas("""
         [desktop.1]
         type = "banana"
         """)
@@ -84,7 +96,7 @@ struct DesktopMetaDecodeTests {
     }
 
     @Test func missingTypeDrops() {
-        let m = FacetConfig.decodeDesktopTables(fromTOML: """
+        let m = metas("""
         [desktop.1]
         label = "x"
         """)
@@ -92,7 +104,7 @@ struct DesktopMetaDecodeTests {
     }
 
     @Test func showNonMatchingDefaultsFalseAndLayoutOptional() {
-        let m = FacetConfig.decodeDesktopTables(fromTOML: """
+        let m = metas("""
         [desktop.1]
         type = "isolate"
         match = 'app=Safari'
@@ -105,7 +117,7 @@ struct DesktopMetaDecodeTests {
         // A workspace desktop has no `match` anywhere (its sections are spatial
         // cells) — dropped (loud caveat), the desktop still decodes as a bare
         // workspace.
-        let m = FacetConfig.decodeDesktopTables(fromTOML: """
+        let m = metas("""
         [desktop.1]
         type = "workspace"
         match = 'app=Safari'

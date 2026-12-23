@@ -10,13 +10,14 @@ import Testing
 /// window, so hands-off is the only safe verdict.
 struct FilterAliasDecodeTests {
 
+    /// The table that is left, and all the user is told: what `validate` found, as
+    /// errors, before what the decode found.
     private func decode(_ toml: String)
         -> (aliases: [String: String], diags: [ConfigDiagnostic])
     {
-        var diags: [ConfigDiagnostic] = []
-        let aliases = FacetConfig.decodeFilterAliases(fromTOML: toml,
-                                                      diagnostics: &diags)
-        return (aliases, diags)
+        let c = FacetConfig.load(source: toml)
+        return (c.effectiveFilterAliases,
+                c.schemaWarnings.map { .init(.error, $0.message) } + c.diagnostics)
     }
 
     private func errors(_ diags: [ConfigDiagnostic]) -> [String] {
@@ -40,10 +41,20 @@ struct FilterAliasDecodeTests {
         #expect(diags.isEmpty)
     }
 
-    @Test func nonKebabNameIsDroppedLoud() {
-        let (aliases, diags) = decode("[alias]\nWeb = 'floating'\n")
+    /// A name that is not lowercase kebab-case could never be addressed.
+    @Test(arguments: ["Web", "2web", "-web", "under_score", "\"wide space\"", "\"\""])
+    func nonKebabNameIsDroppedLoud(name: String) {
+        let (aliases, diags) = decode("[alias]\n\(name) = 'floating'\n")
         #expect(aliases.isEmpty)
-        #expect(errors(diags).contains { $0.contains("kebab-case") })
+        #expect(errors(diags).contains { $0.contains("does not match the required pattern") },
+                "\(errors(diags))")
+    }
+
+    @Test(arguments: ["web", "my-apps2", "a"])
+    func kebabNameIsKept(name: String) {
+        let (aliases, diags) = decode("[alias]\n\(name) = 'floating'\n")
+        #expect(aliases == [name: "floating"])
+        #expect(diags.isEmpty)
     }
 
     @Test func emptyExpressionIsDroppedLoud() {
@@ -57,7 +68,7 @@ struct FilterAliasDecodeTests {
     @Test func nonStringValueIsDroppedLoud() {
         let (aliases, diags) = decode("[alias]\nnum = 3\n")
         #expect(aliases.isEmpty)
-        #expect(errors(diags).contains { $0.contains("expected a string") })
+        #expect(errors(diags).contains { $0.contains("alias.num: expected string") })
     }
 
     @Test func malformedExpressionIsDroppedLoudWithACaret() {
