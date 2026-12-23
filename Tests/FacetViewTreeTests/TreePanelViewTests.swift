@@ -62,8 +62,9 @@ struct TreePanelViewTests {
                 "the handle covers the rows")
     }
 
-    @Test func rowsThatFillTheListLeaveNoHandle() {
-        panel.rowsBottom = size.height - DesktopBandView.height
+    @Test(arguments: [0, 30, 900])
+    func rowsThatFillTheListLeaveNoHandle(pastItsEnd: CGFloat) {
+        panel.rowsBottom = size.height - DesktopBandView.height + pastItsEnd
         #expect(!takesFirstMouse(at: CGPoint(x: 130, y: size.height - 20)))
     }
 

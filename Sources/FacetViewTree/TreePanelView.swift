@@ -26,7 +26,9 @@ public final class TreePanelModel {
     public var skeletonVisible = false
     /// `[border]`; a plain `primary` line while no effect is on.
     public var border = SurfaceBorder()
-    /// Where the rows on screen end, from the list's top; past it is blank.
+    /// Where the laid-out rows end, from the list's top; past it is blank. Not cut
+    /// at the end of the list: when the list grows over a row that it has already
+    /// laid out, it reports nothing that would move a cut one.
     public var rowsBottom: CGFloat = 0
 
     public init() {}

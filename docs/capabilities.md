@@ -321,7 +321,7 @@ AppKit that is not its own class but is not a sill part either:
 | What | Where | Note | Task |
 |---|---|---|---|
 | tree border: `CALayer` + `BorderFX` | `FacetApp/PanelHost.swift`, `FacetView/BorderFX.swift` | removed by t-97k7: sill's `AnimatedBorderView`, as in the grid and the rail | t-97k7 |
-| tree backdrop: `NSVisualEffectView` (behind-window blur) + plain `NSView` | `FacetApp/PanelHost.swift` | removed by t-97k7: sill's `ThemedBackdropView`, which blurs what is behind the window for a palette with a vibrancy material (sill 11.2.1) | t-97k7 |
+| tree backdrop: `NSVisualEffectView` (behind-window blur) + plain `NSView` | `FacetApp/PanelHost.swift` | removed by t-97k7: sill's `ThemedBackdropView`, which blurs what is behind the window for a palette with a vibrancy material | t-97k7 |
 | `NSPanel.clickThroughOverlay` factory | `FacetView/OverlayPanel.swift` | removed by t-yv9m: sill's `WindowShellSpec.overlay` | t-yv9m |
 | hover preview `NSPanel` + `NSImageView` | `FacetView/PreviewOverlay.swift` | removed by t-yv9m: sill `OverlayShell` + SwiftUI | t-yv9m |
 | line-pet `NSPanel` | `FacetApp/PanelHost.swift` | removed by t-yv9m: sill `OverlayShell` + `ChildOverlayGlue` | t-yv9m |

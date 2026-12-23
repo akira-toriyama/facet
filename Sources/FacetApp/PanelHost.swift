@@ -214,7 +214,9 @@ final class PanelHost: NSObject {
             onHover: { [weak self] in self?.onHoverRow?($0) },
             onDrop: { [weak self] in self?.onDropRow?($0, $1) },
             onRowRects: { [weak self] in self?.rowRectsChanged($0) },
-            onSecondaryClick: { [weak self] in self?.onRowRightClick?($0, $1) },
+            onSecondaryClick: { [weak self] row, point in
+                self?.openMenu { $0.onRowRightClick?(row, point) }
+            },
             dropIsValid: { [weak self] in self?.dropIsValidRow?($0, $1) ?? true },
             dragSourceIsValid: { [weak self] in self?.dragSourceIsValidRow?($0) ?? true },
             dropBand: { [weak self] in self?.dropBandRow?($0) ?? [] }))
@@ -234,7 +236,8 @@ final class PanelHost: NSObject {
             let p = event.locationInWindow
             if event.type == .rightMouseDown {
                 if self.bandFrame.contains(p) {
-                    self.onDesktopMenu?(self.panel.convertPoint(toScreen: p))
+                    let point = self.panel.convertPoint(toScreen: p)
+                    self.openMenu { $0.onDesktopMenu?(point) }
                 }
                 return event
             }
@@ -285,6 +288,18 @@ final class PanelHost: NSObject {
     private func dismissTransients() {
         if PopupMenu.shared.isOpen { PopupMenu.shared.close() } else { TagEditPanel.shared.close() }
         SectionRenamePanel.shared.close()
+    }
+
+    /// Open a context menu for a right-click that a local monitor saw, once every
+    /// other monitor has seen it too. An open menu or editor closes itself in a
+    /// monitor of its own, and AppKit runs local monitors in no fixed order (it
+    /// changed between 40 runs of one program, 2026-12-23). A menu opened at once
+    /// can be closed by the monitor of the one before, and it keeps the tag editor
+    /// up (seen in the capsule VM).
+    private func openMenu(_ open: @escaping @MainActor (PanelHost) -> Void) {
+        DispatchQueue.main.async { [weak self] in
+            if let self { open(self) }
+        }
     }
 
     // MARK: - Regions (window coordinates, from the same constants the SwiftUI
@@ -416,13 +431,11 @@ final class PanelHost: NSObject {
 
     private func rowRectsChanged(_ rects: [TreeItemID: CGRect]) {
         treeRowRects = rects
-        // Held to the list's height, so that a scroll does not change it.
-        let bottom = min(rects.values.map(\.maxY).max() ?? 0, listFrame.height)
-        if chrome.rowsBottom != bottom { chrome.rowsBottom = bottom }
+        chrome.rowsBottom = rects.values.map(\.maxY).max() ?? 0
     }
 
     /// The row's frame in SCREEN coordinates, or nil while it isn't laid out
-    /// (scrolled out, or the panel has no window yet).
+    /// (scrolled out).
     func rowScreenRect(_ id: TreeItemID) -> NSRect? {
         guard let r = treeRowRects[id] else { return nil }
         let host = panel.convertToScreen(listFrame)
