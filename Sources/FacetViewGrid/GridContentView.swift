@@ -17,7 +17,6 @@ import SwiftUI
 import AppKit
 import FacetCore
 import FacetView
-import Palette
 import PaletteKit
 import Effects
 import GridCore
@@ -80,7 +79,8 @@ public struct GridContentView: View {
             availW: size.width, availH: size.height,
             cols: cols, count: model.cells.count,
             screenAspect: aspect,
-            pad: CGFloat(Space.md), gap: CGFloat(Space.md))
+            pad: ThemeKitUI.GridLayout.padding,
+            gap: ThemeKitUI.GridLayout.gap)
 
         ThemedGridView(
             model.cells, id: \.id,

@@ -262,6 +262,8 @@ let package = Package(
                         "FacetView",          // overviewDropAckTimeout (t-88qt)
                         .product(name: "Palette", package: "sill"),
                         .product(name: "PaletteKit", package: "sill"),
+                        // ThemeKitUI: the grid spacing the fit test passes on.
+                        .product(name: "ThemeKitUI", package: "sill"),
                         // GridCore: the fit test drives sill's REAL
                         // `gridFittedCellSize`, so a sill change to the fit
                         // rule fails this suite on the pin bump (t-4tjz).

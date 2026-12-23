@@ -499,7 +499,7 @@ public final class TreeViewModel {
         var y: CGFloat = 0
         for item in ListItem.visibleRows(listItems, collapsed: collapsed) {
             if item.id == id { return y }
-            y += Self.itemHeight(item, m)
+            y += item.laidOutHeight(m)
         }
         return nil
     }
@@ -514,15 +514,8 @@ public final class TreeViewModel {
     /// confined to `FacetViewTree`. Density matches `TreeContentView`'s
     /// `ThemedListStyle()` default (`.comfortable`).
     public var rowContentHeight: CGFloat {
-        let m = ListMetrics.forDensity(.comfortable)
-        // Sum over the VISIBLE rows — `ListItem.visibleRows` is the exact
-        // collapse-filter `ThemedListView` renders through, so a collapsed
-        // header shrinks the panel instead of leaving a blank gap below the
-        // tree. Collapse is inert in facet-1 (nothing writes `collapsed`), so
-        // this equals the full sum today; it stays correct when header-collapse
-        // lands (F2/Task 12).
-        return ListItem.visibleRows(listItems, collapsed: collapsed)
-            .reduce(CGFloat(0)) { $0 + Self.itemHeight($1, m) }
+        ListItem.contentHeight(of: listItems, collapsed: collapsed,
+                               metrics: .forDensity(.comfortable))
     }
 
     /// Panel body height while the loading skeleton is up — three placeholder
@@ -531,20 +524,6 @@ public final class TreeViewModel {
     public static var skeletonContentHeight: CGFloat {
         let m = ListMetrics.forDensity(.comfortable)
         return m.header1 * 3 + m.singleRow * 6 + 12
-    }
-
-    /// One row's sill render height — the single source `rowContentHeight`
-    /// (panel auto-size) and `rowTop` (menu anchor) both sum over.
-    private static func itemHeight(_ item: ListItem<TreeItemID>,
-                                   _ m: ListMetrics) -> CGFloat {
-        switch item.kind {
-        case let .sectionHeader(subtitle, _):
-            return subtitle == nil ? m.header1 : m.header2
-        case .row:
-            return item.secondary == nil ? m.singleRow : m.twoLineRow
-        case .separator:
-            return m.separatorBand
-        }
     }
 }
 
