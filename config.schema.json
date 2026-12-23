@@ -3,8 +3,13 @@
   "additionalProperties" : false,
   "properties" : {
     "alias" : {
-      "additionalProperties" : true,
+      "additionalProperties" : false,
       "description" : "Filter aliases: NAME = 'facet filter expression' (e.g. web = 'app~=Chrome or app~=Safari'). Reference as `@NAME` anywhere a filter appears — [desktop.N] match, [[rule]] match, `facet section --match`, `facet query --filter`. Names are kebab-case ([a-z][a-z0-9-]*); references are case-insensitive; aliases may reference other aliases (cycles are rejected loudly). An isolate desktop whose match is a single alias reference and whose label is omitted takes the alias name as its display name.",
+      "patternProperties" : {
+        "^[a-z][a-z0-9-]*$" : {
+          "type" : "string"
+        }
+      },
       "type" : "object"
     },
     "animation" : {
@@ -204,9 +209,45 @@
       "type" : "object"
     },
     "exclude" : {
+      "description" : "Windows matching a rule are floated/ignored, not tiled.",
       "items" : {
         "additionalProperties" : false,
-        "description" : "Windows matching a rule are floated/ignored, not tiled.",
+        "allOf" : [
+          {
+            "anyOf" : [
+              {
+                "required" : [
+                  "app"
+                ]
+              },
+              {
+                "required" : [
+                  "title"
+                ]
+              },
+              {
+                "required" : [
+                  "role"
+                ]
+              },
+              {
+                "required" : [
+                  "subrole"
+                ]
+              },
+              {
+                "required" : [
+                  "max-width"
+                ]
+              },
+              {
+                "required" : [
+                  "max-height"
+                ]
+              }
+            ]
+          }
+        ],
         "properties" : {
           "action" : {
             "default" : "float",
@@ -460,9 +501,40 @@
       "type" : "object"
     },
     "rule" : {
+      "description" : "Adopt-rules (#282 Phase 3): a NEW window matching `match` (a facet filter WHERE-clause) gets these facets set on creation — the declarative successor to the retired `[[assign]]`. The keys after `match` are the section `apply` vocabulary, flat here.",
       "items" : {
         "additionalProperties" : false,
-        "description" : "Adopt-rules (#282 Phase 3): a NEW window matching `match` (a facet filter WHERE-clause) gets these facets set on creation — the declarative successor to the retired `[[assign]]`. The keys after `match` are the section `apply` vocabulary, flat here.",
+        "allOf" : [
+          {
+            "anyOf" : [
+              {
+                "required" : [
+                  "workspace"
+                ]
+              },
+              {
+                "required" : [
+                  "tags"
+                ]
+              },
+              {
+                "required" : [
+                  "floating"
+                ]
+              },
+              {
+                "required" : [
+                  "sticky"
+                ]
+              },
+              {
+                "required" : [
+                  "master"
+                ]
+              }
+            ]
+          }
+        ],
         "properties" : {
           "floating" : {
             "description" : "Force a matched window floating (or tiled = false).",
@@ -492,6 +564,9 @@
             "type" : "string"
           }
         },
+        "required" : [
+          "match"
+        ],
         "type" : "object"
       },
       "type" : "array"

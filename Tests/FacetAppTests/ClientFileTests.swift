@@ -95,6 +95,7 @@ import Testing
     @Test(arguments: [
         ("", 0, "config valid"),
         ("[grid]\nbogus-key = 1\n", 1, "bogus-key"),
+        ("[gird]\ncols = 4\n", 1, "gird: unknown table 'gird'"),
         ("[grid\n", 1, "not parseable"),
         ("[config]\nexport-path = \"config.toml\"\n", 1, "is config.toml itself"),
         ("[desktop.1]\nlabel = \"Web\"\n", 1, "'label' requires 'type'"),

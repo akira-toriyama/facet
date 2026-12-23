@@ -8,8 +8,8 @@
 // export-path`; config.toml itself is never touched here.
 //
 // The mapping from a projected section id back to a raw `[[desktop.N.section]]`
-// element is done through `decodeDesktopSectionOrigins` — the SAME decode the
-// projection reads — so it can never drift from `FilterProjection`'s
+// element is `FacetConfig.macDesktopSectionOrigins`, which comes out of the SAME
+// decode the projection reads, so it can never drift from `FilterProjection`'s
 // `declOrder`.
 
 import Foundation
@@ -90,37 +90,20 @@ public enum ConfigSnapshot {
             return configText
         }
 
-        let origins = FacetConfig.decodeDesktopSectionOrigins(fromTOML: configText)
+        let cfg = FacetConfig.load(source: configText)
 
-        // Ordinal-alignment guard (see `rawOrdinal` note in DesktopSectionOrigin):
-        // `rawOrdinal` counts within one LITERAL header spelling (facet's
-        // parseFlat), but swift-toml-edit's `upsertingValue` ordinal counts the
-        // DECODED path. They agree UNLESS a second literal spelling decodes to
-        // the same path (e.g. an exotic `[[desktop . 1 . section]]` /
-        // `[[desktop."1".section]]` that facet's own decode drops). When the DOM
-        // sees MORE `[[path]]` elements than parseFlat grouped under the literal
-        // header, the ordinals would misalign and edit the wrong element — so we
-        // skip those edits (a safe no-op, config.toml untouched) rather than
-        // corrupt a section.
-        let rawGroupCounts = parseTOMLArraysOfTables(configText) { name in
-            name.hasPrefix("desktop.") && name.hasSuffix(".section")
-        }.mapValues { $0.count }
-
-        for (ordinal, secOrigins) in origins {
+        for (ordinal, secOrigins) in cfg.macDesktopSectionOrigins {
             var wsSlot = 0
             for o in secOrigins {
                 // The header spelling this section came from IS the AoT path.
                 let path = o.headerName.split(separator: ".").map(String.init)
-                // Only edit when the DOM's decoded-path element count matches
-                // facet's literal-header count — otherwise the ordinal is
-                // ambiguous (see the guard note above). wsSlot still advances so
-                // any editable siblings keep their positional mapping.
-                let pathSafe = dom.arrayOfTablesCount(at: path)
-                    == (rawGroupCounts[o.headerName] ?? 0)
-                if !pathSafe {
+                // Rows written inline (`section = [{ … }]`) have no
+                // `[[header]]` element to edit. wsSlot still advances, so any
+                // editable siblings keep their positional mapping.
+                let hasHeader = o.rawOrdinal < dom.arrayOfTablesCount(at: path)
+                if !hasHeader {
                     log.debug("config: snapshot skipped desktop \(ordinal) section "
-                        + "\"\(o.section.label)\" — ambiguous header spelling "
-                        + "\(o.headerName)")
+                        + "\"\(o.section.label)\" — no [[\(o.headerName)]] header")
                 }
 
                 // (The `unassigned` receptacle branch that used to sit here — the
@@ -133,13 +116,13 @@ public enum ConfigSnapshot {
                 // Every section is a workspace SPATIAL cell (t-ec9s). The k-th
                 // workspace section ↔ the k-th live workspace. An empty name is
                 // left unwritten (absent label = unnamed).
-                if pathSafe, let name = overrides.workspaceLabel[ordinal]?[wsSlot],
+                if hasHeader, let name = overrides.workspaceLabel[ordinal]?[wsSlot],
                    !name.isEmpty {
                     dom = dom.upsertingValue(.string(name),
                         inArrayOfTablesElement: path, ordinal: o.rawOrdinal,
                         forKey: "label")
                 }
-                if pathSafe, let layout = overrides.workspaceLayout[ordinal]?[wsSlot] {
+                if hasHeader, let layout = overrides.workspaceLayout[ordinal]?[wsSlot] {
                     dom = dom.upsertingValue(.string(layout),
                         inArrayOfTablesElement: path, ordinal: o.rawOrdinal,
                         forKey: "layout")
@@ -148,9 +131,6 @@ public enum ConfigSnapshot {
             }
         }
 
-        // The two branches below both need the decoded config; `load(source:)`
-        // is a full multi-pass decode + strict schema validate and it LOGS its
-        // config warnings, so run it once, shared — not once per branch.
         // An empty value means "reverted to config" — nothing to bake, the config
         // text already spells it (the Controller also removes the key on revert),
         // so both maps are filtered once here.
@@ -159,14 +139,11 @@ public enum ConfigSnapshot {
         if !liveIsolateMatches.isEmpty || !liveIsolateLabels.isEmpty
             || !overrides.definedTags.isEmpty
         {
-            let cfg = FacetConfig.load(source: configText)
-
             // An isolate desktop's live-retargeted `match` (D6) and its live
             // `label` (t-j7ps) both land on its single `[desktop.N]` table — a
             // SCALAR at a std table (`settingValue`, swift-toml-edit 2.3.0). ONE
             // loop over the union of ordinals, so the two writes share the two
-            // guards below (each skip logged, mirroring the section loop's
-            // pathSafe diagnostic) and neither can drift from the other:
+            // guards below (each skip logged, as in the section loop) and neither can drift from the other:
             //   • only a desktop the config actually TYPES as an isolate desktop
             //     takes the write — the override is session state, so a stale
             //     ordinal (config re-typed between edits) must not conjure a
@@ -225,20 +202,19 @@ public enum ConfigSnapshot {
         return dom.render()
     }
 
-    /// The literal `[desktop.<mid>]` header spellings that decode to each
-    /// ordinal (e.g. `[desktop.02]` → `2: ["02"]`) — the same flat map + Int
-    /// normalization `decodeDesktopTables` reads, kept in lock-step so the
-    /// snapshot edits the exact table the decode consumed. A hand-authored
-    /// config can spell two headers that decode to one ordinal; the caller
-    /// treats that as ambiguous and skips.
+    /// The names under which a `[desktop.<name>]` header is written, for each ordinal
+    /// they mean (`[desktop.02]` → `2: ["02"]`). A hand-authored config can spell
+    /// two headers that mean one ordinal; the caller treats that as ambiguous and
+    /// skips. A table without a header of its own (`2 = { … }` under `[desktop]`)
+    /// is not here: writing `[desktop.2]` beside it would define it twice.
     private static func desktopTableSpellings(_ text: String) -> [Int: [String]] {
         var out: [Int: [String]] = [:]
-        for header in parseTOMLSubset(text).keys {
-            guard header.hasPrefix("desktop.") else { continue }
-            let mid = header.dropFirst("desktop.".count)
-            guard !mid.contains("."), let ordinal = Int(mid), ordinal >= 1
+        let headers = (try? Toml.parseWithSpans(text))?.headerSpans ?? [:]
+        for path in headers.keys {
+            guard path.count == 2, path[0] == .key("desktop"),
+                  case .key(let name) = path[1], let ordinal = Int(name), ordinal >= 1
             else { continue }
-            out[ordinal, default: []].append(String(mid))
+            out[ordinal, default: []].append(name)
         }
         return out
     }

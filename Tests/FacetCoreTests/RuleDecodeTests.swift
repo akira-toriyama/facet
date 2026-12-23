@@ -2,9 +2,7 @@ import Testing
 @testable import FacetCore
 
 /// `[[rule]]` adopt-rule decode (#282/#286 Phase 3, PR-A — parse-only).
-/// These pin the pure `decodeRuleSections` decoder + the flat-key → `ApplyOp`
-/// reuse; the classify-gate evaluation lands in PR-B. CI-only (no XCTest on
-/// CommandLineTools).
+/// These pin the rows `load` keeps + the flat-key → `ApplyOp` reuse.
 struct RuleDecodeTests {
 
     @Test func decodesMatchAndFlatApply() {
@@ -14,7 +12,7 @@ struct RuleDecodeTests {
         tags = ["web"]
         floating = true
         """
-        let rules = FacetConfig.decodeRuleSections(fromTOML: toml)
+        let rules = FacetConfig.load(source: toml).effectiveRules
         #expect(rules.count == 1)
         #expect(rules.first?.match == "app=Safari")
         #expect(rules.first?.apply == [.addTag("web"), .setFloating(true)])
@@ -32,7 +30,7 @@ struct RuleDecodeTests {
         workspace = "Dev"
         sticky = false
         """
-        let rules = FacetConfig.decodeRuleSections(fromTOML: toml)
+        let rules = FacetConfig.load(source: toml).effectiveRules
         #expect(rules.first?.apply == [
             .setWorkspace("Dev"), .addTag("a"), .addTag("b"),
             .setFloating(true), .setSticky(false), .setMaster(true),
@@ -57,7 +55,7 @@ struct RuleDecodeTests {
         [[rule]]
         tags = ["web"]
         """
-        #expect(FacetConfig.decodeRuleSections(fromTOML: toml).isEmpty)
+        #expect(FacetConfig.load(source: toml).effectiveRules.isEmpty)
     }
 
     @Test func dropsRuleWithBlankMatch() {
@@ -66,7 +64,7 @@ struct RuleDecodeTests {
         match = "   "
         floating = true
         """
-        #expect(FacetConfig.decodeRuleSections(fromTOML: toml).isEmpty)
+        #expect(FacetConfig.load(source: toml).effectiveRules.isEmpty)
     }
 
     @Test func dropsInertRuleWithNoApplyOp() {
@@ -76,7 +74,7 @@ struct RuleDecodeTests {
         [[rule]]
         match = "app=Safari"
         """
-        #expect(FacetConfig.decodeRuleSections(fromTOML: toml).isEmpty)
+        #expect(FacetConfig.load(source: toml).effectiveRules.isEmpty)
     }
 
     @Test func matchGrammarNotValidatedAtDecode() {
@@ -88,7 +86,7 @@ struct RuleDecodeTests {
         match = "app=="
         floating = true
         """
-        let rules = FacetConfig.decodeRuleSections(fromTOML: toml)
+        let rules = FacetConfig.load(source: toml).effectiveRules
         #expect(rules.first?.match == "app==")
         #expect(rules.first?.apply == [.setFloating(true)])
     }
@@ -103,7 +101,7 @@ struct RuleDecodeTests {
         match = "app=Slack"
         tags = ["chat"]
         """
-        let rules = FacetConfig.decodeRuleSections(fromTOML: toml)
+        let rules = FacetConfig.load(source: toml).effectiveRules
         #expect(rules.map(\.match) == ["app=Safari", "app=Slack"])
     }
 
@@ -114,7 +112,7 @@ struct RuleDecodeTests {
         floating = true
         bogus = 1
         """
-        let rules = FacetConfig.decodeRuleSections(fromTOML: toml)
+        let rules = FacetConfig.load(source: toml).effectiveRules
         #expect(rules.first?.apply == [.setFloating(true)])
     }
 

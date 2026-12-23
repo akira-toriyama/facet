@@ -18,7 +18,7 @@ extension FacetApp {
 
     /// `facet config --validate` — STRUCTURAL validation of config.toml
     /// against the same `configSpec` that drives decode + `--emit-schema`
-    /// (sill 1.29.0 `Spec.validate` bridge, t-0029): the strict counterpart
+    /// (`Spec.validate`, t-0029): the strict counterpart
     /// to the lenient `load()`, which clamps out-of-range values and drops
     /// typo'd keys. Surfaces the type / enum / range / unknown-key mismatches
     /// the loader silently accepts.
@@ -101,8 +101,8 @@ extension FacetApp {
             .union(cfg.macDesktopMetaConfigs.keys).count
         emit("config valid — theme=\(cfg.effectiveTheme), "
             + "layout=\(cfg.effectiveDefaultLayout), "
-            + "\(cfg.exclusionRules?.count ?? 0) exclude, "
-            + "\(cfg.rules?.count ?? 0) rule, "
+            + "\(cfg.exclusionRules.count) exclude, "
+            + "\(cfg.rules.count) rule, "
             + "\(desktops) configured desktop(s)")
         return CLIKit.Outcome(exitCode: CLIKit.ExitCode.ok,
                               stderr: report.joined(separator: "\n") + "\n")

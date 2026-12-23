@@ -54,9 +54,9 @@ extension FacetApp {
                 "--open", .takes("NAME"),
                 "open NAME (idempotent). The tree\nopens in keyboard nav: arrows, Enter\nand search (s) work at once",
                 modifiers: ["--edge", "--loading", "--pos-x", "--pos-y", "--width", "--height"],
-                run: post),
-            CLIKit.Verb("--hide", .takes("NAME"), "close NAME", run: post),
-            CLIKit.Verb("--toggle", .takes("NAME"), "open NAME, or close it when open", run: post),
+                needsDaemon: true, run: post),
+            CLIKit.Verb("--hide", .takes("NAME"), "close NAME", needsDaemon: true, run: post),
+            CLIKit.Verb("--toggle", .takes("NAME"), "open NAME, or close it when open", needsDaemon: true, run: post),
         ],
         modifiers: [
             CLIKit.Modifier(
@@ -81,28 +81,28 @@ extension FacetApp {
             CLIKit.Verb(
                 "--focus", .takes("TARGET"),
                 "switch to TARGET: a 1-based index,\na name, next, prev or recent",
-                run: post),
+                needsDaemon: true, run: post),
             CLIKit.Verb(
                 "--layout", .takes("NAME"),
                 "set the layout, one of:\n"
                     + wrap(canonicalLayoutModes, width: 34).map { "  " + $0 }.joined(separator: "\n"),
-                run: post),
-            CLIKit.Verb("--retile", "re-apply the layout", run: post),
-            CLIKit.Verb("--balance", "reset the master ratio and count", run: post),
+                needsDaemon: true, run: post),
+            CLIKit.Verb("--retile", "re-apply the layout", needsDaemon: true, run: post),
+            CLIKit.Verb("--balance", "reset the master ratio and count", needsDaemon: true, run: post),
             CLIKit.Verb(
                 "--rotate", .takes("DEGREES"),
-                "rotate the bsp tree clockwise by 90,\n180 or 270", run: post),
+                "rotate the bsp tree clockwise by 90,\n180 or 270", needsDaemon: true, run: post),
             CLIKit.Verb(
                 "--mirror", .takes("AXIS"),
                 "flip the bsp tree: horizontal\n(left ↔ right) or vertical (top ↔\nbottom)",
-                run: post),
-            CLIKit.Verb("--add", "append a workspace", run: post),
+                needsDaemon: true, run: post),
+            CLIKit.Verb("--add", "append a workspace", needsDaemon: true, run: post),
             CLIKit.Verb(
                 "--remove", .takes("TARGET"),
                 "remove a workspace: `current` or an\nindex. Its windows go to a neighbour",
-                run: post),
-            CLIKit.Verb("--rename", .takes("NAME"), "rename it", run: post),
-            CLIKit.Verb("--move", .takes("N"), "move it to position N", run: post),
+                needsDaemon: true, run: post),
+            CLIKit.Verb("--rename", .takes("NAME"), "rename it", needsDaemon: true, run: post),
+            CLIKit.Verb("--move", .takes("N"), "move it to position N", needsDaemon: true, run: post),
         ])
 
     private static let sectionDomain = CLIKit.Domain(
@@ -111,15 +111,15 @@ extension FacetApp {
             CLIKit.Verb(
                 "--focus", .takes("TARGET"),
                 "focus TARGET: a 1-based index or a\nlabel. Switches to a workspace; on\nan isolate desktop, focuses the\nsection's first window",
-                run: post),
+                needsDaemon: true, run: post),
             CLIKit.Verb(
                 "--rename", .takes("N", "LABEL"),
                 "rename the Nth section: a workspace,\nor the isolate desktop itself. ''\ngoes back to the configured label",
-                run: post),
+                needsDaemon: true, run: post),
             CLIKit.Verb(
                 "--match", .takes("N", "PREDICATE"),
                 "retarget an isolate desktop with a\n`facet filter` predicate, for this\nsession. '' goes back to the config",
-                run: post),
+                needsDaemon: true, run: post),
         ])
 
     private static let windowDomain = CLIKit.Domain(
@@ -127,35 +127,35 @@ extension FacetApp {
         verbs: [
             CLIKit.Verb(
                 "--move-to", .takes("N"), "move it to workspace N",
-                modifiers: ["--follow"], run: post),
-            CLIKit.Verb("--mark", .takes("NAME"), "mark it NAME (one mark per window)", run: post),
+                modifiers: ["--follow"], needsDaemon: true, run: post),
+            CLIKit.Verb("--mark", .takes("NAME"), "mark it NAME (one mark per window)", needsDaemon: true, run: post),
             CLIKit.Verb(
                 "--focus-mark", .takes("NAME"),
-                "focus the window marked NAME, on any\nworkspace", run: post),
-            CLIKit.Verb("--unmark", .takes("NAME"), "remove the mark NAME", run: post),
+                "focus the window marked NAME, on any\nworkspace", needsDaemon: true, run: post),
+            CLIKit.Verb("--unmark", .takes("NAME"), "remove the mark NAME", needsDaemon: true, run: post),
             CLIKit.Verb(
                 "--tag", .takes("NAME"),
                 "add the tag NAME. An isolate desktop\ncan select on it: match='tag~=NAME'",
-                run: post),
-            CLIKit.Verb("--untag", .takes("NAME"), "remove the tag NAME", run: post),
-            CLIKit.Verb("--toggle-tag", .takes("NAME"), "add or remove the tag NAME", run: post),
-            CLIKit.Verb("--retag", .takes("OLD", "NEW"), "replace the tag OLD with NEW", run: post),
-            CLIKit.Verb("--toggle-float", "flip its float flag", run: post),
+                needsDaemon: true, run: post),
+            CLIKit.Verb("--untag", .takes("NAME"), "remove the tag NAME", needsDaemon: true, run: post),
+            CLIKit.Verb("--toggle-tag", .takes("NAME"), "add or remove the tag NAME", needsDaemon: true, run: post),
+            CLIKit.Verb("--retag", .takes("OLD", "NEW"), "replace the tag OLD with NEW", needsDaemon: true, run: post),
+            CLIKit.Verb("--toggle-float", "flip its float flag", needsDaemon: true, run: post),
             CLIKit.Verb(
                 "--toggle-sticky",
-                "pin it across every workspace, or\nunpin it as a tiled window", run: post),
+                "pin it across every workspace, or\nunpin it as a tiled window", needsDaemon: true, run: post),
             CLIKit.Verb(
                 "--focus", .takes("DIR"),
-                "focus the tiled neighbour: up, down,\nleft or right", run: post),
-            CLIKit.Verb("--move", .takes("DIR"), "swap it with that neighbour", run: post),
-            CLIKit.Verb("--toggle-orientation", "bsp: rotate its parent split", run: post),
+                "focus the tiled neighbour: up, down,\nleft or right", needsDaemon: true, run: post),
+            CLIKit.Verb("--move", .takes("DIR"), "swap it with that neighbour", needsDaemon: true, run: post),
+            CLIKit.Verb("--toggle-orientation", "bsp: rotate its parent split", needsDaemon: true, run: post),
             CLIKit.Verb(
                 "--cycle-stack", .takes("DIR"),
-                "stack: show the next or prev member", run: post),
-            CLIKit.Verb("--grow-master", "master-*: widen the master by 0.05", run: post),
-            CLIKit.Verb("--shrink-master", "master-*: narrow the master by 0.05", run: post),
-            CLIKit.Verb("--inc-master", "master-*: one more window in master", run: post),
-            CLIKit.Verb("--dec-master", "master-*: one fewer window in master", run: post),
+                "stack: show the next or prev member", needsDaemon: true, run: post),
+            CLIKit.Verb("--grow-master", "master-*: widen the master by 0.05", needsDaemon: true, run: post),
+            CLIKit.Verb("--shrink-master", "master-*: narrow the master by 0.05", needsDaemon: true, run: post),
+            CLIKit.Verb("--inc-master", "master-*: one more window in master", needsDaemon: true, run: post),
+            CLIKit.Verb("--dec-master", "master-*: one fewer window in master", needsDaemon: true, run: post),
         ],
         modifiers: [
             CLIKit.Modifier("--follow", "switch to workspace N too"),
@@ -165,14 +165,14 @@ extension FacetApp {
         "scratchpad", "named hidden shelves (needs a running server)",
         verbs: [
             CLIKit.Verb(
-                "--stash", .takes("NAME"), "hide the focused window on it", run: post),
+                "--stash", .takes("NAME"), "hide the focused window on it", needsDaemon: true, run: post),
             CLIKit.Verb(
                 "--toggle", .takes("NAME"),
                 "summon its window here, or put it\nback when it is already here",
-                run: post),
+                needsDaemon: true, run: post),
             CLIKit.Verb(
                 "--release", .takes("NAME"),
-                "take it off the shelf as a tiled\nwindow of this workspace", run: post),
+                "take it off the shelf as a tiled\nwindow of this workspace", needsDaemon: true, run: post),
         ])
 
     private static let queryDomain = CLIKit.Domain(
@@ -181,15 +181,15 @@ extension FacetApp {
             CLIKit.Verb(
                 "--status",
                 "backend, theme, workspaces, last\nerror and timestamp, one per line",
-                run: query),
+                needsDaemon: true, run: query),
             CLIKit.Verb(
                 "--windows",
                 "every window on every mac desktop,\nas a JSON array (`facet` is null for\nan unmanaged one)",
-                modifiers: ["--filter"], run: query),
+                modifiers: ["--filter"], needsDaemon: true, run: query),
             CLIKit.Verb(
                 "--tags",
                 "every tag in use, sorted by name,\nand how many windows carry it, as\nJSON: [{\"name\":\"190\",\"windows\":2}]",
-                run: query),
+                needsDaemon: true, run: query),
         ],
         modifiers: [
             CLIKit.Modifier(
@@ -200,12 +200,12 @@ extension FacetApp {
     private static let daemonDomain = CLIKit.Domain(
         "daemon", "the server",
         verbs: [
-            CLIKit.Verb("--theme", .takes("NAME"), themeSummary, run: post),
+            CLIKit.Verb("--theme", .takes("NAME"), themeSummary, needsDaemon: true, run: post),
             CLIKit.Verb(
                 "--reload",
-                "re-read config.toml now (saving the\nfile does it too)", run: post),
+                "re-read config.toml now (saving the\nfile does it too)", needsDaemon: true, run: post),
             CLIKit.Verb(
-                "--quit", "stop the server and put every parked\nwindow back", run: post),
+                "--quit", "stop the server and put every parked\nwindow back", needsDaemon: true, run: post),
             CLIKit.Verb(
                 "--resign",
                 "re-sign Facet.app with the \"facet\nLocal Signing\" identity and restart.\nRun it once after `brew install` or\n`brew upgrade`; needs no server",
