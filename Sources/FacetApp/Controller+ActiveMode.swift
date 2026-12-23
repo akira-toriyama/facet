@@ -615,7 +615,7 @@ extension Controller {
               let (win, _) = findRenderedWindow(id) else { return }
         // The implicit tag vocabulary = the union of every rendered window's
         // tags. `Window.tags` is already in the snapshot, so this is a pure
-        // main-side read (no `definedTagNames()` round-trip).
+        // main-side read (no backend round-trip).
         var all = Set<String>()
         for ws in lastWorkspaces { for w in ws.windows { all.formUnion(w.tags) } }
         all.formUnion(config.effectiveDefinedTags)   // t-hdxb B5: config vocabulary

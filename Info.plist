@@ -21,17 +21,6 @@
   <string>26.0</string>
   <key>LSUIElement</key>
   <true/>
-  <!--
-    macOS 26 offers one-time-code AutoFill on every text field of every app
-    that has not opted out: a SafariPlatformSupport popup (SPRoundedWindow)
-    opens under the field a few seconds after typing starts and takes key,
-    so the tag editor lost its keys and the next click (t-2d89, capsule
-    facet-edit). facet has no field a one-time code belongs in, so it opts
-    out: AutoFill then needs a field annotated with the oneTimeCode content
-    type, and facet annotates none.
-  -->
-  <key>NSAutoFillRequiresTextContentTypeForOneTimeCodeOnMac</key>
-  <true/>
   <key>NSPrincipalClass</key>
   <string>NSApplication</string>
 </dict>

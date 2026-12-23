@@ -48,6 +48,33 @@ import Testing
         }
     }
 
+    /// The printed shape, read off the file `--windows` prints: a status file
+    /// is not needed.
+    @Test func tagsPrintsOneObjectPerTagFromTheWindowsFile() throws {
+        func window(_ id: Int, _ tags: [String]) -> WindowQueryEntry {
+            WindowQueryEntry(
+                id: id, pid: 1, app: "x", title: "", bundleId: nil, desktop: 1, frame: nil,
+                onscreen: true, focused: false,
+                facet: .init(
+                    workspace: "", workspaceIndex: 1, tags: tags, floating: false, sticky: false,
+                    master: false, parked: false, mark: nil, scratchpad: nil))
+        }
+        func printed(_ windows: [WindowQueryEntry], in dir: URL) throws -> NSArray? {
+            let path = dir.path + "/w.json"
+            try WindowQuery.write(windows, to: path)
+            let out = FacetApp.queryOutcome(
+                verb: "--tags", statusPath: dir.path + "/none.json", windowsPath: path)
+            #expect(out.exitCode == 0, "\(out.stderr)")
+            return try JSONSerialization.jsonObject(with: Data(out.stdout.utf8)) as? NSArray
+        }
+        try inTempDir { dir in
+            let tagged = try printed([window(1, ["190", "web"]), window(2, ["190"])], in: dir)
+            #expect(tagged == [["name": "190", "windows": 2], ["name": "web", "windows": 1]])
+            let untagged = try printed([window(1, [])], in: dir)
+            #expect(untagged == [])
+        }
+    }
+
     /// A bad filter VALUE warns and still prints: not a usage error (#284).
     @Test(arguments: [("app=", "malformed filter"), ("nosuch=1", "unknown field(s) nosuch")])
     func aBadFilterWarnsAndExits0(filter: String, warning: String) throws {

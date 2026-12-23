@@ -186,7 +186,10 @@ extension FacetApp {
                 "--windows",
                 "every window on every mac desktop,\nas a JSON array (`facet` is null for\nan unmanaged one)",
                 modifiers: ["--filter"], run: query),
-            CLIKit.Verb("--tags", "every tag in use, as a JSON array", run: query),
+            CLIKit.Verb(
+                "--tags",
+                "every tag in use, sorted by name,\nand how many windows carry it, as\nJSON: [{\"name\":\"190\",\"windows\":2}]",
+                run: query),
         ],
         modifiers: [
             CLIKit.Modifier(

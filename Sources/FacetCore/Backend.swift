@@ -397,14 +397,6 @@ public protocol WindowBackend: Sendable {
     /// show in the tree under their workspace. Empty when none.
     func stashedScratchpads() -> [String]
 
-    /// All tags currently applied to any managed window, sorted (`facet
-    /// query --tags`, #228) — the de-facto vocabulary (EX-4: tags are
-    /// free-form per-window, no declared vocabulary). `[]` when no window
-    /// carries a tag. A cheap main-actor catalog read, same risk class as
-    /// `stashedScratchpads()` — the Controller folds it into the status
-    /// snapshot on reconcile.
-    func definedTagNames() -> [String]
-
     /// Per-window facet management state for `facet query --windows`
     /// (#223), keyed by window id, across the active + parked catalogs.
     /// Reads the in-memory catalog structs, so the Controller calls it on
@@ -517,7 +509,6 @@ public extension WindowBackend {
     func toggleScratchpad(_ name: String) -> Bool { false }
     func releaseScratchpad(_ name: String) -> Bool { false }
     func stashedScratchpads() -> [String] { [] }
-    func definedTagNames() -> [String] { [] }
     func queryFacetStates() -> [WindowID: WindowQueryEntry.FacetWindowState] { [:] }
     func queryEntries(facetStates:
         [WindowID: WindowQueryEntry.FacetWindowState]) -> [WindowQueryEntry] { [] }

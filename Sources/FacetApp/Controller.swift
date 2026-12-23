@@ -1436,11 +1436,10 @@ final class Controller: NSObject {
     /// lands. Errors are swallowed (debug-logged):
     /// a failed write must never take the daemon down.
     func writeStatus(_ wss: [Workspace]) {
-        // P6: the catalog reads (stashedScratchpads / definedTagNames)
-        // run on `cliQueue` — the single catalog
-        // serialization point — alongside the file write. `wss` is an
-        // immutable value snapshot, so `entries` is catalog-free. The
-        // status file is a debugging convenience, so the tiny
+        // P6: the catalog read (stashedScratchpads) runs on `cliQueue` —
+        // the single catalog serialization point — alongside the file
+        // write. `wss` is an immutable value snapshot, so `entries` is
+        // catalog-free. The status file is a debugging convenience, so the tiny
         // eventual-consistency window from deferring the catalog read is
         // fine (it never tears against the cliQueue mutators).
         let bk = backend
@@ -1462,7 +1461,6 @@ final class Controller: NSObject {
                 theme: theme,
                 workspaces: entries,
                 stashed: bk.stashedScratchpads(),
-                tags: bk.definedTagNames(),
                 lastError: lastError,
                 timestamp: ISO8601DateFormatter().string(from: Date()))
             do { try snap.write() } catch {
@@ -1480,9 +1478,10 @@ final class Controller: NSObject {
     private var lastQueryWriteAt: Date?
 
     /// Snapshot every window to `/tmp/facet-query.json` for
-    /// `facet query --windows` (#223). Runs `backend.queryEntries()` OFF
-    /// the main actor on `cliQueue` — the sweep is heavy and AXTitles is
-    /// cliQueue-only by contract; the atomic file write is pure I/O.
+    /// `facet query --windows` and `--tags` (#223, #228). Runs
+    /// `backend.queryEntries()` OFF the main actor on `cliQueue` — the sweep is
+    /// heavy and AXTitles is cliQueue-only by contract; the atomic file write
+    /// is pure I/O.
     /// Throttled (see `queryWriteThrottle`); errors swallowed (debug-logged),
     /// same as `writeStatus`. Hooked to `apply()` (every reconcile,
     /// whichever view is up — t-qwn7) + once at `start()`.

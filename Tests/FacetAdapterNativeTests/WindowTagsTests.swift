@@ -45,17 +45,4 @@ struct WindowTagsTests {
         #expect(c.retagWindow(id, old: "old", new: "new") == .retagged)
         #expect(c.windowMap[id]?.tags == ["new"])
     }
-
-    /// `facet query --tags` (the surviving read) is the SORTED union of every
-    /// window's tags — empty until a window is tagged, no vocabulary registry.
-    @Test func definedTagNamesIsSortedUnionOfWindowTags() {
-        let a = adapter()
-        a.catalog.seed(configs: [(index: 1, config: WorkspaceConfig(name: ""))])
-        _ = a.catalog.reconcile(live: [window(10), window(20)])
-        #expect(a.definedTagNames() == [], "no tags until one is applied")
-        _ = a.catalog.addTagToWindow(wid(10), name: "web")
-        _ = a.catalog.addTagToWindow(wid(20), name: "code")
-        _ = a.catalog.addTagToWindow(wid(20), name: "web")   // duplicate across windows
-        #expect(a.definedTagNames() == ["code", "web"], "sorted union, deduped")
-    }
 }
