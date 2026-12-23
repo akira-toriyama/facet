@@ -265,12 +265,12 @@ FACET_DEBUG=1 .build/release/facet 2>&1 | tee /tmp/facet-bug-$(date +%H%M%S).log
   最小化の解除 + focus）。検知は AX のイベントで行い（≈0.3 秒）、2 秒の poll を安全網にする。その手前に、
   Space の切り替えで一時的に画面外になるものを無視する、2 tick の gate がある。メモリ:
   [[facet-window-policy]]。
-- **bundle id は `com.facet.app` である**（M2 は完了）。repo の root の [package.sh](package.sh) を見る。
+- **bundle id は `com.facet.app` である**（M2 は完了。[Info.plist](Info.plist) で設定）。
   この id は、TCC の許可と自己署名の証明書の同一性のキーなので、変えない。
-- **`setup-signing-cert.sh` は、fleet-sync が配る正本の写しである**。直すときは、`akira-toriyama/.github` の
-  `fleet/setup-signing-cert.sh` を変える。鍵の partition list を広げる理由、password を端末で尋ねる理由、
-  `/usr/bin/openssl` を使う理由は、その script のコメントにある。identity の名前は [app.vars](app.vars) の
-  `SIGNING_CN` に書く。
+- **`package.sh` と `setup-signing-cert.sh` は、fleet-sync が配る正本の写しである**。直すときは、
+  `akira-toriyama/.github` の `fleet/` にある同じ名前の file を変える。どうしてその形なのかは、script のコメントに
+  ある。facet の値は [app.vars](app.vars) に書く: bundle の名前は `APP`、icon は `ICON`、identity の名前は
+  `SIGNING_CN`。
 
 ### CLI の表面
 
