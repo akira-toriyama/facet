@@ -162,6 +162,4 @@ struct ConfigValidateTests {
         #expect(rules(source) == [])
         #expect(FacetConfig.load(source: source).diagnostics.isEmpty)
     }
-
-    // MARK: - A1: schema warnings recorded on the LOAD path (data-on-config)
 }

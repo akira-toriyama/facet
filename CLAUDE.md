@@ -235,7 +235,7 @@ FACET_DEBUG=1 .build/release/facet 2>&1 | tee /tmp/facet-bug-$(date +%H%M%S).log
   - **opt-in を宣言するのは文面であって、decode を生き残ったものではない**（t-r5yz）。desktop の block が
     すべて decode に失敗した設定では、facet は**何も**管理しない — すべての desktop の管理へと「回復」は
     しない。decode 後の設定からは、2 つの場合は同じに見える（どちらも desktop は 0）。そこで
-    `FacetConfig.declaresDesktopBlocks` が、生の見出しを読んで見分ける。desktop を名指す block に typo が
+    `FacetConfig.declaresDesktopBlocks` が、parse した木を見て見分ける。desktop を名指す block に typo が
     あったせいで、ユーザーが設定していない desktop まで奪うこと。それが、typo が layout を壊しうる唯一の道で
     ある — 再び開かない。
   - **workspace の section には、任意の `label` で、設定から名前を付けられる**（§A / t-0018 が、以前の

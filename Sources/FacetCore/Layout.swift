@@ -425,7 +425,7 @@ public enum LayoutRegistry {
     /// `layoutModes`, the CLI validator (`canonicalLayoutModes`), and the
     /// config spec all read — this union
     /// was previously triplicated across those three layers (once
-    /// reordered). Order is irrelevant to every caller (membership tests).
+    /// reordered). The schema and the reports list the names in this order.
     public static var allModeNames: [String] { statefulModeNames + names }
 }
 
