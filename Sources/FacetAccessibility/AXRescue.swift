@@ -1,7 +1,7 @@
 // Standalone window-rescue scan + move — the AX side of the crash
 // path (`facet daemon --rescue`) and the auto-heal sweep. Lives in
 // FacetAccessibility next to AXGeom so all AX side-effects stay in
-// one module; the geometry decision (`isCornerParked`) is the pure
+// one module; the geometry decision (`parkDisplay`) is the pure
 // FacetCore helper `RescueGeometry`.
 //
 // "Standalone" matters: after a crash there is no `NativeAdapter`
@@ -73,32 +73,25 @@ public enum AXRescue {
     }
 
     /// Move every corner-parked candidate back on-screen. For each
-    /// candidate whose top-left sits within `band` px of its display's
-    /// bottom-right corner (`RescueGeometry.isCornerParked` — the
-    /// clamp-aware park signature), resolve its AX element and
-    /// `setPosition` it to `target(displayBounds)` (size untouched —
-    /// parking never resized it). Returns the count actually moved.
-    /// `target` maps a display's bounds rect to the on-screen
-    /// destination origin (the caller supplies the visibleFrame-based
-    /// rescue target).
+    /// candidate that `RescueGeometry.parkDisplay` finds in the corner of
+    /// one of `displays`, resolve its AX element and `setPosition` it into
+    /// that display's visible frame (size untouched — parking never
+    /// resized it). Returns the count actually moved.
     @discardableResult
     public static func rescueCornerParked(
         _ candidates: [Candidate],
-        band: CGFloat = RescueGeometry.cornerBand,
-        target: (_ displayBounds: CGRect) -> CGPoint
+        displays: [RescueGeometry.Display]
     ) -> Int {
         var moved = 0
         for c in candidates {
-            let bounds = Displays.containing(c.frame.origin)
-            guard RescueGeometry.isCornerParked(origin: c.frame.origin,
-                                                displayBounds: bounds,
-                                                band: band)
-            else { continue }
-            guard let ax = AXGeom.window(for: c.cgID, pid: c.pid)
+            guard let display = RescueGeometry.parkDisplay(
+                    of: c.frame.origin, among: displays),
+                  let ax = AXGeom.window(for: c.cgID, pid: c.pid)
             else { continue }
             // Cascade multiple rescues so they fan out instead of
             // stacking at the exact same on-screen spot.
-            let base = target(bounds)
+            let base = RescueGeometry.rescueTarget(
+                visibleFrame: display.visibleFrame)
             let dest = CGPoint(x: base.x + CGFloat(moved) * 32,
                                y: base.y + CGFloat(moved) * 32)
             if AXGeom.setPosition(ax, dest) { moved += 1 }

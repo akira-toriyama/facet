@@ -16,7 +16,6 @@
 //
 import AppKit
 import CLIKit
-import CoreGraphics
 import FacetAccessibility
 import FacetCore
 
@@ -37,17 +36,8 @@ extension FacetApp {
         let selfPID = ProcessInfo.processInfo.processIdentifier
         let candidates = AXRescue.liveCandidates(excludingPID: selfPID)
 
-        // Per-display on-screen destination. `visibleFrame` is
-        // @MainActor; this one-shot runs on the main thread with no
-        // run loop yet, so `assumeIsolated` is safe (memory: R1 in the
-        // window-rescue plan).
-        let moved = AXRescue.rescueCornerParked(candidates) { bounds in
-            let anchor = CGPoint(x: bounds.maxX - 1, y: bounds.maxY - 1)
-            let visible = MainActor.assumeIsolated {
-                Displays.visibleFrame(containing: anchor)
-            }
-            return RescueGeometry.rescueTarget(visibleFrame: visible)
-        }
+        let moved = AXRescue.rescueCornerParked(candidates,
+                                                displays: Displays.all())
 
         var outcome = CLIKit.Outcome.ok(
             "facet: rescued \(moved) window(s) on the active desktop")

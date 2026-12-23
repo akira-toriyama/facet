@@ -256,6 +256,27 @@ public enum Displays {
             height: v.height)
     }
 
+    /// Every display with its bounds and visible frame, for the window
+    /// rescue. Pairs the two by display id, because `NSScreen.frame` and a
+    /// Quartz point use different origins: a lookup by point picks the
+    /// wrong screen when displays are stacked vertically.
+    @MainActor
+    public static func all() -> [RescueGeometry.Display] {
+        let screens = NSScreen.screens
+        // The global NS coordinate system hangs off the primary display.
+        guard let primaryHeight = screens.first?.frame.height else { return [] }
+        let idKey = NSDeviceDescriptionKey("NSScreenNumber")
+        return screens.compactMap { s in
+            guard let id = s.deviceDescription[idKey] as? CGDirectDisplayID
+            else { return nil }
+            let v = s.visibleFrame
+            return RescueGeometry.Display(
+                bounds: CGDisplayBounds(id),
+                visibleFrame: CGRect(x: v.minX, y: primaryHeight - v.maxY,
+                                     width: v.width, height: v.height))
+        }
+    }
+
     /// `backingScaleFactor` of the display containing `point` (same
     /// NSScreen lookup as `visibleFrame`): 1.0 non-Retina, 2.0
     /// Retina, 3.0 on some. Falls back to the main screen, then 2.0

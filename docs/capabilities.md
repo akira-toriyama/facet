@@ -80,7 +80,8 @@ particular).
 - Real-window DnD: dragging a tiled window onto another swaps / inserts it,
   with the prediction overlay of §1.
 - Anchor-parking (isolate desktops, scratchpad), the slot a user-hidden window
-  gives up and gets back, `daemon --rescue` after a crash.
+  gives up and gets back. After a crash, `daemon --rescue` and the first look
+  at a desktop bring the stranded windows back, with the Dock on any side.
 - Marks, tags (+ `[tags] defined`), sticky windows, scratchpad shelves,
   `[[rule]]` / `[[exclude]]`, filter aliases.
 - Session edits (renames, isolate match, layout, tag vocabulary) exported to
