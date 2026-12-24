@@ -110,10 +110,11 @@ public struct Window: Sendable {
     public let scratchpad: String?
     /// Free-form string tags attached to this window, SORTED (deterministic
     /// `#tag` chip order). Tags are a per-window attribute set live with
-    /// `facet window --tag/--untag/--toggle-tag/--retag` and consumed by lens
-    /// `match='tag~=X'`; views surface each entry as a small `#tag` chip on the
-    /// window's row. Session-only, per-mac-desktop; empty until the window is
-    /// tagged. (Stored as `Set<String>` in the adapter; sorted at the seam.)
+    /// `facet window --tag/--untag/--toggle-tag/--retag` and consumed by an
+    /// isolate desktop's `match='tag~=X'`; views surface each entry as a small
+    /// `#tag` chip on the window's row. Session-only, per-mac-desktop; empty until
+    /// the window is tagged. (Stored as `Set<String>` in the adapter; sorted at
+    /// the seam.)
     public let tags: [String]
 
     public init(id: WindowID,
@@ -148,10 +149,9 @@ public struct Window: Sendable {
 
     /// EX-3: a copy with `tags` overlaid. A live CGWindow-derived `Window`
     /// carries no tags (the bitmask lives in the adapter's catalog); the
-    /// lens match path overlays the catalog tag NAMES here so a `tag~=X`
-    /// lens `match` resolves there exactly as the snapshot already overlays
-    /// tags for the tree DISPLAY — display and match can't drift on a
-    /// tag-based lens.
+    /// match path overlays the catalog tag NAMES here so a `tag~=X` `match`
+    /// resolves there exactly as the snapshot already overlays tags for the
+    /// tree DISPLAY — display and match can't drift on a tag-based match.
     public func withTags(_ tags: [String]) -> Window {
         Window(id: id, pid: pid, appName: appName, title: title,
                isFocused: isFocused, isFloating: isFloating, frame: frame,

@@ -4,7 +4,7 @@ import Testing
 /// t-0020: `classifyMatchPredicate` — the PURE verdict the runtime match editor
 /// shows live. Contract: malformed SYNTAX is a hard `.malformed` (blocking);
 /// an unknown FIELD is a soft `.unknownField` (valid-but-matches-nothing, a
-/// non-blocking warning, same as a config lens `match`); everything else — incl.
+/// non-blocking warning, same as a config `match`); everything else — incl.
 /// the empty revert gesture — is `.ok`. Mirrors `FilterProjection.project`'s own
 /// parse + unknown-field handling so the editor never disagrees with the seam.
 struct ClassifyMatchPredicateTests {

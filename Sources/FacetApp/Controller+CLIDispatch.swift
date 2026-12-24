@@ -398,9 +398,9 @@ extension Controller {
         // (The rail otherwise coexists with the tree — different
         // screen regions, complementary surfaces.)
         if name == "grid" && isRailVisible { hideRail() }
-        // 2-world separation (t-0sbm): an isolate desktop is TREE-ONLY — a dynamic
-        // an isolate desktop has no fixed thumbnail, so grid/rail can't render it. An isolate desktop
-        // desktop is valid config (not a typo), but the request is
+        // 2-world separation (t-0sbm): an isolate desktop is TREE-ONLY — its
+        // membership is dynamic, so there is no fixed thumbnail for grid/rail to
+        // render. It is valid config (not a typo), but the request is
         // unsatisfiable, so surface it loud rather than silently no-op.
         if IsolateDesktopGate.blocksView(name),
            config.desktopType(ordinal: currentMacDesktopOrdinal()) == .isolate {
@@ -510,10 +510,9 @@ extension Controller {
     /// `Controller.reorderSection`'s two-mode handling so `--focus N` matches
     /// the numbers the user sees.
     private func addressableSections() -> [SectionAddr] {
-        // Since the section-lens ACTIVATE concept was retired (t-ec9s), only a
-        // workspace section has something to switch to. An isolate desktop's two
-        // synthesized sections (`.matched` / `.holding`) FOCUS THEIR FIRST window
-        // instead (membership is match-driven, not activatable) —
+        // Only a workspace section has something to switch to. An isolate
+        // desktop's two synthesized sections (`.matched` / `.holding`) FOCUS THEIR
+        // FIRST window instead (membership is match-driven, not activatable) —
         // `dispatchSectionFocus` routes a `nil` section with a non-nil id to
         // `focusFirstWindow`.
         if !lastSections.isEmpty {
@@ -573,10 +572,7 @@ extension Controller {
             // activate, but it DOES list windows — focus its first one (the
             // unified focus helper, shared with the tree header click). Every
             // section without a workspace carries an id, so this is total; the
-            // fallback below is the compiler's, not a reachable state. (It used
-            // to say "unassigned sections aren't focusable", which was already
-            // false — the receptacle focused its first window like anything else
-            // — and became meaningless when the receptacle was retired, t-6rbc.)
+            // fallback below is the compiler's, not a reachable state.
             if let id = hit.sectionID {
                 focusFirstWindow(inSectionID: id)
                 return
@@ -627,11 +623,11 @@ extension Controller {
     /// resolves through):
     ///   • workspace → route to `backend.renameWorkspace(at:to:)` (the catalog
     ///     owns workspace names — `""` reverts to the number).
-    ///   • an isolate desktop's `.matched` / `.holding` → a DISPLAY-only override
-    ///     on `sectionLabelOverride` (id-keyed, never the backend): a non-empty
+    ///   • an isolate desktop's `.matched` → a DISPLAY-only override on
+    ///     `isolateLabelOverride` (ordinal-keyed, never the backend): a non-empty
     ///     `label` SETS it; an empty / all-whitespace `label` DELETES the key
     ///     (revert to the config label — storing `""` would blank the header).
-    ///     Re-render via `apply`.
+    ///     Re-render via `apply`. Its `.holding` loud-rejects.
     /// Section-model OFF (degrade — `lastSections` empty) → every slot is a
     /// workspace; resolve `n` against the reorder-applied workspace list (the
     /// same numbers `--focus` and the tree's degrade header captions show)
@@ -788,11 +784,11 @@ extension Controller {
     ///      and a `.holding` section (membership is the match's COMPLEMENT, not a
     ///      match of its own) both loud-reject. The degrade path (section model
     ///      off) is all workspaces → also rejected.
-    ///   2. The override mutates the projection INPUT (`sectionMatchOverride`,
-    ///      read via `applyMatchOverrides` BEFORE `project()`), not the output.
+    ///   2. The override (`isolateMatchOverride`) replaces the projection's
+    ///      INPUT, not its output.
     ///   3. The predicate is VALIDATED (`FacetFilter.parse`) but stored VERBATIM;
     ///      an invalid predicate keeps the working value and loud-rejects with a
-    ///      caret (never clobbers a good lens with a typo).
+    ///      caret (never clobbers a good match with a typo).
     /// An EMPTY predicate reverts to the config match by DELETING the override
     /// key (checked BEFORE `parse`, since `parse("")` is `.success(.all)` — an
     /// empty value is a revert gesture, not a stored match-everything). The
@@ -828,8 +824,8 @@ extension Controller {
         // slip into a durable match-everything. Trimmed-empty takes the revert
         // path instead.
         let predicate = rawPredicate.trimmingCharacters(in: .whitespaces)
-        // Match is LENS-ONLY: the degrade path (section model off) is all
-        // workspaces, so there is no lens to retarget — loud reject.
+        // Match is ISOLATE-ONLY: the degrade path (section model off) is all
+        // workspaces, so there is no match to retarget — loud reject.
         guard !lastSections.isEmpty else {
             setError("section --match \(n): no isolate desktop here "
                 + "(section model off — workspaces only)")
@@ -855,7 +851,7 @@ extension Controller {
             scheduleReconcile(after: 0.05)
             return
         }
-        // Ordinal gate (see `renameSection`'s lens branch): the projection-seam
+        // Ordinal gate (see `renameSection`'s isolate branch): the projection-seam
         // READ is non-nil-ordinal-gated, so a write under `?? -1` would land in a
         // bucket the seam can't read. Refuse loudly on a transient nil — retry.
         guard let key = currentMacDesktopOrdinal() else {
@@ -863,11 +859,10 @@ extension Controller {
             scheduleReconcile(after: 0.05)
             return
         }
-        // A matched section only ever comes from an isolate desktop DESKTOP now (t-ec9s); its
-        // match is a SINGLE ordinal-keyed session override (D6), written here AND
-        // pushed to the adapter with the SAME ordinal key so the tree display and
-        // the physical park/tile never diverge. Session-only (never persisted —
-        // see `isolateMatchOverride`; `[desktop.N] match=` snapshot = t-sgqk).
+        // A matched section only ever comes from an isolate desktop; its match is
+        // a SINGLE ordinal-keyed session override (D6), written here AND pushed to
+        // the adapter with the SAME ordinal key so the tree display and the
+        // physical park/tile never diverge (see `isolateMatchOverride`).
         if predicate.isEmpty {
             isolateMatchOverride.removeValue(forKey: key)   // revert to config match
             log.debug("setSectionMatch: n=\(n) → revert config")
@@ -920,10 +915,9 @@ extension Controller {
         apply(lastWorkspaces)       // re-render: the isolate desktop re-filters live
     }
 
-    /// Controller-side activation throughline: a section activation is now
-    /// always a workspace switch (the section-lens ACTIVATE concept was retired,
-    /// t-ec9s). Kept as the one seam the CLI dispatch + grid/rail clicks funnel
-    /// through so the workspace-switch path has a single home.
+    /// Controller-side activation throughline: a section activation is always a
+    /// workspace switch. The one seam the CLI dispatch + grid/rail clicks funnel
+    /// through, so the workspace-switch path has a single home.
     func activateSection(_ section: ActiveSection, autoFocus: Bool = true) {
         switch section {
         case .workspace(let n): dispatchWorkspace(n, autoFocus: autoFocus)

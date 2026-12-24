@@ -2,9 +2,8 @@
 //
 // `facet filter` is facet's cross-cutting matching primitive: one small
 // language that the pivot uses everywhere a window predicate is needed —
-// `facet query --filter`, `[[desktop.N.section]]` (type=isolate) match, lens membership,
-// and `[[rule]]` adopt-rules. It replaces the four ad-hoc matchers
-// (grouping-mode / lens / search / role-float) with a single grammar.
+// `facet query --filter`, an isolate desktop's `match`, and `[[rule]]`
+// adopt-rules, all with a single grammar.
 //
 // This file is the GRAMMAR + AST + parser ONLY — pure FacetCore logic,
 // no call sites yet (the evaluator `matches(_:)` lands in #283 PR#2 on a
@@ -343,7 +342,7 @@ public extension FacetFilter {
 ///     `.all`, so it is `.ok` too — the revert gesture).
 ///   • `.unknownField` — parses, but references field name(s) outside
 ///     `knownFields`. The predicate is VALID and commits, but matches nothing
-///     (same as a config lens `match = "abc"`) — a NON-fatal warning, not an
+///     (same as a config `match = "abc"`) — a NON-fatal warning, not an
 ///     error. Fields are sorted for a stable message.
 ///   • `.undefinedAlias` / `.aliasCycle` — parses, but an `@name` reference
 ///     doesn't resolve against the config `[alias]` table (t-5312). Sorted

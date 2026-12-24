@@ -3,11 +3,11 @@ import Testing
 @testable import FacetCore
 @testable import FacetAdapterNative
 
-/// t-0sbm Phase 2b — the ADAPTER runtime for a typed `[desktop.N] type=lens`
-/// mac desktop (board abolition). An isolate desktop is ALWAYS-ON — there is no
+/// t-0sbm Phase 2b — the ADAPTER runtime for a typed `[desktop.N] type=isolate`
+/// mac desktop. An isolate desktop is ALWAYS-ON — there is no
 /// activation verb, entering the desktop IS the activation: whenever it is the
 /// active mac desktop, `applyIsolatePark` parks the out-of-`match` windows and
-/// tiles the matched set with the lens's declared `layout`. Flat by
+/// tiles the matched set with the desktop's declared `layout`. Flat by
 /// construction (an isolate desktop seeds exactly ONE workspace, so the active-WS
 /// park scope == the whole desktop). Reuses `IsolatePark.parkSet` /
 /// `reconcileIsolatePark` / `IsolateMembership` verbatim — the only new runtime is
@@ -19,8 +19,8 @@ struct IsolateDesktopParkTests {
         [window(10, appName: "Web"), window(30, appName: "Other")]
     }
 
-    /// Adapter on ordinal 1 whose desktop is a `type=lens` table (`match`,
-    /// `layout`). Live: 10 = Web (in-lens), 30 = Other (out-of-lens). ONE
+    /// Adapter on ordinal 1 whose desktop is a `type=isolate` table (`match`,
+    /// `layout`). Live: 10 = Web (matched), 30 = Other (non-matching). ONE
     /// workspace → N=1 flat scope.
     private func isolateDesktopAdapter(match: String = "app=Web",
                                     layout: String? = "bsp") -> NativeAdapter {
@@ -34,8 +34,8 @@ struct IsolateDesktopParkTests {
         return a
     }
 
-    /// An isolate desktop is ALWAYS-ON — the mere presence of `[desktop.N] type=lens`
-    /// on the active mac desktop parks the out-of-lens window.
+    /// An isolate desktop is ALWAYS-ON — the mere presence of `[desktop.N]
+    /// type=isolate` on the active mac desktop parks the non-matching window.
     @Test func isolateDesktopAlwaysOnParksNonMatching() {
         let a = isolateDesktopAdapter()
         cliQueue.sync { a.applyIsolatePark(live: live(), focused: nil, rect: rect) }
@@ -43,7 +43,7 @@ struct IsolateDesktopParkTests {
         #expect(!a.catalog.isolateParked.contains(wid(10)))  // Web stays
     }
 
-    /// The matched set tiles with the lens's declared `layout`.
+    /// The matched set tiles with the desktop's declared `layout`.
     @Test func isolateDesktopTilesMatchedWithDeclaredLayout() {
         let a = isolateDesktopAdapter(layout: "bsp")
         cliQueue.sync { a.applyIsolatePark(live: live(), focused: nil, rect: rect) }
@@ -74,17 +74,17 @@ struct IsolateDesktopParkTests {
     }
 
     /// The `match` drives the park set — a different match flips which window is
-    /// out-of-lens (matching Other → Web is now parked).
+    /// non-matching (matching Other → Web is now parked).
     @Test func matchDrivesTheParkSet() {
         let a = isolateDesktopAdapter(match: "app=Other")
         cliQueue.sync { a.applyIsolatePark(live: live(), focused: nil, rect: rect) }
-        #expect(a.catalog.isolateParked == [wid(10)])        // Web now out-of-lens
+        #expect(a.catalog.isolateParked == [wid(10)])        // Web no longer matches
     }
 
     /// t-0sbm change-match: a RUNTIME `--match` override (the CLI / tree
     /// Edit-match seam) drives the park set OVER the config match, so the
     /// physical park/tile tracks what the user just typed — matching the tree
-    /// projection override. Config says Web is in-lens; override flips it to
+    /// projection override. Config matches Web; override flips it to
     /// Other, so Web (10) now parks.
     @Test func runtimeMatchOverrideDrivesParkSet() {
         let a = isolateDesktopAdapter(match: "app=Web")
@@ -92,7 +92,7 @@ struct IsolateDesktopParkTests {
             a.setIsolateMatch("app=Other", ordinal: 1)
             a.applyIsolatePark(live: live(), focused: nil, rect: rect)
         }
-        #expect(a.catalog.isolateParked == [wid(10)])   // Web now out-of-lens
+        #expect(a.catalog.isolateParked == [wid(10)])   // Web no longer matches
         #expect(!a.catalog.isolateParked.contains(wid(30)))
     }
 
@@ -111,7 +111,7 @@ struct IsolateDesktopParkTests {
             a.setIsolateMatch(nil, ordinal: 1)           // revert to config
             a.applyIsolatePark(live: live(), focused: nil, rect: rect)
         }
-        #expect(a.catalog.isolateParked == [wid(30)])   // config (Web in-lens) → Other parks, Web UNparked
+        #expect(a.catalog.isolateParked == [wid(30)])   // config (matches Web) → Other parks, Web UNparked
     }
 
     /// The override is keyed by ordinal — an override for a DIFFERENT desktop
@@ -129,7 +129,7 @@ struct IsolateDesktopParkTests {
         #expect(a.catalog.isolateParked == [wid(10)])   // ord-1 override (Other) → Web parks; ord-2 decoy ignored
     }
 
-    /// A `type=workspace` desktop is NOT a lens — it parks nothing.
+    /// A `type=workspace` desktop has no match — it parks nothing.
     @Test func workspaceDesktopParksNothing() {
         var cfg = FacetConfig()
         cfg.macDesktopMetaConfigs = [1: DesktopMeta(type: .workspace, label: "Main")]

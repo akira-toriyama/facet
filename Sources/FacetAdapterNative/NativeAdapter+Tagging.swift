@@ -1,7 +1,6 @@
 // Window metadata commands — marks (focus marks) + runtime per-window
-// tagging (#191 / #228). The legacy tag-mode lens/vocabulary (by=tag) was
-// removed in EX-4; tagging is now a pure window attribute and visibility is
-// owned by the section model (a `type="isolate"` section + reconcile).
+// tagging (#191 / #228). A tag is a pure window attribute; visibility is
+// owned by the section model (an isolate desktop's `match` + reconcile).
 
 import AppKit
 import ApplicationServices

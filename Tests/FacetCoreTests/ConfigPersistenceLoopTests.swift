@@ -7,10 +7,8 @@ import Foundation
 /// `[config] export-path` (relative, resolved against the config dir), then
 /// bootstrap (B2) and confirm the edit is promoted onto config.toml. Covers the
 /// seam between the pure renderer and the startup promote that the unit tests
-/// exercise separately. (t-ec9s: the section-lens type was retired — every
-/// `[[desktop.N.section]]` is a workspace SPATIAL cell now, so the round-trip is
-/// exercised through a workspace-label rename plus — t-sgqk — a lens DESKTOP's
-/// `[desktop.N] match` retarget.)
+/// exercise separately. The round-trip runs through a workspace-label rename and
+/// an isolate desktop's `[desktop.N]` `match` (t-sgqk) and `label` (t-j7ps).
 final class ConfigPersistenceLoopTests {
 
     private let dir: URL
@@ -79,7 +77,7 @@ final class ConfigPersistenceLoopTests {
     }
 
     /// Retarget an isolate desktop's match → export → restart → the edit is
-    /// promoted and the loaded config drives the lens with it (t-sgqk).
+    /// promoted and the loaded config drives the desktop with it (t-sgqk).
     @Test func isolateMatchExportPromoteRoundTrip() throws {
         let isolateConfig = """
         [config]
@@ -108,8 +106,8 @@ final class ConfigPersistenceLoopTests {
         #expect(onDisk.contains(#"match = "tag~=web""#),
                 "the retargeted match was promoted onto config.toml")
         #expect(!(onDisk.contains("app=Safari")))
-        let lens = try #require(cfg1.desktopIsolate(ordinal: 2))
-        #expect(lens.match == "tag~=web", "the promoted config drives the lens")
+        let isolate = try #require(cfg1.desktopIsolate(ordinal: 2))
+        #expect(isolate.match == "tag~=web", "the promoted config drives the desktop")
     }
 
     /// Rename an isolate desktop → export → restart → the new name is promoted and

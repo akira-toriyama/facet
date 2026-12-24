@@ -29,8 +29,7 @@ public struct DesktopMeta: Sendable, Equatable {
     public let layout: String?
     /// isolate desktop only — also surface the non-matching windows as a 2nd tree
     /// section (the HOLDING section — anchor-parked, but still IN their
-    /// workspaces; it is not the retired lost-and-found receptacle). Default
-    /// `false` → tree shows only the matched section.
+    /// workspaces). Default `false` → tree shows only the matched section.
     public let showNonMatching: Bool
 
     public init(type: DesktopType, label: String = "", match: String = "",

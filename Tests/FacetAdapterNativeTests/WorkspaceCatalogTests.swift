@@ -262,11 +262,11 @@ struct WorkspaceCatalogTests {
         #expect(!c.isValid(-1))
     }
 
-    // MARK: - activeWorkspacePredicateWindows (t-63h2 lens-desktop park lock-step)
+    // MARK: - activeWorkspacePredicateWindows (t-63h2 isolate-desktop park lock-step)
 
     /// The park predicate must see the SAME management state the tree does.
     /// Before t-63h2 the park side overlaid ONLY tags, so `floating` / `mark`
-    /// read false/nil and a lens `match` on those fields parked the wrong set.
+    /// read false/nil and a `match` on those fields parked the wrong set.
     @Test func predicateWindowsCarryFullManagementState() {
         var c = seededCatalog()
         _ = c.reconcile(live: [window(10), window(20)])
@@ -286,22 +286,22 @@ struct WorkspaceCatalogTests {
         #expect(w10?.mark == nil)
     }
 
-    /// The lock-step guarantee end-to-end: a lens `match='floating'` parks
+    /// The lock-step guarantee end-to-end: `match='floating'` parks
     /// exactly the NON-floating windows (the tree's non-members), not — as the
     /// old tags-only overlay did — every window on the desktop.
     @Test func floatingMatchParksExactlyTheNonFloating() {
         var c = seededCatalog()
         _ = c.reconcile(live: [window(10), window(20), window(30)])
-        _ = c.setFloating(wid(20), true)     // 20 is the lens member
+        _ = c.setFloating(wid(20), true)     // 20 is the matched member
 
         let ws = c.activeWorkspacePredicateWindows(
             live: [window(10), window(20), window(30)], focused: nil)
-        guard case .success(let lens) = FacetFilter.parse("floating") else {
+        guard case .success(let match) = FacetFilter.parse("floating") else {
             Issue.record("filter parse failed"); return
         }
         let parked = IsolatePark.parkSet(
             windows: ws, inWorkspaceNamed: c.workspaceName(c.activeIndex),
-            match: lens, sticky: c.everywhereWindows)
+            match: match, sticky: c.everywhereWindows)
         #expect(Set(parked) == [wid(10), wid(30)],
                 "only the non-floating windows park; the floating member stays")
     }

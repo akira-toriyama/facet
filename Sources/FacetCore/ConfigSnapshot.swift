@@ -1,5 +1,5 @@
 // ConfigSnapshot — the pure snapshot renderer (t-hdxb B4). Apply the
-// session-only config overrides (lens match, section / workspace rename,
+// session-only config overrides (isolate match, section / workspace rename,
 // workspace layout, tag vocabulary) onto config.toml's SOURCE TEXT and return
 // the new TOML — every untouched byte preserved (surgical edits via
 // swift-toml-edit's value ops). No I/O, no Controller / backend types, so it
@@ -22,7 +22,7 @@ public enum ConfigSnapshot {
     public struct Overrides: Sendable, Equatable {
         /// `[macDesktopOrdinal: [wsSlot: name]]` — workspace names. `wsSlot` is
         /// the 0-based index among `type="workspace"` sections (matching
-        /// `FilterProjection`'s `wsCursor`), which the k-th live workspace fills.
+        /// `Controller.gatherOverrides`), which the k-th live workspace fills.
         /// Only the CURRENT desktop's workspaces are knowable, so this is
         /// populated for that ordinal alone.
         public var workspaceLabel: [Int: [Int: String]]
@@ -33,8 +33,8 @@ public enum ConfigSnapshot {
         /// existing vocabulary untouched). The renderer unions these with the
         /// config's own `[tags] defined` so a hand-authored vocabulary survives.
         public var definedTags: [String]
-        /// `[macDesktopOrdinal: predicate]` — an isolate desktop DESKTOP's live-retargeted
-        /// match (`facet section --match` on a `[desktop.N] type="lens"` table,
+        /// `[macDesktopOrdinal: predicate]` — an isolate desktop's live-retargeted
+        /// match (`facet section --match` on a `[desktop.N] type="isolate"` table,
         /// D6), keyed exactly like `Controller.isolateMatchOverride`. A
         /// reverted match has NO entry (the Controller removes the key), so
         /// the config's own `match` shows through untouched; an empty string

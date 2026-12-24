@@ -530,9 +530,6 @@ enum TreeListItem {
         let slug: String?
         switch type {
         case .matched: slug = "funnel"
-        // The isolate desktop's holding bucket is NOT the lost-and-found
-        // receptacle (t-mqqw) — give it its own glyph so the chrome stops
-        // asserting a kinship the model does not have.
         case .holding: slug = "tray"
         case .workspace: slug = nil
         }

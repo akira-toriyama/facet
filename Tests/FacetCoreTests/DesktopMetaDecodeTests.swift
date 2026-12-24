@@ -13,8 +13,7 @@ import Foundation
 /// Wire rules (FROZEN here):
 ///   • `type` is REQUIRED (workspace / isolate) — absent / unknown DROPS the desktop.
 ///   • an isolate desktop REQUIRES a non-empty `match`; `layout` + `show-non-matching`
-///     are honoured. (`apply` retired with the section-lens, t-ec9s: it is not in
-///     the schema, so `config --validate` rejects it outright.)
+///     are honoured.
 ///   • a workspace desktop has NO `match` — its `[[desktop.N.section]]` rows are
 ///     spatial cells (`label` / `layout`), and a `match` authored on
 ///     the table is ignored w/ caveat.
@@ -195,7 +194,7 @@ struct DesktopMetaDecodeTests {
         var b = FacetConfig()
         b.macDesktopMetaConfigs = [
             1: DesktopMeta(type: .workspace),                   // unchanged
-            2: DesktopMeta(type: .workspace),                   // lens → workspace
+            2: DesktopMeta(type: .workspace),                   // isolate → workspace
             3: DesktopMeta(type: .isolate, match: "app=z2"),       // match edit only
         ]
         #expect(a.desktopTypeFlips(against: b) == [2])
@@ -265,7 +264,7 @@ struct DesktopMetaDecodeTests {
                 "a rename must not move any field a `match` can see")
     }
 
-    /// A workspace desktop with no sections is unaffected by the lens seed — it
+    /// A workspace desktop with no sections is unaffected by the isolate seed — it
     /// still degrades to the default slot count.
     @Test func workspaceDesktopUnaffectedByIsolateSeed() {
         var c = FacetConfig()

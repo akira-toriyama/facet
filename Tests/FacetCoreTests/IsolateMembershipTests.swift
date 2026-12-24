@@ -1,11 +1,11 @@
 import Testing
 @testable import FacetCore
 
-/// `IsolateMembership.matches` — the SINGLE per-window lens-`match` predicate.
+/// `IsolateMembership.matches` — the SINGLE per-window isolate-`match` predicate.
 /// ONE predicate drives BOTH faces of an isolate desktop (t-c6fm / t-0sbm):
 /// `FilterProjection.projectIsolateDesktop` builds the tree from it and the adapter
 /// derives the always-on anchor-park set from it, so display and park cannot
-/// drift. (t-0021 briefly made a lens a pure VIEW with no park at all.)
+/// drift.
 /// These lock the two behaviours the predicate must guarantee: (1) it agrees
 /// with `FacetFilter.matches` for ordinary window fields, and (2) it overlays
 /// the workspace NAME so `workspace=` resolves (a bare `Window` can't). Pure;
@@ -104,48 +104,45 @@ struct IsolateMembershipTests {
         #expect(!IsolateMembership.matches(win(1), inWorkspaceNamed: "", filter: f))
     }
 
-    /// The orphan receptacle (`match='not workspace'`): presence is the assignment,
-    /// not the display name. An orphan (NO workspace → `inWorkspaceNamed: nil`)
-    /// matches; an ASSIGNED window — even one in an UNNAMED workspace (name "")
-    /// — does NOT. The predicate behind the receptacle — the same one
-    /// `FilterProjection` reads for the tree and the adapter reads for the park.
-    @Test func notWorkspaceMatchesOrphanNotAssigned() {
+    /// `match='not workspace'`: presence is the assignment, not the display name.
+    /// `inWorkspaceNamed: nil` (NO workspace) matches; an ASSIGNED window — even
+    /// one in an UNNAMED workspace (name "") — does NOT.
+    @Test func notWorkspaceMatchesNilNotUnnamed() {
         let f = filter("not workspace")
         #expect(IsolateMembership.matches(win(1), inWorkspaceNamed: nil, filter: f),
-                "an orphan (no workspace) matches `not workspace`")
+                "no workspace matches `not workspace`")
         #expect(!IsolateMembership.matches(win(2), inWorkspaceNamed: "", filter: f),
-                "an unnamed-but-assigned window is NOT an orphan")
+                "an unnamed workspace is still a workspace")
         #expect(!IsolateMembership.matches(win(3), inWorkspaceNamed: "Dev", filter: f),
-                "a named-workspace window is NOT an orphan")
+                "a named workspace is a workspace")
         #expect(
             IsolateMembership.matches(win(4, tags: ["web"]), inWorkspaceNamed: nil, filter: f),
-            "a tagged orphan still has no workspace")
+            "a tag is not a workspace")
     }
 
-    /// `not workspace=Dev` ("everything not in Dev") is a realistic lens whose
-    /// interaction with the nil overlay is surprising: an ORPHAN
-    /// (`inWorkspaceNamed: nil`) MATCHES, because the nil field makes the inner
-    /// `workspace=Dev` compare short-circuit false and `not` flips it to true —
-    /// while a window ACTUALLY in Dev is correctly excluded and one in another
-    /// named workspace is included. Pins the nil-field/negation seam so a
-    /// regression in the overlay's nil-handling or the compare nil-guard can't
-    /// silently change which windows this common lens shows.
-    @Test func negatedWorkspaceValueIncludesOrphan() {
+    /// `not workspace=Dev` ("everything not in Dev") interacts with the nil
+    /// overlay in a surprising way: `inWorkspaceNamed: nil` MATCHES, because the
+    /// nil field makes the inner `workspace=Dev` compare short-circuit false and
+    /// `not` flips it to true — while a window ACTUALLY in Dev is correctly
+    /// excluded and one in another named workspace is included. Pins the
+    /// nil-field/negation seam so a regression in the overlay's nil-handling or
+    /// the compare nil-guard can't silently change which windows it selects.
+    @Test func negatedWorkspaceValueIncludesNil() {
         let f = filter("not workspace=Dev")
         #expect(IsolateMembership.matches(win(1), inWorkspaceNamed: nil, filter: f),
-                "orphan: nil workspace field → inner compare false → not → true")
+                "nil workspace field → inner compare false → not → true")
         #expect(!IsolateMembership.matches(win(2), inWorkspaceNamed: "Dev", filter: f),
                 "a window in Dev is excluded by `not workspace=Dev`")
         #expect(IsolateMembership.matches(win(3), inWorkspaceNamed: "Web", filter: f),
                 "a window in another named workspace matches `not workspace=Dev`")
     }
 
-    /// The workspace-name overlay resolves case-INSENSITIVELY by default: a lens
-    /// written `match='workspace=dev'` (lowercase) matches a window in a
+    /// The workspace-name overlay resolves case-INSENSITIVELY by default: a
+    /// `match='workspace=dev'` (lowercase) matches a window in a
     /// workspace named "Dev" because `op.equals` lowercases both sides. The
     /// case-sensitive flag (`s`) opts back into an exact-case compare, so the
     /// same lowercase literal then MISSES "Dev". Config authors routinely write
-    /// a lens match in a different case than the live workspace name — pins that
+    /// a match in a different case than the live workspace name — pins that
     /// user-facing contract at the overlay.
     @Test func workspaceOverlayIsCaseInsensitiveByDefault() {
         let insensitive = filter("workspace=dev")

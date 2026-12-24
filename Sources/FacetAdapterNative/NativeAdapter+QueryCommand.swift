@@ -120,9 +120,6 @@ extension NativeAdapter {
         // Parked is read straight off the catalog's `isolateParked` ledger —
         // the same set `applyIsolatePark` acts on — so the CLI's answer and the
         // physical park can't drift.
-        // (The `workspace: "Orphans"` row that used to live here is gone with the
-        // orphan concept — t-6rbc. It could never have printed: nothing could
-        // put a window in no workspace.)
         let parked = cat.isolateParked.contains(id)
         let ws = slot.workspace
         let name = (ws >= 1 && ws <= cat.workspaceNames.count)

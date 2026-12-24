@@ -19,16 +19,7 @@ import Foundation
 /// Keeping the two enums separate lets the config enum stay pure while the views
 /// pattern-match what is actually on screen.
 ///
-/// Each case answers "what IS this section", at one altitude (t-mqqw). The old
-/// three read as type / provenance / leftover — `lens ·` was a DESKTOP type
-/// leaking down onto a section, and the isolate desktop's holding bucket was
-/// minted as `.unassigned`, which was a straight-up lie: those windows ARE
-/// assigned to workspaces, they are held back because they failed the `match`.
-///
-/// There were FOUR. `.unassigned` — the lost-and-found receptacle — went with the
-/// orphan concept (t-6rbc): nothing in facet could put a window in it, so it
-/// rendered a section that could only ever be empty. It was not a kind of thing
-/// facet had; it was a kind of thing facet *pretended* to have.
+/// Each case answers "what IS this section", at one altitude (t-mqqw).
 public enum ProjectedSectionType: Sendable, Equatable {
     /// The spatial substrate — an authored `[[desktop.N.section]]` cell (or, in
     /// the degrade path, a 1:1 mirror of one facet workspace). Membership is
@@ -37,14 +28,14 @@ public enum ProjectedSectionType: Sendable, Equatable {
     case workspace
     /// An isolate desktop's matched section — the windows its `match` selected,
     /// tiled with its `layout`. Membership is DECLARATIVE: the predicate decides,
-    /// you never file a window into it. (Was `.lens`.)
+    /// you never file a window into it.
     case matched
     /// An isolate desktop's holding section — the windows that did NOT match, so
     /// they are anchor-parked and shown only when `show-non-matching`. NOT
     /// `parked`: `IsolatePark.parkSet` exempts sticky windows from parking while
     /// this bucket (leftover-by-subtraction) still lists them, so a sticky
-    /// non-matching window is HELD but not PARKED. facet already called this
-    /// "holding" everywhere except the GUI. (Was `.unassigned`.)
+    /// non-matching window is HELD but not PARKED. The windows stay in their
+    /// workspaces.
     case holding
 }
 
@@ -52,7 +43,7 @@ public enum ProjectedSectionType: Sendable, Equatable {
 /// (`FilterProjection`). A `[[desktop.N.section]]` workspace SPATIAL cell,
 /// OR — in the degrade path (no sections
 /// configured) — a 1:1 mirror of one facet workspace (by-workspace stays a
-/// first-class citizen), OR one of the 1–2 sections a ISOLATE DESKTOP synthesizes
+/// first-class citizen), OR one of the 1–2 sections an ISOLATE DESKTOP synthesizes
 /// from its `match` (`projectIsolateDesktop`). The tree consumes this via
 /// `TreeViewModel.apply(sections:…)`; the grid + rail render each section as a
 /// cell — but only on a workspace desktop, since an isolate desktop is TREE-ONLY
@@ -114,10 +105,7 @@ extension ProjectedSection: Equatable {
 /// the escape hatch — and `facet section --focus` all still address it.
 ///
 /// Pure so the tree's inert guards can be pinned by a test; the tree reads it
-/// through `TreeViewModel.isHoldingRow`, the one inert-row predicate. The
-/// predicate once shipped BROKEN (t-mqqw) — it asked for `.unassigned`, which
-/// an isolate desktop never projects, so it was constant-false — precisely
-/// because it lived as an untestable AppKit view method.
+/// through `TreeViewModel.isHoldingRow`, the one inert-row predicate.
 public func isHoldingSection(_ sections: [ProjectedSection], id: String) -> Bool {
     sections.first { $0.id == id }?.sectionType == .holding
 }

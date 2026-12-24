@@ -11,8 +11,8 @@ import Testing
 ///     left the active WS. No AX — returns the `(toPark, toRestore)` refs the
 ///     adapter drives through `applyHide`. Distinguished from every other park
 ///     by the dedicated `isolateParked` set, and excluded from `nonFloatingMembers`
-///     (like `hiddenMembers`) so the in-lens survivors reflow to fill.
-///   • ADAPTER (`applyIsolatePark`) — the desktop-lens gate +
+///     (like `hiddenMembers`) so the matched survivors reflow to fill.
+///   • ADAPTER (`applyIsolatePark`) — the isolate-desktop gate +
 ///     `IsolatePark.parkSet` derivation + the catalog call are covered in
 ///     `IsolateDesktopParkTests` (t-0sbm); this suite keeps the pure catalog
 ///     ledger coverage.
@@ -23,8 +23,8 @@ struct IsolateParkWiringTests {
 
     // MARK: - catalog: reconcileIsolatePark ledger diff
 
-    /// Desired (out-of-lens) windows are ledgered + excluded from the layout so
-    /// the survivors reflow; the in-lens window stays.
+    /// Desired (non-matching) windows are ledgered + excluded from the layout so
+    /// the survivors reflow; the matched window stays.
     @Test func parkLedgersAndDetachesOutOfMatch() {
         var c = seededCatalog(2)
         _ = c.reconcile(live: [window(10), window(30)])   // both → active WS 1
@@ -36,7 +36,7 @@ struct IsolateParkWiringTests {
         #expect(c.nonFloatingMembers(of: 1) == [wid(10)])
     }
 
-    /// A window that re-joins the lens (no longer desired) — or a gate-off with
+    /// A window that matches again (no longer desired) — or a gate-off with
     /// desired empty — is restored + re-admitted to the layout.
     @Test func unparkRestoresRejoiner() {
         var c = seededCatalog(2)
@@ -61,7 +61,7 @@ struct IsolateParkWiringTests {
         #expect(c.isolateParked == [wid(30)])
     }
 
-    /// A sticky (everywhere) window is park-exempt even when out-of-lens.
+    /// A sticky (everywhere) window is park-exempt even when non-matching.
     @Test func stickyOutOfMatchNotParked() {
         var c = seededCatalog(2)
         _ = c.reconcile(live: [window(10), window(30)])

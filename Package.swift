@@ -120,10 +120,10 @@ let package = Package(
         // module name is unchanged, so `import Toml` survives. Floor 3.0.2:
         // from there on the tree keeps a `[header]` with nothing under it, which
         // is how an empty `[gird]` gets reported.
-        // facet reads the tree and the headers that sill's `ConfigFile` parsed, the lossless
-        // `Toml.Annotated` DOM, and the scalar `settingValue(_:atTable:forKey:)`
-        // that ConfigSnapshot writes an isolate desktop's retargeted
-        // `[desktop.N] match=` with (t-sgqk).
+        // facet reads the tree and the headers that sill's `ConfigFile` parsed, the
+        // lossless `Toml.Annotated` DOM, and the scalar
+        // `settingValue(_:atTable:forKey:)` that ConfigSnapshot writes an isolate
+        // desktop's retargeted `[desktop.N] match=` with (t-sgqk).
         .package(url: "https://github.com/akira-toriyama/swift-toml-edit.git",
                  .upToNextMajor(from: "3.0.2")),
     ],

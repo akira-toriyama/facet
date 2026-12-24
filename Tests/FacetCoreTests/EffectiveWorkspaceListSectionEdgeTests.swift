@@ -7,8 +7,6 @@ import Testing
 /// (`isSectionModelActive`); an entry with an empty array must DEGRADE to the
 /// default unnamed slots. That is the load-bearing "entry present, model still
 /// off" branch.
-/// (The retired section-lens edge — lens-only sections degrading — is gone: every
-/// `[[desktop.N.section]]` is now a workspace cell, t-ec9s.)
 /// Pure; CI-only (CLT can't run `swift test`).
 struct EffectiveWorkspaceListSectionEdgeTests {
 

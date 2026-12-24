@@ -127,8 +127,8 @@ final class Controller: NSObject {
     /// A workspace label lives in the catalog (`workspaceNames`), so a workspace
     /// rename routes to `renameWorkspace` and never lands here.
     var isolateLabelOverride: [Int: String] = [:]
-    /// t-ec9s (D6): the session-only runtime `match` override for a ISOLATE DESKTOP,
-    /// keyed by mac-desktop ORDINAL alone (an isolate desktop holds exactly one lens,
+    /// t-ec9s (D6): the session-only runtime `match` override for an ISOLATE DESKTOP,
+    /// keyed by mac-desktop ORDINAL alone (an isolate desktop has exactly one match,
     /// so there is no section id to key on). This is the SINGLE effective-match
     /// source for the isolate desktop: `setSectionMatch` writes it here AND pushes
     /// the SAME value to the adapter (`bk.setIsolateMatch`, also ordinal-
@@ -136,10 +136,7 @@ final class Controller: NSObject {
     /// and the physical park (`applyIsolatePark`) can never diverge — the earlier
     /// desync (id-keyed display override vs ordinal-keyed adapter override) came
     /// from editing the desktop `label`, which changed the id but not the ordinal.
-    /// SESSION-ONLY: not persisted to the snapshot (an isolate desktop is a single
-    /// `[desktop.N]` table, and the snapshot writer only edits `[[desktop.N.
-    /// section]]` array elements — the `[desktop.N] match=` write path is a
-    /// follow-up, t-ec9s). Reset on relaunch, NOT on `facet reload`.
+    /// Exported and reset exactly like `isolateLabelOverride` above.
     var isolateMatchOverride: [Int: String] = [:]
     /// The mac desktop's declared sections for `ordinal`. EVERY Controller-side
     /// section read goes through this ONE seam so the section-id `declOrder`
@@ -199,11 +196,10 @@ final class Controller: NSObject {
     /// status` can surface it to the user. Single-slot — newest
     /// overwrites — keeps the status output bounded.
     private var lastError: String?
-    /// Last `FilterProjection` diagnostics logged for the section/lens
-    /// model (PR5). `apply()` runs the projection every refresh, but the
-    /// diagnostics (malformed lens `match`, surplus workspace section) depend
-    /// only on the static config — so log them once per change, not once per
-    /// frame.
+    /// Last `FilterProjection` diagnostics logged for the section model (PR5).
+    /// `apply()` runs the projection every refresh, but the diagnostics
+    /// (malformed isolate `match`, surplus workspace section) depend only on the
+    /// static config — so log them once per change, not once per frame.
     private var loggedSectionDiagnostics: [String] = []
 
     /// Whether `apply()` has rendered at least once, and the mac-desktop
@@ -475,7 +471,7 @@ final class Controller: NSObject {
         let g = config.borderGlow
         let w = config.borderWidth
         let cs = config.effectiveBorderCycleSeconds
-        // Explicitly setting `[border] cycle-seconds` also opts a
+        // Explicitly setting `[border] color-cycle-ms` also opts a
         // non-rainbow effect into a continuous color cycle (⑧).
         let cc = config.borderColorCycleMs != nil
         let mn = config.borderMinWidth
@@ -756,7 +752,7 @@ final class Controller: NSObject {
         let oldThemes = [config.effectiveTreeTheme,
                          config.effectiveGridTheme,
                          config.effectiveRailTheme]
-        // A config edit to an isolate desktop's `match` (or dropping its lens-ness)
+        // A config edit to an isolate desktop's `match` (or to its `type`)
         // drops that ordinal's live `--match` override — config becomes source
         // of truth again, exactly like the theme-key precedent below. An
         // unrelated save keeps the override (a label-only edit must not reset
@@ -785,14 +781,15 @@ final class Controller: NSObject {
             config.desktopIsolate(ordinal: ord)?.label
                 != fresh.desktopIsolate(ordinal: ord)?.label
         }
-        // A hand-edit that changes a mac desktop's TYPE (workspace ⇄ lens) is
+        // A hand-edit that changes a mac desktop's TYPE (workspace ⇄ isolate) is
         // OUT OF SCOPE for hot-reload: the per-mac-desktop WorkspaceCatalog is
         // seeded once and never re-seeded (session-authoritative, like the
         // documented "[[desktop.N.section]] workspace count needs a restart"
         // rule). Half-applying just the type gate while the catalog stays stale
-        // would strand windows (workspace→lens leaves inactive-workspace windows
-        // parked in the corner, unreachable while lens blocks WS switching) or
-        // show the wrong set (lens→workspace keeps the isolate desktop's single workspace).
+        // would strand windows (workspace→isolate leaves inactive-workspace
+        // windows parked in the corner, unreachable while an isolate desktop
+        // blocks WS switching) or show the wrong set (isolate→workspace keeps the
+        // isolate desktop's single workspace).
         // Rather than silently half-apply, say so LOUD so the user restarts to
         // pick it up (Fail-Fast; the live layout is left untouched). t-63h2.
         for ord in config.desktopTypeFlips(against: fresh) {
@@ -850,10 +847,10 @@ final class Controller: NSObject {
         return id == 0 ? nil : MacDesktops.ordinal(for: id)
     }
 
-    // The grid/rail don't recompute an isolate desktop `match` view-side. A lens is a pure
-    // VIEW: `FilterProjection` builds each section's window list (a matched section
-    // lists its matched windows) and the views render that — one display
-    // authority, no view-side recompute to drift from it.
+    // No view evaluates an isolate desktop's `match`: `FilterProjection` builds each
+    // section's window list (a matched section lists its matched windows) and the
+    // views render that — one display authority, no view-side recompute to drift
+    // from it.
 
     /// Every report about config.toml, once per load (startup + hot-reload).
     /// `log.line` is always on, so a user who starts facet with brew or `open
@@ -1142,9 +1139,8 @@ final class Controller: NSObject {
         let displaySectionOrder = macDesktopSectionOrder[macDesktopOrdinal ?? -1]
         let displayWss = SectionOrder.applyWorkspaces(displaySectionOrder, to: wss)
         lastDisplayWorkspaces = displayWss
-        // A mac-desktop swap resets the swap baseline + is logged below. Since
-        // the section-lens ACTIVATE concept was retired (t-ec9s), there is no
-        // active-section mirror to re-read here — the active workspace comes
+        // A mac-desktop swap resets the swap baseline + is logged below. There is
+        // no active-section mirror to re-read here — the active workspace comes
         // straight from the snapshot (`wss.first(where: isActive)`), so the tree
         // / grid / rail highlight the active WS directly.
         let macDesktopSwapped = hasRenderedMacDesktop
@@ -1187,19 +1183,18 @@ final class Controller: NSObject {
             // every other Controller-side section read uses, so the id
             // `declOrder` minted HERE matches what the isolate desktop/DnD resolvers
             // parse back.
-            // A ISOLATE DESKTOP instead synthesizes its sections (t-0sbm).
+            // An ISOLATE DESKTOP instead synthesizes its sections (t-0sbm).
             // t-0020: overlay the session-only runtime `match` override BEFORE
             // projection (the seam difference from the label override below,
-            // which runs AFTER). A changed `match` changes which windows an isolate desktop
-            // catches, so it must mutate `project()`'s INPUT. Lens-only +
-            // id-preserving (the override key is the isolate desktop id, built from the
-            // label, so the projected id is unchanged). No override ⇒ identity.
-            // (The `orphans:` feed is gone with the orphan concept — t-6rbc.
-            // Every window facet manages is in a workspace, so `wss` IS the
-            // universe; there is no second bag of windows to splice in.)
+            // which runs AFTER). A changed `match` changes which windows the
+            // desktop catches, so it must replace the projection's INPUT.
+            // Isolate-only + id-preserving (the projected id is built from the
+            // config label, which a match override leaves alone). No override ⇒
+            // identity. Every window facet manages is in a workspace, so `wss`
+            // IS the universe.
             let projected: FilterProjection.Result
             if isIsolateDesktop, let iso = config.desktopIsolate(ordinal: ordinal) {
-                // A ISOLATE DESKTOP rides its dedicated `DesktopSection`-free route
+                // An ISOLATE DESKTOP rides its dedicated `DesktopSection`-free route
                 // (t-ec9s). D6: the effective match is the single ORDINAL-keyed
                 // session override (`isolateMatchOverride`) over the config
                 // `match` — the SAME value the adapter parks by, so display and

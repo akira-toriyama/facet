@@ -121,7 +121,7 @@ type = "workspace"
 type = "workspace"
 
 [desktop.10]
-type = "lens"
+type = "board"
 match = "app=x"
 
 [[desktop.11.tab]]

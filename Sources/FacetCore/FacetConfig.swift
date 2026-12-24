@@ -422,7 +422,7 @@ public struct FacetConfig: Sendable {
     ///   always managed.
     ///
     /// The gate is the UNION of the `[[desktop.N.section]]` and `[desktop.N]`
-    /// ordinal sets (not substrate presence — an isolate desktop-only config is
+    /// ordinal sets (not substrate presence — an isolate-only config is
     /// deliberately MANAGED-but-model-inactive, see `isSectionModelActive`).
     public func isMacDesktopManaged(ordinal: Int?) -> Bool {
         let sections = macDesktopSectionConfigs
@@ -458,7 +458,7 @@ public struct FacetConfig: Sendable {
     }
 
     /// The mac-desktop ordinals whose declared `type` DIFFERS between `self`
-    /// and `other` (workspace ⇄ lens, or gaining / losing a typed desktop) —
+    /// and `other` (workspace ⇄ isolate, or gaining / losing a typed desktop) —
     /// the change a hot-reload can NOT apply, because the per-mac-desktop
     /// WorkspaceCatalog is seeded once and never re-seeded (session-
     /// authoritative, like the "workspace count needs a restart" rule).
@@ -479,9 +479,9 @@ public struct FacetConfig: Sendable {
             .sorted()
     }
 
-    /// The lens definition for a `type = "isolate"` mac desktop at `ordinal`, else
-    /// `nil` (not an isolate desktop). The single always-on lens (`match` + `layout`
-    /// + `show-non-matching`) that drives the isolate-desktop park + tile.
+    /// The `[desktop.N]` table of the `type = "isolate"` mac desktop at `ordinal`,
+    /// else `nil` (not an isolate desktop). Its `match` + `layout` +
+    /// `show-non-matching` drive the always-on park + tile.
     public func desktopIsolate(ordinal: Int?) -> DesktopMeta? {
         guard let ordinal, let meta = macDesktopMetaConfigs[ordinal],
               meta.type == .isolate else { return nil }
@@ -494,7 +494,7 @@ public struct FacetConfig: Sendable {
     /// `isSectionModelActive` can only express one of them, so every caller
     /// that used it had to hand-write `|| isIsolateDesktop` and some forgot.
     ///
-    /// Precedence mirrors `effectiveWorkspaceList` exactly (lens → sections →
+    /// Precedence mirrors `effectiveWorkspaceList` exactly (isolate → sections →
     /// degrade), so "how it renders" and "how many workspaces it seeds" can
     /// never disagree.
     public func desktopRenderMode(ordinal: Int?) -> DesktopRenderMode {
@@ -508,7 +508,7 @@ public struct FacetConfig: Sendable {
     /// `workspaceSubstrateSections` with `effectiveWorkspaceList`, so "gate
     /// active" and "seed N workspaces" can never disagree (the SSOT).
     ///
-    /// ⚠️ This is NOT "does this desktop render sections?" — a **isolate desktop**
+    /// ⚠️ This is NOT "does this desktop render sections?" — an **isolate desktop**
     /// renders sections and is `false` here (its 1–2 sections are synthesized
     /// from `match`, so it authors no spatial cells). Reach for
     /// `desktopRenderMode` unless you specifically mean the authored spatial

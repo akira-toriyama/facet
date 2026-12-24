@@ -5,15 +5,14 @@
 /// How the tree for one mac desktop is composed. Three cases — and that is the
 /// point.
 ///
-/// The retired board / section-lens era had a two-world question ("is the
-/// section model on?"), which `FacetConfig.isSectionModelActive` still answers.
-/// Under **one mac desktop = one type** that question is not enough: a **lens
-/// desktop** renders sections yet authors no `[[desktop.N.section]]` cell, so
-/// it is `false` there. Every caller that meant "does this desktop render
-/// sections?" had to spell it `isSectionModelActive(…) || isIsolateDesktop` — and
-/// the ones that forgot silently lost function on an isolate desktop (the tag
-/// entry points did, which is what made tagging dead on the one kind of desktop
-/// whose membership a tag can define).
+/// `FacetConfig.isSectionModelActive` answers a two-world question ("is the
+/// section model on?"). Under **one mac desktop = one type** that question is not
+/// enough: an **isolate desktop** renders sections yet authors no
+/// `[[desktop.N.section]]` cell, so it is `false` there. Every caller that meant
+/// "does this desktop render sections?" had to spell it `isSectionModelActive(…)
+/// || isIsolateDesktop` — and the ones that forgot silently lost function on an
+/// isolate desktop (the tag entry points did, which is what made tagging dead on
+/// the one kind of desktop whose membership a tag can define).
 ///
 /// So: ask `FacetConfig.desktopRenderMode(ordinal:)` and switch. The shape
 /// makes the isolate desktop case impossible to forget.

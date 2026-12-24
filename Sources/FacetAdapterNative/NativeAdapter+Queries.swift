@@ -418,15 +418,8 @@ extension NativeAdapter {
         }
     }
 
-    // MARK: - Section-lens evaluation (tag-unification Phase 1)
+    // MARK: - Isolate-desktop park
 
-    /// A0's single id→section seam: resolve a stable section id
-    /// (`"section:<declOrder>:<label>"`) to its `DesktopSection` on the active
-    /// mac desktop, or `nil` when the id no longer resolves (out of range, not
-    /// an isolate desktop, label-suffix mismatch — a stale hot-reload). `declOrder` indexes
-    /// the desktop's declared section list — the SAME array `FilterProjection`
-    /// enumerated to mint the id — read from the LIVE config so a hot-reload is
-    /// picked up immediately.
     /// Isolate-desktop always-on park (t-0sbm, on the t-c6fm machinery). On a
     /// `[desktop.N] type=isolate` mac desktop, anchor-park the OUT-of-match windows
     /// so the screen declutters to just the matched set (dwm-style),

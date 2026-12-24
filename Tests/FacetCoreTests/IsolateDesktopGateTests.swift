@@ -1,8 +1,8 @@
 import Testing
 @testable import FacetCore
 
-/// `IsolateDesktopGate` — the two-world gate (t-0sbm): the verbs and views a lens
-/// desktop refuses.
+/// `IsolateDesktopGate` — the two-world gate (t-0sbm): the verbs and views an
+/// isolate desktop refuses.
 ///
 /// This suite exists because the gate USED to live as seven `if …Blocks(…)`
 /// lines scattered through `Controller`'s DNC `switch` — and `FacetApp` is an
@@ -12,7 +12,7 @@ import Testing
 ///
 /// The point of the ALLOWED half is not symmetry — it is that `retile` /
 /// `balance` / `rotate` / `mirror` are deliberately NOT gated (they refine the
-/// tiled set within the same layout mode, so they take effect and persist on a
+/// tiled set within the same layout mode, so they take effect and persist on an
 /// isolate desktop exactly as on a workspace desktop). An over-eager future gate
 /// that swept "everything workspace-shaped" would break that, silently.
 struct IsolateDesktopGateTests {
@@ -43,7 +43,7 @@ struct IsolateDesktopGateTests {
                 == "workspace --focus")
     }
 
-    /// Gated for a subtler reason than the rest: the lens `layout` seam
+    /// Gated for a subtler reason than the rest: the isolate `layout` seam
     /// re-asserts the declared layout on any mode-NAME change, so a runtime
     /// `--layout` would silently revert on the next reconcile.
     @Test func blocksWorkspaceLayout() {
@@ -54,7 +54,7 @@ struct IsolateDesktopGateTests {
     // MARK: - allowed (the half that is easy to break)
 
     /// Tile REFINEMENT stays live on an isolate desktop — it works within the same
-    /// layout mode, so the lens seam never re-fires and the result persists.
+    /// layout mode, so the layout seam never re-fires and the result persists.
     @Test func allowsTileRefinement() {
         for payload in ["retile", "workspace-balance",
                         "workspace-rotate:90", "workspace-mirror:x"] {

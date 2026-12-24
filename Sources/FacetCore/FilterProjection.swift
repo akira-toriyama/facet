@@ -7,12 +7,9 @@
 // neutral so it is unit-tested in `FacetCoreTests`; the production consumers
 // (tree / grid / rail) go through it, gated on `isSectionModelActive`.
 //
-// SECTION SEMANTICS — the sections are DISJOINT: since the section-lens was
-// retired (t-ec9s) no section carries a `match`, so no window can show in two
-// sections at once.
-//   • a workspace SPATIAL cell — EVERY authored section, with no exception
-//     (t-6rbc retired the `unassigned` receptacle, the last kind that was not
-//     one; see `project`).
+// SECTION SEMANTICS — the sections are DISJOINT: no section carries a `match`,
+// so no window can show in two sections at once.
+//   • a workspace SPATIAL cell — EVERY authored section, with no exception.
 //     IMPLICIT match resolved by INDEX, not name (a workspace's name is its
 //     optional `label` / "" when unnamed, so keying on index avoids any
 //     name-collision ambiguity): the k-th workspace section maps onto the k-th
@@ -55,7 +52,7 @@
 /// scoped to the mac desktop it is declared on, so matching on `desktop=` is
 /// redundant.
 ///
-/// The seam-overlay every lens-`match` evaluation runs through, wrapped by the
+/// The seam-overlay every isolate-`match` evaluation runs through, wrapped by the
 /// single `IsolateMembership.matches` predicate — the ONE membership rule shared
 /// by the tree projection (`projectIsolateDesktop`) and the real-screen park
 /// (`IsolatePark.parkSet`), so what an isolate desktop SHOWS and what it PARKS
@@ -69,10 +66,9 @@ struct ProjectedWindowFields: WindowFields {
     /// (ASSIGNED to an unnamed workspace — "show the number"), so an unnamed
     /// workspace never falls out of a bare `workspace` filter.
     ///
-    /// `nil` used to mean an orphan (a window in NO workspace). t-6rbc retired that:
-    /// every managed window is in exactly one workspace, and every production
+    /// Every managed window is in exactly one workspace, and every production
     /// call site passes a real name — so nothing reaches `nil` and `not
-    /// workspace` matches nothing. Optional survives only as the total form of
+    /// workspace` matches nothing. Optional is only the total form of
     /// `WindowFields.filterHas`.
     let workspaceName: String?
 
@@ -101,32 +97,19 @@ public enum FilterProjection {
     /// workspace, in order, `sourceWorkspaceIndex = ws.index` (0-based),
     /// `sectionType = .workspace`. Total; never throws.
     ///
-    /// ## Why `sections` only produces a diagnostic now
+    /// ## Why `sections` only produces a diagnostic
     ///
-    /// Every `[[desktop.N.section]]` is a workspace SPATIAL cell — t-ec9s retired
-    /// the section-lens, and t-6rbc retired the `unassigned` receptacle, the last
-    /// section kind that was NOT a workspace. So the sections no longer *shape*
-    /// this projection at all: they already shaped `effectiveWorkspaceList` (the
-    /// workspace COUNT, each one's label and layout seed), and what arrives here
-    /// is the result. Mapping the k-th section onto the k-th workspace and then
-    /// appending the surplus workspaces at the tail of that run is, once every
-    /// section is a workspace cell, an elaborate way to write `workspaces.map`.
+    /// Every `[[desktop.N.section]]` is a workspace SPATIAL cell, so the sections
+    /// do not *shape* this projection: they already shaped `effectiveWorkspaceList`
+    /// (the workspace COUNT, each one's label and layout seed), and what arrives
+    /// here is the result. Mapping the k-th section onto the k-th workspace and
+    /// then appending the surplus workspaces at the tail of that run would be an
+    /// elaborate way to write `workspaces.map`.
     ///
     /// `sections` stays in the signature for the one thing it can still tell us
     /// that `workspaces` cannot: that the user declared MORE cells than there are
     /// live workspaces (a hot-reload that added a section — the catalog is seeded
     /// once per session and never re-seeded). That is a diagnostic, not a shape.
-    ///
-    /// ## What t-6rbc removed
-    ///
-    /// The §G lost-and-found receptacle and the `orphans` parameter that fed it.
-    /// An orphan was a window in NO workspace, and nothing in facet could produce
-    /// one — `setOrphan`'s only caller had no callers of its own since t-qtpx. The
-    /// receptacle rescued a set that was provably always empty, so it rendered a
-    /// section that could only ever BE empty: a permanent lie in the tree, which
-    /// is the same class of defect t-mqqw's rename went to war with. Every window
-    /// facet manages is in a workspace — now a TYPE (`WindowSlot.workspace: Int`),
-    /// not a hope.
     public static func project(workspaces: [Workspace],
                                sections: [DesktopSection]) -> Result {
         // Sections map onto the live workspaces POSITIONALLY — the backend emits
@@ -217,11 +200,10 @@ public enum FilterProjection {
                 guard seen.insert(w.id).inserted else { continue }   // dedup universe
                 if !shownIDs.contains(w.id) { leftover.append(w) }
             }
-            // `.holding`, NOT `.unassigned` (t-mqqw): these windows ARE assigned
-            // to workspaces — they are held back because they failed the `match`.
-            // Nor `.parked`: `IsolatePark.parkSet` exempts sticky windows from
-            // parking, and this leftover-by-subtraction does not, so a sticky
-            // non-matching window is listed here while staying put on screen.
+            // `.holding`, not `.parked`: `IsolatePark.parkSet` exempts sticky
+            // windows from parking, and this leftover-by-subtraction does not, so
+            // a sticky non-matching window is listed here while staying put on
+            // screen.
             out.append(ProjectedSection(
                 id: "holding:1", label: "", windows: leftover,
                 sourceWorkspaceIndex: nil, sectionType: .holding))

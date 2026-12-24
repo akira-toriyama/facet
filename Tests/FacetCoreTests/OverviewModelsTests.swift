@@ -4,9 +4,7 @@ import Testing
 struct OverviewModelsTests {
     /// The grid + rail can only ever see `.workspace` sections — an isolate
     /// desktop loud-rejects both overviews, and `FilterProjection.project` (their
-    /// only source) mints nothing else. The `GridPick`/`RailPick` `.unassigned`
-    /// cases that routed on a receptacle were therefore dead the moment the
-    /// receptacle went (t-6rbc), and are gone with it.
+    /// only source) mints nothing else.
     @Test func overviewCellsAreAlwaysWorkspaceKind() {
         let wss = [Workspace(index: 0, name: "A", isActive: true,
                              layoutMode: "float", windows: [win(1)])]
