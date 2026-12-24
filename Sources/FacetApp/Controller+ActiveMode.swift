@@ -811,6 +811,9 @@ extension Controller {
                 NSApp.activate(ignoringOtherApps: true)
             }
         }
+        // Shut the tree's key gate (`makeKey` opens it): an editor closed behind another
+        // app would hand the tree key, and with it the keys typed into that app.
+        panelHost.panel.keyMode = .never
         show { [weak self] in self?.finishEditor(generation: generation) }
     }
 
@@ -824,8 +827,7 @@ extension Controller {
     /// menu opened by a `.regular` app does not show while the app is inactive.
     /// A stale close (an editor replaced by another) does nothing.
     func finishEditor(generation: Int) {
-        // Not `NSApp.isActive`: it turns true once the tree's panel has key, and the
-        // editor's window gives the tree key as it goes, also behind another app.
+        // Not `NSApp.isActive`: a click in another app gets here before AppKit clears it.
         let facetActive = NSRunningApplication.current.isActive
         switch editorSlot.close(generation: generation, facetActive: facetActive) {
         case .revertActivation?:
