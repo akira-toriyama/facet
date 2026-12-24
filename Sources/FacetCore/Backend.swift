@@ -162,8 +162,8 @@ public protocol WindowBackend: Sendable {
 
     /// Push the RUNTIME isolate-desktop `match` override to the adapter so
     /// `applyIsolatePark` tiles the matched set + parks the rest by the LIVE
-    /// match, not just `config.desktopIsolate.match`. An isolate desktop holds exactly
-    /// one lens, so the override keys on the mac desktop ordinal alone (no
+    /// match, not just `config.desktopIsolate.match`. An isolate desktop has exactly
+    /// one match, so the override keys on the mac desktop ordinal alone (no
     /// section-id resolution). `nil` / empty reverts to the config match. The
     /// tree projection overlays the SAME ordinal-keyed override
     /// (`Controller.isolateMatchOverride`, D6); this keeps the physical

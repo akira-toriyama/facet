@@ -1,6 +1,6 @@
 // Controller+ConfigPersistence — the config auto-export dirty hook (t-hdxb B3).
 //
-// Every session edit that has a home in config.toml (lens match, section /
+// Every session edit that has a home in config.toml (isolate match, section /
 // workspace rename, workspace layout, tag vocabulary) calls `markConfigDirty()`
 // from its success branch. When `[config] export-path` is set, that schedules a
 // debounced snapshot: the current effective config is gathered on the main
@@ -101,9 +101,9 @@ extension Controller {
             ov.workspaceLayout = [ordinal: layouts]
         }
         ov.definedTags = inUseTagNames()
-        // Lens-desktop match overrides accumulate per ordinal for the whole
+        // Isolate-desktop match overrides accumulate per ordinal for the whole
         // session (a reverted match has no key), so pass the dict verbatim —
-        // the renderer drops non-lens ordinals + empty predicates itself.
+        // the renderer drops non-isolate ordinals + empty predicates itself.
         ov.isolateMatch = isolateMatchOverride
         ov.isolateLabel = isolateLabelOverride
         return ov

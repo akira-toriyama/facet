@@ -5,7 +5,7 @@
 // across its `switch` arms cannot be pinned. Here it is one function, and a
 // test can enumerate the whole control vocabulary against it.
 
-/// The verbs and views a **isolate desktop** refuses.
+/// The verbs and views an **isolate desktop** refuses.
 ///
 /// An isolate desktop is a FLAT, always-on, single-workspace desktop
 /// (`effectiveWorkspaceList` seeds exactly one) whose membership is a live

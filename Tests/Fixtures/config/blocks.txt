@@ -23,7 +23,7 @@ warning: desktop.8 (config.toml:101:1): `show-non-matching` is isolate-only — 
 error: desktop.0 (config.toml:114:1): '0' does not match the required pattern '^0*[1-9][0-9]*$'
 error: desktop.foo (config.toml:117:1): 'foo' does not match the required pattern '^0*[1-9][0-9]*$'
 error: desktop.99999999999999999999 (config.toml:120:1): no mac desktop has a number this large; dropping it
-error: desktop.10.type (config.toml:124:8): 'lens' not in [workspace, isolate]
+error: desktop.10.type (config.toml:124:8): 'board' not in [workspace, isolate]
 error: desktop.11.tab (config.toml:127:1): unknown table 'tab'
 error: desktop.11 (config.toml:127:1): at least one of [type, section] is required
 error: desktop.12 (config.toml:130:1): at least one of [type, section] is required

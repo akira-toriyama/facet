@@ -7,10 +7,9 @@ import Toml
 /// config.toml back-mapping. The riskiest piece: `declOrder` (projection index)
 /// vs `rawOrdinal` (raw array-of-tables position) diverge under header-spelling
 /// merge and duplicate-label drop, so these fixtures pin that the RIGHT
-/// `[[desktop.N.section]]` element is edited every time. Since the section-lens
-/// type was retired (t-ec9s), EVERY section is a workspace SPATIAL cell — the
-/// snapshot writes workspace `label`/`layout` (by wsSlot); it never writes a
-/// section `match` (there are no matched section). A lens DESKTOP's retargeted
+/// `[[desktop.N.section]]` element is edited every time. EVERY section is a
+/// workspace SPATIAL cell — the snapshot writes workspace `label`/`layout` (by
+/// wsSlot); it never writes a section `match`. An isolate desktop's retargeted
 /// match (`[desktop.N] match=`, a single std table — not a section) is written
 /// via `isolateMatch` (t-sgqk).
 struct ConfigSnapshotTests {
@@ -321,7 +320,7 @@ struct ConfigSnapshotTests {
         assertStable(out)
     }
 
-    // MARK: - [desktop.N] lens-desktop match (t-sgqk)
+    // MARK: - [desktop.N] isolate-desktop match (t-sgqk)
 
     @Test func isolateMatchWritesOntoItsTable() {
         // The live-retargeted match lands on the single [desktop.N] table;
@@ -438,7 +437,7 @@ struct ConfigSnapshotTests {
     }
 
     @Test func isolateDesktopWithoutMatchIsDroppedSoSkipped() {
-        // A [desktop.N] lens table WITHOUT a match is dropped by the decode
+        // A [desktop.N] isolate table WITHOUT a match is dropped by the decode
         // (match is REQUIRED on an isolate desktop), so `desktopIsolate` is nil and
         // the renderer must not append a match key onto a dropped desktop.
         let cfg = """

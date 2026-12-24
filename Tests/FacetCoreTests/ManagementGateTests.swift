@@ -5,9 +5,9 @@ import Testing
 /// gate (`isSectionModelActive`) — the section model's PR2. A section-only
 /// config (the model's intended shape — workspaces auto-named, user writes
 /// only sections) must be recognised as managed; the all-empty default must
-/// stay byte-identical. Since the section-lens type was retired (t-ec9s),
-/// every `[[desktop.N.section]]` is a workspace spatial cell, and a typed isolate
-/// desktop is the only managed desktop without an active section model.
+/// stay byte-identical. Every `[[desktop.N.section]]` is a workspace spatial cell,
+/// and a typed isolate desktop is the only managed desktop without an active
+/// section model.
 /// CI-only (CLT can't run `swift test`).
 struct ManagementGateTests {
 

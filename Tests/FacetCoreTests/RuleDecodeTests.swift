@@ -42,8 +42,7 @@ struct RuleDecodeTests {
         // emits NO `.setWorkspace`, while a sibling op still survives. Pins
         // the guard directly — a regression that emitted `.setWorkspace("")`
         // in a `[[rule]]` apply would mis-route an adopted window to an
-        // empty-named workspace. (The lens tags-only sanitizer drops ALL
-        // non-tag ops, so it can't distinguish this guard.)
+        // empty-named workspace.
         let ops = ApplyOp.list(from: .table([
             "workspace": .string(""), "floating": .bool(true),
         ]))

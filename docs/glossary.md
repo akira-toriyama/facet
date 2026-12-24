@@ -823,8 +823,8 @@ GUI twin = tree header right-click → Section ▸ Rename / Edit match.
 - CLI: `facet section --focus N|LABEL` / `--rename N "label"` /
   `--match N "expr"`
 - Code: `addressableSections()` / `dispatchSectionFocus` /
-  `renameSection(indexN1Based:to:)` / `applyLabelOverrides` /
-  `Controller.sectionLabelOverride` (`FacetApp`)
+  `renameSection(indexN1Based:to:)` / `applyIsolateLabelOverride` /
+  `Controller.isolateLabelOverride` (`FacetApp`)
 - **Don't call it:** workspace --focus (the old per-kind verb — section is
   the unifying layer), lens switching (🪦 retired), group --focus
 
@@ -871,14 +871,10 @@ A list of typed `ApplyOp`s (`addTag` / `setFloating` / `setSticky` /
 (idempotent) / `setWorkspace` = single-valued auto-replace (last wins).
 The wire is flat keys (`[[rule]]`'s `workspace` / `tags` / `floating` /
 `sticky` / `master`) following the sibling [[exclude]] (strict schema for
-typo detection). The drop side-effects of the former `type="lens"`
-section (tag on drop, inverted on move-out) once used the same `ApplyOp`,
-but section-lens retirement (t-ec9s) removed that DnD path — apply is now
-solely `[[rule]]`'s adopt-time settings. Tree DnD simplified to ws→ws
-membership moves (= `setWorkspace`) and rescue from the receptacle.
+typo detection). apply is solely `[[rule]]`'s adopt-time settings: a tree
+DnD is a ws→ws membership move and sets nothing else.
 - Code: `ApplyOp` / `ApplyOp.list(from:)` (`FacetCore`) /
-  `NativeAdapter.setFloating`/`setSticky`/`setMaster` /
-  `Controller.applyAdd`
+  `NativeAdapter.ruleApplyOps` / `applyRuleOp`
 - **Don't call it:** onDrop, onGroupChange, action
 
 ---

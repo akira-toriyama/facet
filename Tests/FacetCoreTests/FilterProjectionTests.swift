@@ -2,13 +2,12 @@ import Testing
 @testable import FacetCore
 
 /// `FilterProjection` — `[Workspace]` → `[ProjectedSection]`. EVERY
-/// `[[desktop.N.section]]` is a WORKSPACE SPATIAL cell: section-lens went in
-/// t-ec9s, the `unassigned` receptacle in t-6rbc. So sections map 1:1 onto the
-/// live workspaces (id from the wire index) and the degrade path is not a
-/// degrade at all — it is the same answer. `sections` survives in the signature
-/// only to diagnose "more cells declared than there are live workspaces". The
-/// `lens` concept lives ONLY on a typed ISOLATE DESKTOP
-/// (`projectIsolateDesktop`), never on a config section. Pure; CI-only.
+/// `[[desktop.N.section]]` is a WORKSPACE SPATIAL cell. So sections map 1:1 onto
+/// the live workspaces (id from the wire index) and the degrade path is not a
+/// degrade at all — it is the same answer. `sections` is in the signature only to
+/// diagnose "more cells declared than there are live workspaces". A `match` lives
+/// ONLY on a typed ISOLATE DESKTOP (`projectIsolateDesktop`), never on a config
+/// section. Pure; CI-only.
 struct FilterProjectionTests {
 
     private func win(_ id: Int, app: String = "App", title: String = "",
@@ -129,10 +128,7 @@ struct FilterProjectionTests {
     }
 
     /// Three live workspaces, two declared cells → all three project, in wire
-    /// order. (This used to pin where the extras got SPLICED relative to an
-    /// intervening `unassigned` receptacle — a moving-cursor invariant that
-    /// disappeared with the receptacle: with every section a workspace cell,
-    /// there is nothing to splice around.)
+    /// order.
     @Test func extraWorkspacesAppendInWireOrder() {
         let wss = [
             ws(0, name: "A", windows: []),
@@ -172,10 +168,8 @@ struct FilterProjectionTests {
 
     /// The grid + rail consume `project()` ONLY (an isolate desktop is TREE-ONLY and
     /// loud-rejects both overviews; the tree's `projectIsolateDesktop` is the only
-    /// minter of `.matched`). t-pvay deleted `GridPick.lens` / `RailPick.lens` (both since deleted) /
-    /// `OverviewCell.isLens` on the strength of that — so pin it: `project()` must
-    /// never mint a `.matched` section, or those overviews grow a live lens path
-    /// again with nothing to route it.
+    /// minter of `.matched`). The overviews have no route for a matched section on
+    /// the strength of that (t-pvay) — so pin it: `project()` must never mint one.
     @Test func projectNeverMintsAMatchedSection() {
         let wss = [ws(0, name: "Main", windows: [win(10)]),
                    ws(1, name: "Web", windows: [win(20)])]

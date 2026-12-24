@@ -48,7 +48,7 @@ extension BuildTreeRowsTests {
         let w = win(1, "Safari", "GitHub")
         let rows = buildTreeRows(sections: [
             sec("ws:0", "1", .workspace, [w], src: 0),
-            sec("section:0:dev", "dev", .matched, [w], src: nil),   // same window, lens
+            sec("section:0:dev", "dev", .matched, [w], src: nil),   // same window, matched
         ], query: "")
         XCTAssertEqual(rows[1].id, .window(section: "ws:0", WindowID(serverID: 1)))
         XCTAssertEqual(rows[3].id, .window(section: "section:0:dev", WindowID(serverID: 1)))

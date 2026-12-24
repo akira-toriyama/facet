@@ -6,7 +6,7 @@ import Testing
 ///
 /// This exists because of a bug it now makes impossible. The old question,
 /// `isSectionModelActive`, means "does this desktop author `[[desktop.N.section]]`
-/// spatial cells?" — which is **false on an isolate desktop**, even though a lens
+/// spatial cells?" — which is **false on an isolate desktop**, even though that
 /// desktop very much renders sections (1–2, synthesized from `match`). Every
 /// caller that meant "does it render sections?" had to spell it
 /// `isSectionModelActive(…) || isIsolateDesktop`, and the three TAG entry points
@@ -75,7 +75,7 @@ struct DesktopRenderModeTests {
     // MARK: - precedence + the SSOT it shares with effectiveWorkspaceList
 
     /// `type = "isolate"` wins over stray section rows — the same precedence
-    /// `effectiveWorkspaceList` uses (lens → sections → degrade). If these two
+    /// `effectiveWorkspaceList` uses (isolate → sections → degrade). If these two
     /// ever disagreed, a desktop could render N sections while seeding 1
     /// workspace.
     @Test func isolateWinsOverStraySections() {

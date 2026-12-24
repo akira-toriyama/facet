@@ -41,21 +41,14 @@ import FacetCore
 struct WindowSlot: Equatable, Sendable {
     /// 1-based workspace index. NOT Optional — a managed window is in exactly
     /// one facet workspace, and t-6rbc made that a TYPE rather than a hope.
-    ///
-    /// It used to be `Int?`, where `nil` meant an orphan: a window in NO
-    /// workspace. The only thing that could mint one was `setOrphan`, whose only
-    /// caller (`orphanWindow`) lost ITS only caller when t-qtpx removed the
-    /// ws→lens DnD — so for two releases the orphan set was provably empty while
-    /// six modules carried plumbing for it, and the tree rendered a lost-and-found
-    /// section that could only ever be empty. Adopt is the one entry point
-    /// (`reconcile` → `WindowSlot(workspace: activeIndex)`), and it has always
-    /// assigned a workspace.
+    /// Adopt is the one entry point (`reconcile` → `WindowSlot(workspace:
+    /// activeIndex)`), and it always assigns a workspace.
     ///
     /// This is the membership authority; the section model owns visibility,
     /// reading `tags` for matching.
     let workspace: Int
     let pid: Int
-    /// Free-form per-window tag set (EX-4). Used by lens
+    /// Free-form per-window tag set (EX-4). Used by an isolate desktop's
     /// `match='tag~=X'` + `facet window --tag/--untag/--toggle-tag/
     /// --retag`. No vocabulary, no cap, no `_default` floor — empty
     /// until the user tags the window; session-only (never persisted).
@@ -335,15 +328,15 @@ struct WorkspaceCatalog {
     /// forgotten.
     var pendingHideCandidates: Set<WindowID> = []
 
-    /// Windows the isolate desktop's always-on lens has anchor-parked because
-    /// they fall OUTSIDE its `match` (t-c6fm machinery, t-0sbm gate).
+    /// Windows the isolate desktop has anchor-parked because they fall OUTSIDE
+    /// its `match` (t-c6fm machinery, t-0sbm gate).
     /// Like `hiddenMembers`, a member here is detached from the layout so the
     /// matched survivors reflow to fill (`nonFloatingMembers` excludes it); like
     /// `stashedWindows`, it is a provenance discriminator over the shared
     /// `anchorParked` — so an isolate re-park is told apart from a WS-switch /
     /// scratchpad park, and only ITS windows are un-parked when a window
     /// re-joins the isolate desktop or the gate turns off. Re-derived from the
-    /// lens `match` every reconcile (`reconcileIsolatePark`); session-only,
+    /// `match` every reconcile (`reconcileIsolatePark`); session-only,
     /// per-mac-desktop (this catalog is swapped per mac desktop); pruned in
     /// `forgetWindow`.
     var isolateParked: Set<WindowID> = []
@@ -510,10 +503,9 @@ struct WorkspaceCatalog {
     /// meaningful; nil when target is invalid or already active. Caller applies
     /// AX side-effects against the returned `WindowRef` lists.
     ///
-    /// The active workspace is the catalog's ONLY selection authority — the
-    /// section-lens ACTIVATE concept it once had to clear here was retired
-    /// (t-ec9s), and an isolate desktop is always-on rather than activated. The old
-    /// workspace's park-eligible windows are parked, the destination's own are
+    /// The active workspace is the catalog's ONLY selection authority (an isolate
+    /// desktop is always-on rather than activated). The old workspace's
+    /// park-eligible windows are parked, the destination's own are
     /// unconditionally restored.
     ///
     /// `rect` defaults to `.zero` for test call sites; it only feeds the
@@ -534,18 +526,14 @@ struct WorkspaceCatalog {
         // shelf and must STAY parked through the switch, so they're
         // excluded too (restoring one when its home WS activates would
         // un-hide the shelf).
-        // Park the old workspace's members. (The `|| workspace == nil` orphan
-        // clause is gone with the orphan concept — t-6rbc: every managed window
-        // has a workspace, so "belongs to no workspace, must leave the screen"
-        // describes nothing.)
+        // Park the old workspace's members.
         let toPark = windowMap
             .filter { $0.value.workspace == old && isParkEligible($0.key) }
             .map { WindowRef(id: $0.key, pid: $0.value.pid) }
         // Destination: restore every park-eligible member unconditionally.
-        // A user-hidden (Cmd+H) member is left exactly as-is — never
-        // lens-parked — but kept in `toRestore` for parity with the
-        // historical behaviour (`restoreAnchor` no-ops on it, since it
-        // isn't anchor-parked).
+        // A user-hidden (Cmd+H) member is left exactly as-is, but kept in
+        // `toRestore` for parity with the historical behaviour
+        // (`restoreAnchor` no-ops on it, since it isn't anchor-parked).
         var toRestore: [WindowRef] = []
         for (id, slot) in windowMap
         where slot.workspace == n1Based && isParkEligible(id) {
@@ -658,7 +646,7 @@ struct WorkspaceCatalog {
     }
 
     /// Reconcile the isolate-park ledger (t-c6fm) against a freshly-derived
-    /// `desired` park set — the active workspace's out-of-active-lens, non-sticky
+    /// `desired` park set — the active workspace's non-matching, non-sticky
     /// window ids (`IsolatePark.parkSet`). PURE bookkeeping (no AX): it detaches
     /// newly-parked windows from the layout + ledgers them in `isolateParked`,
     /// and restores re-joiners by re-attaching + dropping the ledger entry; a
@@ -768,10 +756,10 @@ struct WorkspaceCatalog {
         // NOT in `stashedWindows`, so it stays and carries its badge.
         let tracked = trackedWindows(in: live)
         // `trackedWindows` guarantees a `windowMap` entry, so the `?? -1` is a
-        // dict-miss guard, not an orphan bucket (t-6rbc: there are no orphans;
-        // `WindowSlot.workspace` is `Int`). -1 is never a valid 1-based index, so
-        // an impossible miss still drops out of the per-WS emit below rather than
-        // crashing.
+        // dict-miss guard, not a bucket for windows without a workspace (there are
+        // none: `WindowSlot.workspace` is `Int`). -1 is never a valid 1-based
+        // index, so an impossible miss still drops out of the per-WS emit below
+        // rather than crashing.
         let byWS = Dictionary(grouping: tracked) { w in
             windowMap[w.id]?.workspace ?? -1
         }
@@ -838,7 +826,7 @@ struct WorkspaceCatalog {
     ///
     /// `populateTags` (section model, PR8): when on, `Window.tags` carries the
     /// window's tag set (sorted for a deterministic `#tag` chip order) so a
-    /// lens `match='tag~=X'` / `apply:addTag(X)` round-trips; off (default /
+    /// `match='tag~=X'` / `apply:addTag(X)` round-trips; off (default /
     /// by-workspace degrade) → `[]`.
     private func makeWindow(_ w: Window, focused: WindowID?,
                             frame: CGRect?, isMaster: Bool,

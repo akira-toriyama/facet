@@ -1,15 +1,14 @@
 import Testing
 @testable import FacetCore
 
-/// `FilterProjection.projectIsolateDesktop` (board abolition t-0sbm → section-lens
-/// removal t-ec9s) — a `type="lens"` mac desktop projects DIRECTLY, without
-/// synthesizing a config `DesktopSection`: ONE `.matched` section (matched windows,
-/// id `section:0:<label>` — the stable change-match handle), plus a holding
-/// `unassigned` receptacle when `show-non-matching` is set (the non-matching
-/// leftover = universe − matched). This is the ONLY route that does lens
-/// membership — since t-ec9s `project()` has none (every `[[desktop.N.section]]`
-/// is a workspace cell). A non-matching window is HIDDEN from the tree (not
-/// tail-appended) unless the receptacle is declared; it stays live either way
+/// `FilterProjection.projectIsolateDesktop` — a `type="isolate"` mac desktop
+/// projects DIRECTLY, without synthesizing a config `DesktopSection`: ONE
+/// `.matched` section (matched windows, id `section:0:<label>` — the stable
+/// change-match handle), plus a `.holding` section when `show-non-matching` is set
+/// (the non-matching leftover = universe − matched). This is the ONLY route that
+/// evaluates a `match` — `project()` has none (every `[[desktop.N.section]]` is a
+/// workspace cell). A non-matching window is HIDDEN from the tree (not
+/// tail-appended) unless `show-non-matching` is set; it stays live either way
 /// (anchor-parked, still on the desktop — never lost). These PIN that projection
 /// so a future change can't silently flip it. Pure FacetCore; CI-only.
 struct IsolateDesktopProjectionTests {
@@ -34,7 +33,7 @@ struct IsolateDesktopProjectionTests {
         #expect(r.sections[0].windows.map(\.id.serverID) == [1])   // Chrome only
     }
 
-    @Test func showTrueHoldsNonMatchingInReceptacle() {
+    @Test func showTrueHoldsNonMatchingInHoldingSection() {
         let wss = [ws(0, [win(1, app: "Google Chrome"), win(2, app: "Code"),
                           win(3, app: "Terminal")])]
         let r = FilterProjection.projectIsolateDesktop(

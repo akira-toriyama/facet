@@ -75,7 +75,7 @@ struct CLIParseTests {
           arguments: [
         (input: "Web", expected: .success("Web")),
         // Display labels are config strings — spaces / punctuation kept verbatim.
-        (input: "My Lens!", expected: .success("My Lens!")),
+        (input: "My Web!", expected: .success("My Web!")),
         (input: "with: colon", expected: .success("with: colon")),
         // Truly empty = the explicit "revert to number / config label" gesture.
         (input: "", expected: .success("")),
@@ -108,7 +108,7 @@ struct CLIParseTests {
     /// ONCE so it stays intact.
     @Test("decodeSectionRename: encode→decode round-trips (label keeps ':')",
           arguments: [
-        (index: 3, label: "My Lens"),
+        (index: 3, label: "My Web"),
         (index: 1, label: "with: colon"),
     ])
     func decodeSectionRenameRoundTrip(index: Int, label: String) {

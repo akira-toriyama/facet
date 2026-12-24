@@ -1,9 +1,8 @@
 import Testing
 @testable import FacetCore
 
-/// Pure tests for the `ActiveSection` concept: since the section-lens ACTIVATE
-/// concept was retired (t-ec9s), a workspace is the only thing ever active — the
-/// enum is a single-case value.
+/// Pure tests for the `ActiveSection` concept: a workspace is the only thing ever
+/// active — the enum is a single-case value.
 struct ActiveSectionTests {
     @Test func workspaceEquality() {
         #expect(ActiveSection.workspace(3) == ActiveSection.workspace(3))
@@ -20,13 +19,13 @@ struct ActiveSectionIDTests {
         ProjectedSection(id: "ws:\(i)", label: "W\(i)", windows: [],
                          sourceWorkspaceIndex: i, sectionType: .workspace)
     }
-    private func lens(_ order: Int, _ label: String) -> ProjectedSection {
+    private func matched(_ order: Int, _ label: String) -> ProjectedSection {
         ProjectedSection(id: "section:\(order):\(label)", label: label, windows: [],
                          sourceWorkspaceIndex: nil, sectionType: .matched)
     }
 
     @Test func activeWorkspaceSectionWins() {
-        let secs = [ws(0), ws(1), lens(2, "Web")]
+        let secs = [ws(0), ws(1), matched(2, "Web")]
         #expect(activeSectionID(activeIndex: 1, sections: secs) == "ws:1")
     }
 
@@ -41,7 +40,7 @@ struct ActiveSectionIDTests {
     @Test func noWorkspaceSectionForActiveIndexIsNil() {
         // The active index has no workspace section here (an isolate desktop's
         // synthesized sections carry no source workspace) ⇒ nothing lit.
-        #expect(activeSectionID(activeIndex: 0, sections: [lens(1, "Web")]) == nil)
+        #expect(activeSectionID(activeIndex: 0, sections: [matched(1, "Web")]) == nil)
         #expect(activeSectionID(activeIndex: 5, sections: [ws(0), ws(1)]) == nil)
     }
 }

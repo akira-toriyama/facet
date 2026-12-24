@@ -1,13 +1,12 @@
 // `ApplyResolver` — the pure, backend-neutral validator for the section-model
-// DnD MOVE (the tree's drag / kb-lift). Since the section-lens type was retired
-// (t-ec9s), a MOVE is always ws → ws: file the window into the dest workspace
-// (by 0-based index). It is the ONLY move — t-6rbc retired the orphan concept,
-// so there is no window OUTSIDE the workspaces to file back IN.
+// DnD MOVE (the tree's drag / kb-lift). A MOVE is always ws → ws: file the
+// window into the dest workspace (by 0-based index). It is the ONLY move — every
+// managed window is in a workspace, so there is none OUTSIDE to file back IN.
 //
 // The dest MUST be a workspace (a `"ws:<index>"` id). A drop onto an isolate
 // desktop's synthesized section (`"section:…"` / `"holding:…"`), or any other
 // id, is INERT — the view snaps back WITHOUT any backend op. No tags, no
-// `apply`: those left with section-lens.
+// `apply`.
 //
 // No AppKit / no backend / no I/O — unit-tested in `FacetCoreTests` (CLT can't
 // run XCTest; CI covers it, the local bar is `swift build`).

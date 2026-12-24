@@ -6,12 +6,10 @@ import Testing
 /// t-63h2 says an isolate desktop's HOLDING row is DISPLAY-ONLY: no
 /// click-focus, no drag source.
 ///
-/// This file exists because that contract shipped BROKEN. t-mqqw renamed the
-/// isolate desktop's leftover bucket `.unassigned` → `.holding` but left the
-/// tree's guard asking for `.unassigned` — which `projectIsolateDesktop` never
-/// mints — so the predicate was CONSTANT-FALSE and every holding row was
-/// clickable and draggable. Nothing caught it because the predicate lived as a
-/// method on an untestable AppKit view.
+/// This file exists because that contract shipped BROKEN. The tree's guard asked
+/// for a section type that `projectIsolateDesktop` never mints, so the predicate
+/// was CONSTANT-FALSE and every holding row was clickable and draggable. Nothing
+/// caught it because the predicate lived as a method on an untestable AppKit view.
 ///
 /// So the last test here is the load-bearing one: it feeds the guard the REAL
 /// projection output rather than a hand-built section, which is the exact seam

@@ -2,9 +2,8 @@
 // section-path drag / kb-lift. The view hands over section IDs + the dest
 // workspace index; the Controller resolves the plan with the PURE
 // `ApplyResolver` and, on a real move, re-files the window into the dest
-// workspace on `cliQueue` (ws→ws membership — the ONLY move there is, since
-// t-6rbc retired the orphan concept). Since section-lens was retired (t-ec9s),
-// a MOVE carries no tag / apply ops.
+// workspace on `cliQueue` (ws→ws membership — the ONLY move there is). A MOVE
+// carries no tag / apply ops.
 //
 // Snap-back is "do nothing": an inert / stale plan runs NO backend op, and
 // because the section tree row is never hidden during the drag (only
@@ -56,8 +55,7 @@ extension Controller {
     /// Dispatch a resolved plan onto `cliQueue` — a workspace MEMBERSHIP move
     /// (ws→ws, the only kind there is) by 0-based wire index — then
     /// schedule a single coalesced reconcile. ONE `cliQueue.async` block so the
-    /// move can't interleave with a refresh poll. (Since section-lens was retired
-    /// there are no tag / apply ops left — a MOVE is purely a workspace re-file.)
+    /// move can't interleave with a refresh poll.
     private func runApplyPlan(_ plan: ApplyResolver.Plan, on id: WindowID) {
         let bk = backend
         cliQueue.async {
@@ -77,10 +75,8 @@ extension Controller {
                 return (w, ws.name)        // assigned: the ws name (may be "")
             }
         }
-        // (The §G orphan-rescue lookup that used to sit here is gone with the
-        // orphan concept — t-6rbc. `lastWorkspaces` IS the universe: a window
-        // facet manages is in a workspace, so a window absent from it is a
-        // window facet does not manage.)
+        // `lastWorkspaces` IS the universe: a window facet manages is in a
+        // workspace, so a window absent from it is a window facet does not manage.
         return nil
     }
 }

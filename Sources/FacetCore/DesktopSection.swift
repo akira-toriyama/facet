@@ -6,10 +6,8 @@
 // layout). Gated per-desktop by `isSectionModelActive`.
 //
 // A section is one entry in the per-mac-desktop ordered array — the array
-// order IS the tree's display order. Since the section-lens type was retired
-// (t-ec9s: `lens` is now ONLY a typed mac desktop, `[desktop.N] type=lens`),
-// EVERY authored section is a workspace SPATIAL substrate (the tiling axis, the
-// grid/rail cell):
+// order IS the tree's display order. EVERY authored section is a workspace
+// SPATIAL substrate (the tiling axis, the grid/rail cell):
 //
 //   • the user does NOT filter it — its membership is the implicit
 //     `workspace=<this>` — but MAY name it with an optional `label` (§A: an
@@ -21,17 +19,8 @@
 import Toml
 
 /// The mac-desktop TYPE discriminator — `DesktopMeta.type` (`[desktop.N]
-/// type = "workspace" | "isolate"`). NOT a section discriminator anymore (that
-/// role ended with the section-lens retirement, t-ec9s). Raw values are the wire
-/// spellings (lowercased on decode).
-///
-/// `isolate` was spelled `lens` until t-mqqw. The optical metaphor was a lie:
-/// you look THROUGH an isolate desktop and it does not move what it images, but this desktop
-/// tiles the matched windows and anchor-parks the rest — and leaving it un-parks
-/// nothing. The runtime had already converged on the honest word on its own
-/// (`IsolatePark` / `applyIsolatePark` / `isolateParked` / `facet query`'s
-/// `parked`); the config vocabulary now agrees with it. A `type = "lens"` config
-/// is a LOUD reject, like any other unknown type, never a silent alias.
+/// type = "workspace" | "isolate"`). NOT a section discriminator: a section has
+/// no type. Raw values are the wire spellings (lowercased on decode).
 public enum DesktopType: String, Sendable, Equatable, CaseIterable {
     case workspace
     case isolate
@@ -39,8 +28,7 @@ public enum DesktopType: String, Sendable, Equatable, CaseIterable {
 
 /// One facet to set on a window matched by a `[[rule]]` adopt-rule — the typed
 /// `apply` op. Deliberately a closed enum (not a raw dict) so consumers switch
-/// over a fixed, exhaustive set. (The section-lens `apply` that also used this
-/// was retired with section-lens, t-ec9s; `[[rule]]` is the sole authored user.)
+/// over a fixed, exhaustive set.
 public enum ApplyOp: Sendable, Equatable {
     /// Add a tag (additive, idempotent). The string is a normalized tag
     /// name (`TagName.normalized`), so it is reachable from the CLI.
@@ -112,9 +100,8 @@ public extension ApplyOp {
 }
 
 /// One `[[desktop.N.section]]` table — a workspace SPATIAL cell. Order within a
-/// mac desktop is config-declaration order (= tree display order). Since the
-/// section-lens type was retired (t-ec9s), a section carries only a display
-/// `label` and an optional `layout` seed.
+/// mac desktop is config-declaration order (= tree display order). A section
+/// carries only a display `label` and an optional `layout` seed.
 public struct DesktopSection: Sendable, Equatable {
     /// Display header — an **optional** name (§A): `""` when unset. A non-empty
     /// label NAMES the workspace from config; an empty one leaves it UNNAMED

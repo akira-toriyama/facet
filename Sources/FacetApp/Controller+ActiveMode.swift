@@ -710,13 +710,13 @@ extension Controller {
     /// effective predicate and wired for live filter-tuning:
     ///   • ISOLATE-ONLY — only an isolate desktop's matched header offers the
     ///     row; guard anyway.
-    ///   • PREFILL = the session override if set, else the config `match` for
-    ///     this lens (resolved by the SAME id `project()` mints).
+    ///   • PREFILL = the session override if set, else the desktop's config
+    ///     `match`.
     ///   • COMMIT routes by the STABLE `sec.id` (the editor is long-lived; the
     ///     section can reorder / a mac-desktop swap can intervene) →
     ///     `setSectionMatch(sectionID:…)` re-resolves to the live position.
     ///   • VALIDATE (Option B) keeps the panel open on a malformed predicate so
-    ///     a typo never closes the editor or clobbers the working lens (an empty
+    ///     a typo never closes the editor or clobbers the working match (an empty
     ///     predicate is the always-allowed revert gesture).
     func beginSectionMatchEdit(_ sec: ProjectedSection, caption: String, at anchor: CGPoint) {
         guard sec.sectionType == .matched else { return }
@@ -724,8 +724,8 @@ extension Controller {
         let capturedOrdinal = currentMacDesktopOrdinal()
 
         // Prefill = the CURRENT effective predicate: the session override if set,
-        // else the config `match` for this lens. A transient nil ordinal
-        // prefills empty.
+        // else the desktop's config `match`. A transient nil ordinal prefills
+        // empty.
         // The CONFIG match doubles as the picker's revert floor (uncheck-all
         // drops the override → this is what takes over, so the panel re-syncs
         // its display to it).
