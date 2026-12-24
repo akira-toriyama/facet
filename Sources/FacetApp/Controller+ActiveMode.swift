@@ -819,16 +819,23 @@ extension Controller {
     /// if it flipped to `.regular`, revert to `.accessory` and hand focus back
     /// to the previous app; otherwise re-key the tree panel so keyboard nav
     /// resumes (the tree resigned key when the editor took it, but the
-    /// `handlePanelKeyChange` guard kept keyboard nav alive). A stale close
-    /// (an editor replaced by another) does nothing.
+    /// `handlePanelKeyChange` guard kept keyboard nav alive). With another app
+    /// in front, end keyboard nav instead: facet would stay `.regular`, and a
+    /// menu opened by a `.regular` app does not show while the app is inactive.
+    /// A stale close (an editor replaced by another) does nothing.
     func finishEditor(generation: Int) {
-        switch editorSlot.close(generation: generation) {
+        // Not `NSApp.isActive`: it turns true once the tree's panel has key, and the
+        // editor's window gives the tree key as it goes, also behind another app.
+        let facetActive = NSRunningApplication.current.isActive
+        switch editorSlot.close(generation: generation, facetActive: facetActive) {
         case .revertActivation?:
             NSApp.setActivationPolicy(.accessory)
             if let p = prevApp { p.activate() }
             prevApp = nil
         case .rekeyTree?:
             panelHost.makeKey()
+        case .settleTree?:
+            handlePanelKeyChange(isKey: false)
         case nil:
             break
         }

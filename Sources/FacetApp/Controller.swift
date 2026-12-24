@@ -498,7 +498,7 @@ final class Controller: NSObject {
         TagEditPanel.shared.isOpen || SectionRenamePanel.shared.isOpen
     }
 
-    private func handlePanelKeyChange(isKey: Bool) {
+    func handlePanelKeyChange(isKey: Bool) {
         if isKey {
             log.debug("panelKey gained (kbNav=\(treeKbNav))")
             if !treeKbNav {

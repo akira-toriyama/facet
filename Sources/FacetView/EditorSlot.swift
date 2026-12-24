@@ -33,6 +33,9 @@ public struct EditorSlot: Sendable, Equatable {
         case revertActivation
         /// The tree was in keyboard nav: give it key back.
         case rekeyTree
+        /// The tree was in keyboard nav, and the user has gone to another app
+        /// since: the tree goes passive, as when it loses key itself.
+        case settleTree
     }
 
     public private(set) var generation = 0
@@ -55,10 +58,12 @@ public struct EditorSlot: Sendable, Equatable {
 
     /// The editor opened as `generation` closed. nil when it is stale — a
     /// newer editor owns the slot, so there is nothing to undo.
-    public mutating func close(generation: Int) -> ClosePlan? {
+    /// `facetActive`: facet is still the active app.
+    public mutating func close(generation: Int, facetActive: Bool) -> ClosePlan? {
         guard isOpen, generation == self.generation else { return nil }
         isOpen = false
         defer { selfActivated = false }
-        return selfActivated ? .revertActivation : .rekeyTree
+        if selfActivated { return .revertActivation }
+        return facetActive ? .rekeyTree : .settleTree
     }
 }
