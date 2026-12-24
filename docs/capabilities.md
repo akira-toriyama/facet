@@ -167,10 +167,11 @@ handle, so sill's own list / grid key handling never double-acts.
 
 A click outside the menu or panel closes it; a right-click on another row or cell
 opens that one's menu instead. A menu also closes when the view it was opened from
-goes away or loses key; it stays where it is while the tree panel moves or changes
-size, which the panel does when a row is added or removed. A window menu stays open
-when its window closes, and its entries then do nothing. The tag editor and the
-section rename / match editor are one slot: opening either closes the other.
+goes away or loses key, on `workspace --remove` / `--move`, and when the mac desktop
+changes; it stays where it is while the tree panel moves or changes size, which the
+panel does when a row is added or removed. A window menu stays open when its window
+closes, and its entries then do nothing. The tag editor and the section rename /
+match editor are one slot: opening either closes the other.
 
 ## 5. Menus
 

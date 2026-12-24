@@ -111,6 +111,9 @@ extension Controller {
 
             case let s where s.hasPrefix("workspace-remove:"):
                 let raw = String(s.dropFirst("workspace-remove:".count))
+                // A layout menu holds the index of its workspace, and this
+                // verb, like `workspace-move`, gives the indexes new owners.
+                ViewContextMenu.close()
                 self.runBackendCommand { bk in
                     bk.removeWorkspace(at: raw.isEmpty ? nil : Int(raw))
                     return nil
@@ -124,6 +127,7 @@ extension Controller {
 
             case let s where s.hasPrefix("workspace-move:"):
                 let to = Int(s.dropFirst("workspace-move:".count)) ?? 0
+                ViewContextMenu.close()
                 self.runBackendCommand { bk in
                     bk.moveActiveWorkspace(to: to); return nil
                 }

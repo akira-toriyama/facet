@@ -1148,6 +1148,7 @@ final class Controller: NSObject {
             log.debug("apply: mac-desktop swap "
                 + "\(lastRenderedMacDesktopOrdinal.map(String.init) ?? "nil")"
                 + "→\(macDesktopOrdinal.map(String.init) ?? "nil")")
+            ViewContextMenu.close()   // here its index is another workspace's
         }
         hasRenderedMacDesktop = true
         // Advance the baseline only on a real reading so a transient nil can't
