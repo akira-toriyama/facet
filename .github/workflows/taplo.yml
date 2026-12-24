@@ -8,6 +8,7 @@ on:
   pull_request:
     paths: ['**/*.toml']
   push:
+    branches: [main]
     paths: ['**/*.toml']
   workflow_dispatch:
 
