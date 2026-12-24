@@ -35,8 +35,9 @@ public enum ViewContextMenu {
     }
 
     /// Open a menu at `scr` (screen coordinates) for the window `host`, closing the one
-    /// that is open. The menu goes away with its host: when it moves, changes size,
-    /// closes or loses key.
+    /// that is open. The menu goes away when its host closes or loses key, and stays
+    /// where it is while the host moves or changes size: the tree's panel does with
+    /// every row it gains or loses.
     ///
     /// Every call makes a new `ThemedMenu`. sill decides once per menu, from the
     /// app's activation policy, whether its panel hides while the app is inactive,
@@ -61,6 +62,7 @@ public enum ViewContextMenu {
         m.filtersByTyping = filterable
         m.ownsKeyboard = true
         m.dismissesFromOtherApps = true
+        m.dismissesOnHostFrameChange = false
         m.items = items
         m.onOpenChange = { open in
             isOpen = open

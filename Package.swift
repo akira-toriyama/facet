@@ -107,6 +107,8 @@ let package = Package(
         //          context menu (sill#292, t-5yt5); ConfigSchema: a report says
         //          what is used instead, and names defined twice are reported
         //          (sill#294); Effects
+        //   13.3.0 (minor) ThemeKitUI: a `ThemedMenu` opened at a point can stay
+        //          while its host window changes size (sill#299, t-xa4y)
         // So there is no module facet can assume is insulated, and
         // ThemeKitUI is the highest-traffic one: the last two pin bumps
         // (#458 → 8.8.1, #462 → 8.8.2) both shipped to fix a ThemeKitUI
@@ -117,7 +119,7 @@ let package = Package(
         // For local, atomic sill↔facet editing, temporarily swap this for
         // `.package(path: "../sill")`.
         .package(url: "https://github.com/akira-toriyama/sill.git",
-                 .upToNextMinor(from: "13.2.0")),
+                 revision: "8ee7f7af0250fa6d36f38608ab143b110866ad1c"),
         // swift-toml-edit — the family's ONE TOML implementation. It was
         // sill's in-tree `Toml` until sill 0.11.0 moved it into its own repo;
         // FacetCore takes `Toml` (pure, Foundation-only) from here now. The
