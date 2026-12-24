@@ -21,8 +21,17 @@ on:
   # a push that creates the default branch (all-zeroes before) over every
   # commit the new tip reaches, and it refuses, with an error, a push to
   # another branch and a force push.
+  # A push that changes only a furrow board (`.furrow/`) starts no run: furrow
+  # writes those subjects itself and pushes on every `furrow sync`. On a single
+  # self-hosted runner those runs queued ahead of the pull requests' required
+  # checks (117 waiting on 2026-12-23). A push that also changes another path
+  # still starts a run.
+  # The pull_request arm must stay without a path filter: its check is
+  # required, and a check that a filter skips stays pending and blocks the
+  # merge.
   push:
     branches: [main]
+    paths-ignore: ['.furrow/**']
 
 # A reusable can only downgrade the caller's token, never raise it. From glyph
 # v2.0.0 the lint reads the pull request's TITLE — the subject a squash merge
