@@ -102,6 +102,8 @@ final class PanelHost: NSObject {
     /// band double-click and right-click, blank wake) — see the init comment for
     /// why a monitor.
     private var mouseMonitor: Any?
+    /// Brings the hover back after another app's window is dropped on the panel.
+    private var pointerReentry: PanelPointerReentry?
     /// The edge cursor held for the duration of an OS live resize (t-xrkr):
     /// picked from the mouse's grab edge at `windowWillStartLiveResize`,
     /// re-asserted every `windowDidResize` tick (the OS resize loop resets
@@ -205,6 +207,7 @@ final class PanelHost: NSObject {
         panel.contentView = content
         super.init()
         panel.delegate = self
+        pointerReentry = PanelPointerReentry(panel: panel, content: content)
         // Now that `self` exists, give the SwiftUI tree its real callbacks —
         // they forward to the Controller-wired hooks (empty until Task 10/12).
         contentHost.rootView = TreePanelView(panel: chrome, tree: TreeContentView(
@@ -327,6 +330,7 @@ final class PanelHost: NSObject {
         // rail's then.
         if panel.isVisible { ViewContextMenu.close() }
         panel.orderOut(nil)
+        pointerReentry?.panelDidHide()
     }
 
     /// Make the panel key (used by the tree's keyboard-nav mode).
