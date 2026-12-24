@@ -211,8 +211,8 @@ extension Controller {
                 at: scr, in: win, backend: backend, workspaceIndex: cell.wsIndex,
                 workspaces: lastWorkspaces, pid: thumb.pid, windowID: thumb.id,
                 title: "", palette: railPaletteBox.pal
-            ) { [weak self] ops, w, ws in
-                self?.runWindowOps(ops, on: w, workspaceIndex: ws)
+            ) { [weak self] ops, w in
+                self?.runWindowOps(ops, on: w)
             }
         }
     }
@@ -241,8 +241,8 @@ extension Controller {
                 at: screenPt(tr), in: win, backend: backend, workspaceIndex: cell.wsIndex,
                 workspaces: lastWorkspaces, pid: s.thumb.pid,
                 windowID: s.thumb.id, title: "", palette: railPaletteBox.pal
-            ) { [weak self] ops, w, ws in
-                self?.runWindowOps(ops, on: w, workspaceIndex: ws)
+            ) { [weak self] ops, w in
+                self?.runWindowOps(ops, on: w)
             }
         }
     }
