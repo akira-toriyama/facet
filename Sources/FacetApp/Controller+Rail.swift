@@ -121,6 +121,7 @@ extension Controller {
     func hideRail() {
         log.debug("hideRail")
         guard let overlay = railOverlay else { return }
+        ViewContextMenu.close()
         if let m = railKbMonitor { NSEvent.removeMonitor(m); railKbMonitor = nil }
         if let m = railScrollMonitor { NSEvent.removeMonitor(m); railScrollMonitor = nil }
         if let m = railMouseMonitor { NSEvent.removeMonitor(m); railMouseMonitor = nil }

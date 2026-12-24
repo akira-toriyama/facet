@@ -127,6 +127,7 @@ extension Controller {
     func hideGrid(immediate: Bool = false) {
         log.debug("hideGrid\(immediate ? " (immediate)" : "")")
         guard let overlay = gridOverlay else { return }
+        ViewContextMenu.close()
         if let m = gridKbMonitor { NSEvent.removeMonitor(m); gridKbMonitor = nil }
         if let m = gridMouseMonitor { NSEvent.removeMonitor(m); gridMouseMonitor = nil }
         let vm = gridVM
