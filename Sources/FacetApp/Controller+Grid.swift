@@ -207,8 +207,8 @@ extension Controller {
                 workspaceIndex: cell.wsIndex,
                 workspaces: lastWorkspaces, pid: thumb.pid, windowID: thumb.id,
                 title: "", palette: gridPaletteBox.pal
-            ) { [weak self] ops, w, ws in
-                self?.runWindowOps(ops, on: w, workspaceIndex: ws)
+            ) { [weak self] ops, w in
+                self?.runWindowOps(ops, on: w)
             }
         }
     }
@@ -238,8 +238,8 @@ extension Controller {
                 workspaceIndex: s.cell.wsIndex,
                 workspaces: lastWorkspaces, pid: s.thumb.pid,
                 windowID: s.thumb.id, title: "", palette: gridPaletteBox.pal
-            ) { [weak self] ops, w, ws in
-                self?.runWindowOps(ops, on: w, workspaceIndex: ws)
+            ) { [weak self] ops, w in
+                self?.runWindowOps(ops, on: w)
             }
         }
     }

@@ -1579,28 +1579,27 @@ extension Controller {
         }
     }
 
-    func runWindowOps(_ ops: [WindowAction],
-                      on window: Window,
-                      workspaceIndex ws: Int) {
-        // Switch to the target workspace if needed, then run the ops in
-        // sequence with ~120 ms between them so each one's effect is
-        // visible before the next lands. The ops act on the FOCUSED
-        // window (WindowAction contract, Backend.swift), so CONFIRM focus
-        // landed on `window` before running them — `Focus.assertBlocking`
-        // re-asserts until the backend agrees, beating the WM's
-        // post-switch default-focus race that a single focus + fixed
-        // sleep would lose (ops would then hit the wrong window).
-        let needSwitch = (ws != lastWorkspaces.first(where: {
-            $0.isActive
-        })?.index)
-        let bk = backend
-        cliQueue.async {
-            if needSwitch { bk.switchWorkspace(toIndex: ws) }
-            let ok = Focus.assertBlocking(window, backend: bk)
-            log.debug("runWindowOps ws=\(ws) needSwitch=\(needSwitch) "
+    /// Run a window menu's `ops` on `window`, on the workspace it is on now. They
+    /// all act on the FOCUSED window, so `Focus.perform` runs them only once focus
+    /// is confirmed on this one.
+    func runWindowOps(_ ops: [WindowAction], on window: Window) {
+        // The menu outlives its window. Refuse before anything moves: the switch
+        // below parks windows, and `AX.focus` falls back to another window with
+        // the same title, or to the app.
+        guard let home = lastWorkspaces.first(where: {
+            $0.windows.contains { $0.id == window.id }
+        }) else {
+            setError("window menu: window \(window.id.serverID) is gone — cancelled")
+            return
+        }
+        runBackendCommand { bk in
+            if !home.isActive { bk.switchWorkspace(toIndex: home.index) }
+            let ok = Focus.perform(ops, on: window, backend: bk)
+            log.debug("runWindowOps ws=\(home.index) needSwitch=\(!home.isActive) "
                 + "target=\(window.id.serverID) focusConfirmed=\(ok) "
                 + "ops=\(ops.count)")
-            for a in ops { bk.perform(a); usleep(120_000) }
+            return ok ? nil : "window menu: window \(window.id.serverID) did not "
+                + "take focus — cancelled"
         }
     }
 

@@ -246,7 +246,7 @@ public enum ViewContextMenu {
         palette: ResolvedPalette,
         filterable: Bool = false,
         onEditTags: ((_ pid: Int, _ id: WindowID, _ title: String, _ anchor: NSPoint) -> Void)? = nil,
-        runOps: @escaping (_ ops: [WindowAction], _ window: Window, _ ws: Int) -> Void
+        runOps: @escaping (_ ops: [WindowAction], _ window: Window) -> Void
     ) {
         let wsModel = workspaces.first { $0.index == ws }
         let mode = wsModel?.layoutMode ?? ""
@@ -271,7 +271,7 @@ public enum ViewContextMenu {
                 let window = Window(id: id, pid: pid, appName: "",
                                     title: title, isFocused: false,
                                     isFloating: floating, frame: nil)
-                runOps(item.ops, window, ws)
+                runOps(item.ops, window)
             }
         }
         open(rows(entries), title: "Window", at: scr, in: host,
