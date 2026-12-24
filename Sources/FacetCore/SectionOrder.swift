@@ -7,10 +7,9 @@
 // window moves, no re-binding of a workspace's contents).
 //
 // CRITICAL — apply to the PROJECTED RESULT, never the input config array.
-// `FilterProjection` binds workspace sections to live workspaces
-// POSITIONALLY (k-th workspace section ↔ workspaces[k]). So permuting the
-// INPUT `[DesktopSection]` would silently re-bind a different workspace's
-// windows / name into each slot — the exact "no content swap" violation.
+// `FilterProjection` emits the live workspaces in THEIR order and reads the
+// declared `[DesktopSection]` only for a diagnostic, so permuting the INPUT
+// would reorder nothing.
 // Permuting the OUTPUT (`[ProjectedSection]` / display `[Workspace]`) leaves
 // `ws.index`, `sourceWorkspaceIndex`, names and section ids untouched;
 // routing still resolves by `sourceWorkspaceIndex`, so windows stay put.
