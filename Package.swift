@@ -171,7 +171,8 @@ let package = Package(
             .product(name: "ThemeKit", package: "sill"),
             // ThemeKitUI: the tag editor and the section editor are SwiftUI
             // on sill parts (t-2d89) — ThemedTextFieldView and its handle,
-            // ThemedListView, ThemedBackdropView, ThemedDividerView.
+            // ThemedListView, ThemedBackdropView, ThemedDividerView. The
+            // context menus are its ThemedMenu (`ViewContextMenu`).
             // AnimatedBorderView, through `SurfaceBorder`, is the `[border]` of
             // the three facet views.
             .product(name: "ThemeKitUI", package: "sill"),
@@ -272,6 +273,9 @@ let package = Package(
                         "FacetView",
                         // FacetCore: WindowID in the DnD prediction tests (t-yv9m).
                         "FacetCore",
+                        // ThemeKitUI: the rows of the context menus are
+                        // `ThemedMenu.MenuItem`s.
+                        .product(name: "ThemeKitUI", package: "sill"),
                     ]),
         .testTarget(name: "FacetViewGridTests",
                     dependencies: [

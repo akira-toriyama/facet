@@ -1,111 +1,129 @@
-// Shared context-menu builders (③) so the tree, grid and rail show the
-// SAME themed PopupMenu for a workspace header (layout-engine picker) and
-// a window (ops menu). Each view supplies its own snapshot + hit point;
-// the backend round-trip + menu data are identical, so they live here in
-// the shared FacetView layer rather than duplicated three times.
+// facet's context menus, all of them: the tree, the grid and the rail show the
+// SAME menu for a workspace header (layout-engine picker) and a window (ops
+// menu), and the tag editor's Rename / Delete is one too. Each caller supplies
+// its own snapshot, hit point and window; what the menu holds and how it looks
+// is decided here. The menu itself is sill's `ThemedMenu`.
 //
-// Every menu is built from grouped `Entry` rows via `present(...)`, which
-// inserts a dim SECTION HEADER each time the section name changes — even a
-// single group gets a header (item 4) — and attaches a per-row SF Symbol
-// icon (item 7). Section headers + icons are skipped on the `filterable`
-// (`m`-key) path, where the type-to-filter box does the organising.
+// Rows are grouped by section: a header row comes in each time the section name
+// changes, even for a single group (item 4). A menu that filters by typing keeps
+// the header of a group that still has a match.
 
 import AppKit
 import FacetCore
+import ThemeKitUI
 
 @MainActor
 public enum ViewContextMenu {
 
-    // MARK: - Sectioned menu plumbing
+    // MARK: - The one open menu
 
-    /// One logical menu row before sectioning. `section` groups rows under
-    /// a dim header; `icon` is an `IconResolver` spec (`SF:<name>`, "" =
-    /// none). `checked` marks the current value (the ✓ row). `run` fires
-    /// on pick.
-    private struct Entry {
+    /// The menu opened last; at most one is open at a time.
+    private static var menu: ThemedMenu?
+    /// facet's key monitors ask this first and leave the event alone while it is
+    /// true. The menu keeps every key from the host, but AppKit runs local
+    /// monitors in no fixed order, so the host's may see the key before the menu's.
+    public private(set) static var isOpen = false
+
+    /// One above the inline editors (`EditPopover`, `.popUpMenu`): windows of one
+    /// level stack in the order they were last shown.
+    static let level = NSWindow.Level(rawValue: NSWindow.Level.popUpMenu.rawValue + 1)
+
+    /// Close the open menu, if there is one. No fade: a panel move that follows it
+    /// blocks the main thread.
+    public static func close() {
+        menu?.dismiss(animated: false)
+    }
+
+    /// Open a menu at `scr` (screen coordinates) for the window `host`, closing the one
+    /// that is open. The menu goes away with its host: when it moves, changes size,
+    /// closes or loses key.
+    ///
+    /// Every call makes a new `ThemedMenu`. sill decides once per menu, from the
+    /// app's activation policy, whether its panel hides while the app is inactive,
+    /// and facet's policy changes: `.regular` while the tree or an editor has the
+    /// keyboard, `.accessory` otherwise. A menu kept from the first would never
+    /// show in the second.
+    static func open(_ items: [ThemedMenu.MenuItem], title: String,
+                     titleTint: ListTint = .primary,
+                     at scr: NSPoint, in host: NSWindow,
+                     palette: ResolvedPalette, filterable: Bool = false) {
+        close()
+        let m = ThemedMenu(palette: palette)
+        m.density = .comfortable
+        m.level = level
+        m.title = title
+        m.titleTint = titleTint
+        m.showsCheckColumn = true
+        m.highlightLook = .tinted
+        m.highlightsCheckedOnOpen = true
+        m.wrapsHighlight = false
+        m.widthRange = 180...360
+        m.filtersByTyping = filterable
+        m.ownsKeyboard = true
+        m.dismissesFromOtherApps = true
+        m.items = items
+        m.onOpenChange = { open in
+            isOpen = open
+            log.debug("contextMenu \"\(title)\" \(open ? "open, \(items.count) rows" : "closed")")
+        }
+        menu = m
+        m.present(at: host.convertPoint(fromScreen: scr), in: host)
+    }
+
+    // MARK: - Rows
+
+    /// One menu row before sectioning. `section` groups rows under a header ("" =
+    /// no header); `icon` is an `IconResolver` spec (`SF:<name>`, "" = none).
+    /// `checked` marks the current value. `run` fires on pick, once the menu has
+    /// closed.
+    struct Entry {
         let label: String
         let icon: String
         let section: String
         var checked: Bool = false
-        /// Explicit tint override (e.g. destructive Close → `error`).
-        /// `nil` = take the section default (item 10: layout→primary,
-        /// tag→secondary, else neutral).
-        var tint: NSColor? = nil
+        /// Instead of the section's colour (the destructive Close: `.error`).
+        var tint: ListTint?
         let run: () -> Void
     }
 
-    /// item 10 colour scheme: layout rows draw in the `primary` accent,
-    /// tag rows in `secondary`; every other section stays neutral (the
-    /// menu's default current/foreground rule). An `Entry.tint` overrides.
-    private static func sectionTint(_ section: String,
-                                    _ palette: ResolvedPalette) -> NSColor? {
+    /// item 10 colour scheme: layout rows in `primary`, tag rows and the rows of a
+    /// header menu's own section (§E) in `secondary`, the others neutral.
+    private static func sectionTint(_ section: String) -> ListTint {
         switch section {
-        case "Layout":  return palette.primary
-        // The section-rename row (header menus, §E) shares the per-window
-        // Tags treatment — `secondary` — so non-layout actions read alike.
-        case "Tags", "Section": return palette.secondary
-        default:        return nil
+        case "Layout":          return .primary
+        case "Tags", "Section": return .secondary
+        default:                return .none
         }
     }
 
-    /// Build a `PopupMenu` payload from grouped `entries` and show it.
-    /// Inserts a section-label row whenever the section name changes (a
-    /// blank section name = a bare row, no header); tracks those rows in
-    /// `headerRows` so the menu draws them dim + skips them in nav. Maps
-    /// the popup's pick index back to the entry's `run`. On the
-    /// `filterable` path the headers are omitted (the filter box replaces
-    /// grouping), so the rows stay a flat, fully-pickable list.
-    private static func present(at scr: NSPoint, header: String,
-                                palette: ResolvedPalette,
-                                filterable: Bool = false,
-                                entries: [Entry]) {
-        var items: [String] = []
-        var icons: [String] = []
-        var tints: [NSColor?] = []
-        var headerRows: Set<Int> = []
-        var checked: Int?
-        var runByIndex: [Int: () -> Void] = [:]
-        var last: String?
+    /// The menu rows of `entries`, a header ahead of each section.
+    static func rows(_ entries: [Entry]) -> [ThemedMenu.MenuItem] {
+        var rows: [ThemedMenu.MenuItem] = []
+        var last = ""
         for e in entries {
-            // Section header whenever the section changes — shown even on the
-            // filterable path now (PopupMenu keeps headers whose group has a
-            // match), so grouped menus stay grouped while filtering.
             if e.section != last, !e.section.isEmpty {
-                headerRows.insert(items.count)
-                items.append(e.section)        // PopupMenu uppercases headers
-                icons.append("")
-                // Tint the section LABEL by its scheme too (TAGS→secondary,
-                // LAYOUT→primary) so tag-related text reads secondary; other
-                // sections fall back to the menu's dim header colour.
-                tints.append(sectionTint(e.section, palette))
+                rows.append(.header(e.section, id: "header:\(rows.count)")
+                    .tinted(sectionTint(e.section)))
             }
             last = e.section
-            if e.checked { checked = items.count }
-            runByIndex[items.count] = e.run
-            items.append(e.label)
-            icons.append(e.icon)
-            tints.append(e.tint ?? sectionTint(e.section, palette))
+            rows.append(ThemedMenu.MenuItem(
+                id: "row:\(rows.count)", title: e.label,
+                icon: IconResolver.menuIcon(e.icon),
+                isChecked: e.checked, action: e.run)
+                .tinted(e.tint ?? sectionTint(e.section)))
         }
-        PopupMenu.shared.show(at: scr,
-                              header: header,
-                              items: items,
-                              checkedIndex: checked,
-                              palette: palette,
-                              filterable: filterable,
-                              headerRows: headerRows,
-                              icons: icons,
-                              rowTints: tints) { i in
-            runByIndex[i]?()
-        }
+        return rows
     }
+
+    // MARK: - Menus
 
     /// Layout-engine picker for a workspace header. `ws` is the 0-based
     /// workspace index; `workspaces` the view's current snapshot (for the
     /// checkmark on the active mode). `header` is the §D `index (label)`
-    /// caption composed by the caller (display ≠ `ws + 1` once lenses shift
-    /// the section's tree position).
+    /// caption composed by the caller.
     public static func showLayout(
         at scr: NSPoint,
+        in host: NSWindow,
         backend: any WindowBackend,
         workspaceIndex ws: Int,
         workspaces: [Workspace],
@@ -114,24 +132,29 @@ public enum ViewContextMenu {
         filterable: Bool = false,
         onRename: (() -> Void)? = nil
     ) {
-        let modes = backend.layoutModes
-        let cur = workspaces.first { $0.index == ws }?.layoutMode
-        // §E: SECTION ▸ Rename above LAYOUT ▸ … (settled item #1). `present()`
-        // inserts the dim group header when the section name changes, so the
-        // single Rename row gets its own "SECTION" caption.
+        let entries = layoutEntries(
+            modes: backend.layoutModes,
+            current: workspaces.first { $0.index == ws }?.layoutMode,
+            onRename: onRename) { mode in
+                cliQueue.async { backend.setLayoutMode(workspaceIndex: ws, mode: mode) }
+            }
+        open(rows(entries), title: header, at: scr, in: host,
+             palette: palette, filterable: filterable)
+    }
+
+    /// §E: SECTION ▸ Rename above LAYOUT ▸ … (settled item #1).
+    static func layoutEntries(modes: [String], current: String?,
+                              onRename: (() -> Void)?,
+                              pick: @escaping (String) -> Void) -> [Entry] {
         var entries: [Entry] = []
         if let onRename {
             entries.append(Entry(label: "Rename", icon: "SF:pencil",
                                  section: "Section", run: onRename))
         }
-        entries += modes.map { mode in
+        return entries + modes.map { mode in
             Entry(label: mode, icon: layoutModeIcon(mode),
-                  section: "Layout", checked: mode == cur) {
-                cliQueue.async { backend.setLayoutMode(workspaceIndex: ws, mode: mode) }
-            }
+                  section: "Layout", checked: mode == current) { pick(mode) }
         }
-        present(at: scr, header: header, palette: palette,
-                filterable: filterable, entries: entries)
     }
 
     /// Rename-only header menu for an isolate desktop's synthesized sections
@@ -141,14 +164,14 @@ public enum ViewContextMenu {
     /// puts above its LAYOUT group). `header` is the §D `index (label)` caption.
     public static func showSectionRenameMenu(
         at scr: NSPoint,
+        in host: NSWindow,
         header: String,
         palette: ResolvedPalette,
         filterable: Bool = false,
         onRename: @escaping () -> Void,
         onEditMatch: (() -> Void)? = nil
     ) {
-        // §E: SECTION ▸ Rename, identical shape to the layout pickers' rename
-        // row (`present()` gives the single row its own dim "SECTION" caption).
+        // §E: SECTION ▸ Rename, as in the layout picker.
         var entries: [Entry] = [
             Entry(label: "Rename", icon: "SF:pencil",
                   section: "Section", run: onRename),
@@ -162,8 +185,8 @@ public enum ViewContextMenu {
                                  icon: "SF:line.3.horizontal.decrease.circle",
                                  section: "Section", run: onEditMatch))
         }
-        present(at: scr, header: header, palette: palette,
-                filterable: filterable, entries: entries)
+        open(rows(entries), title: header, at: scr, in: host,
+             palette: palette, filterable: filterable)
     }
 
     /// Panel-level menu for the pinned "Desktop N" band — the third
@@ -175,6 +198,7 @@ public enum ViewContextMenu {
     /// both hold (contrast a window-row click, which must NOT grab key).
     public static func showDesktop(
         at scr: NSPoint,
+        in host: NSWindow,
         palette: ResolvedPalette,
         ordinal: Int? = nil,
         onSearch: @escaping () -> Void
@@ -186,7 +210,24 @@ public enum ViewContextMenu {
         // Title carries the mac-desktop number (matching the pinned
         // "Desktop N" band the menu pops from); bare "Desktop" if unknown.
         let header = ordinal.map { "Desktop \($0)" } ?? "Desktop"
-        present(at: scr, header: header, palette: palette, entries: entries)
+        open(rows(entries), title: header, at: scr, in: host, palette: palette)
+    }
+
+    /// The tag editor's menu for the tag `name` (manage mode): Rename / Delete.
+    static func showTag(
+        at scr: NSPoint,
+        in host: NSWindow,
+        name: String,
+        palette: ResolvedPalette,
+        onRename: @escaping () -> Void,
+        onDelete: @escaping () -> Void
+    ) {
+        let entries = [
+            Entry(label: "Rename", icon: "", section: "", tint: .secondary, run: onRename),
+            Entry(label: "Delete", icon: "", section: "", tint: .secondary, run: onDelete),
+        ]
+        open(rows(entries), title: "#\(name)", titleTint: .secondary,
+             at: scr, in: host, palette: palette)
     }
 
     /// Window-ops menu for a window (close / float / master / stack /
@@ -195,6 +236,7 @@ public enum ViewContextMenu {
     /// controller's `runWindowOps` (close goes straight to the backend).
     public static func showWindow(
         at scr: NSPoint,
+        in host: NSWindow,
         backend: any WindowBackend,
         workspaceIndex ws: Int,
         workspaces: [Workspace],
@@ -214,43 +256,43 @@ public enum ViewContextMenu {
         let isSticky = win?.isSticky ?? false
         // Non-floating tiled members — what stack cycling rotates over.
         let windowCount = wsModel?.windows.filter { !$0.isFloating }.count ?? 0
-        let menu = backend.windowMenu(mode: mode, floating: floating,
-                                      isMaster: isMaster,
-                                      windowCount: windowCount,
-                                      isSticky: isSticky)
-        // Each backend item carries its own icon + section. Order the menu
-        // LAYOUT → TAG → ACTION (item 12): tiling ops first, the per-window
-        // Tag in the middle, then the window-state / destructive actions.
-        func makeEntry(_ item: WindowMenuItem) -> Entry {
-            // Close is destructive → `error` (red) accent (item 10: the
-            // Action section is otherwise neutral, so the danger reads).
-            Entry(label: item.label, icon: item.icon, section: item.section,
-                  tint: item.isClose ? palette.error : nil) {
-                if item.isClose {
-                    cliQueue.async { backend.closeWindow(id) }
-                } else {
-                    let window = Window(id: id, pid: pid, appName: "",
-                                        title: title, isFocused: false,
-                                        isFloating: floating, frame: nil)
-                    runOps(item.ops, window, ws)
-                }
+        let items = backend.windowMenu(mode: mode, floating: floating,
+                                       isMaster: isMaster,
+                                       windowCount: windowCount,
+                                       isSticky: isSticky)
+        // Open the tag panel at the SAME anchor the menu used (`scr` = level with
+        // the row, the `m` height), not beside the tree top.
+        let entries = windowEntries(
+            items, onTag: onEditTags.map { edit in { edit(pid, id, title, scr) } }
+        ) { item in
+            if item.isClose {
+                cliQueue.async { backend.closeWindow(id) }
+            } else {
+                let window = Window(id: id, pid: pid, appName: "",
+                                    title: title, isFocused: false,
+                                    isFloating: floating, frame: nil)
+                runOps(item.ops, window, ws)
             }
         }
-        var entries = menu.filter { $0.section == "Layout" }.map(makeEntry)
-        // Per-window tag editing (R10): a single "Tag…" item opens the tag
-        // checklist panel (add / remove / create a tag ON this window). This
-        // replaces the pivot-era "Add to <lens>" — which only applied an isolate desktop's
-        // apply-set, conflating tags with lens membership. Its own "Tags"
-        // section (→ secondary tint). Grid / rail pass nil → no item appears.
-        if let onEditTags {
-            // Open the tag panel at the SAME anchor the menu used (`scr` =
-            // level with the row, the `m` height), not beside the tree top.
-            entries.append(Entry(label: "Tag", icon: "SF:tag", section: "Tags") {
-                onEditTags(pid, id, title, scr)
-            })
+        open(rows(entries), title: "Window", at: scr, in: host,
+             palette: palette, filterable: filterable)
+    }
+
+    /// The backend's items, each with its own icon and section, ordered LAYOUT →
+    /// TAGS → ACTION (item 12): tiling ops first, then the window's tags, then its
+    /// state and the destructive ops. `onTag` opens the tag editor on the window
+    /// (R10); the grid and the rail have none, so no `Tag` row. Close is `error`,
+    /// the one row of its section with a colour (item 10).
+    static func windowEntries(_ items: [WindowMenuItem],
+                              onTag: (() -> Void)?,
+                              pick: @escaping (WindowMenuItem) -> Void) -> [Entry] {
+        func entry(_ item: WindowMenuItem) -> Entry {
+            Entry(label: item.label, icon: item.icon, section: item.section,
+                  tint: item.isClose ? .error : nil) { pick(item) }
         }
-        entries += menu.filter { $0.section != "Layout" }.map(makeEntry)
-        present(at: scr, header: "Window", palette: palette,
-                filterable: filterable, entries: entries)
+        let tag = onTag.map { Entry(label: "Tag", icon: "SF:tag", section: "Tags", run: $0) }
+        return items.filter { $0.section == "Layout" }.map(entry)
+            + [tag].compactMap { $0 }
+            + items.filter { $0.section != "Layout" }.map(entry)
     }
 }

@@ -79,10 +79,9 @@ extension Controller {
         let ctrl = e.modifierFlags.contains(.control)
         let shift = e.modifierFlags.contains(.shift)
 
-        // A Space-opened context menu is up: let its own monitor
-        // handle keys (Esc closes, mouse picks). Don't run nav /
-        // exit-active here.
-        if PopupMenu.shared.isOpen { return false }
+        // A context menu is up: its keys are its own monitor's. Don't run nav
+        // or the search field's keys here.
+        if ViewContextMenu.isOpen { return false }
 
         // -- Type-to-filter sub-mode --
         // Nav/commit keys consumed here; everything else returns
@@ -359,7 +358,7 @@ extension Controller {
             // clicked header's height.
             if let ws = sec.sourceWorkspaceIndex {
                 ViewContextMenu.showLayout(
-                    at: scr, backend: backend, workspaceIndex: ws,
+                    at: scr, in: panelHost.panel, backend: backend, workspaceIndex: ws,
                     workspaces: lastWorkspaces, header: caption,
                     palette: palette, filterable: filterable,
                     onRename: { [weak self] in
@@ -370,7 +369,7 @@ extension Controller {
                 // the `[desktop.N]` TABLE, not on a section, so the matched
                 // section has no layout of its own to pick.
                 ViewContextMenu.showSectionRenameMenu(
-                    at: scr, header: caption,
+                    at: scr, in: panelHost.panel, header: caption,
                     palette: palette, filterable: filterable,
                     onRename: { [weak self] in
                         self?.beginSectionRename(sec, caption: caption, at: scr)
@@ -400,7 +399,7 @@ extension Controller {
                   }
                 : nil
             ViewContextMenu.showWindow(
-                at: scr, backend: backend, workspaceIndex: i,
+                at: scr, in: panelHost.panel, backend: backend, workspaceIndex: i,
                 workspaces: lastWorkspaces, pid: pid, windowID: wid,
                 title: row.secondary ?? row.primary,
                 palette: palette, filterable: filterable,
@@ -566,6 +565,7 @@ extension Controller {
         log.debug("desktopMenu at (\(Int(scr.x)),\(Int(scr.y)))")
         ViewContextMenu.showDesktop(
             at: scr,
+            in: panelHost.panel,
             palette: treePaletteBox.pal,
             ordinal: panelHost.chrome.ordinal,
             onSearch: { [weak self] in self?.enterSearchFromMenu() })

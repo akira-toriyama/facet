@@ -286,16 +286,15 @@ final class PanelHost: NSObject {
     /// here, mirroring each monitor's semantics: TagEdit defers wholly to an open
     /// menu; Rename cancels on any outside click.
     private func dismissTransients() {
-        if PopupMenu.shared.isOpen { PopupMenu.shared.close() } else { TagEditPanel.shared.close() }
+        if ViewContextMenu.isOpen { ViewContextMenu.close() } else { TagEditPanel.shared.close() }
         SectionRenamePanel.shared.close()
     }
 
     /// Open a context menu for a right-click that a local monitor saw, once every
-    /// other monitor has seen it too. An open menu or editor closes itself in a
-    /// monitor of its own, and AppKit runs local monitors in no fixed order (it
-    /// changed between 40 runs of one program, 2026-12-23). A menu opened at once
-    /// can be closed by the monitor of the one before, and it keeps the tag editor
-    /// up (seen in the capsule VM).
+    /// other monitor has seen it too. An open editor closes itself in a monitor of
+    /// its own, and AppKit runs local monitors in no fixed order (it changed between
+    /// 40 runs of one program, 2026-12-23). A menu opened at once keeps the tag
+    /// editor up, which takes the menu for its own (seen in the capsule VM).
     private func openMenu(_ open: @escaping @MainActor (PanelHost) -> Void) {
         DispatchQueue.main.async { [weak self] in
             if let self { open(self) }

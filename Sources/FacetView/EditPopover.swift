@@ -42,10 +42,10 @@ final class EditPopover {
     private var pointerTrace: Any?
 
     /// Build the shell around `content` (which fixes its own width), its
-    /// top-left at the popup placement for `anchor` (flipped up at the screen
-    /// bottom). `outsideClickCloses` is consulted on every outside click:
-    /// false keeps the panel (a child menu of the panel is up and owns the
-    /// click).
+    /// top-left where a context menu opened at `anchor` would have its own
+    /// (sill's `popupFrame`: flipped up or left where it would leave the
+    /// screen). `outsideClickCloses` is consulted on every outside click: false
+    /// keeps the panel (a child menu of the panel is up and owns the click).
     init<Content: View>(content: Content, anchor: NSPoint,
                         outsideClickCloses: @escaping @MainActor @Sendable () -> Bool,
                         onOutsideClick: @escaping @MainActor @Sendable () -> Void) {
@@ -61,8 +61,7 @@ final class EditPopover {
                                              height: CGFloat.greatestFiniteMagnitude))
         let size = NSSize(width: max(fit.width, 1), height: max(fit.height, 1))
         panel.contentViewController = hc
-        panel.setFrame(NSRect(origin: placePopupOrigin(anchor: anchor, size: size), size: size),
-                       display: false)
+        panel.setFrame(popupFrame(at: anchor, size: size), display: false)
         // Lay out now so the SwiftUI field exists (its handle attaches) before show.
         hc.view.layoutSubtreeIfNeeded()
 
@@ -91,11 +90,7 @@ final class EditPopover {
     /// The content's laid-out height changed: resize with the top edge pinned.
     func contentHeightChanged(_ height: CGFloat) {
         guard height > 0, abs(height - panel.frame.height) > 0.5 else { return }
-        var f = panel.frame
-        let top = f.maxY
-        f.size.height = height
-        f.origin.y = clampTopPinnedY(top: top, height: height)
-        panel.setFrame(f, display: true)
+        panel.setFrame(popupFrame(resizing: panel.frame, toHeight: height), display: true)
         panel.invalidateShadow()
     }
 

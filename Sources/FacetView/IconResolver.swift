@@ -1,19 +1,8 @@
-// Icon-spec → NSImage resolver for facet's hand-drawn views (context
-// menus, the tree's badge column, search fields). The convention is
-// borrowed from sibling `wand`'s `IconResolver` (its tome panel +
-// cast cards) so the same `SF:<name>` spelling works across the family;
-// facet only needs the SF-Symbol + text/emoji subset (no app: / favicon:
-// / icon-set forms wand carries for its launcher).
+// Icon spec → `NSImage`. Menu rows name their icon as `SF:<name>`, the spelling
+// sibling `wand` uses, so the backend can say which icon an item has without
+// AppKit. Every other glyph in facet is one of sill's Phosphor icons, by slug.
 //
-// WHY BAKE THE TINT IN: facet draws these images directly with
-// `NSImage.draw(in:)` inside custom `NSView.draw(_:)` methods (PopupMenu),
-// NOT through an `NSImageView` / `NSMenuItem`. AppKit's
-// auto-tint of *template* images only happens on the latter path, so a
-// template symbol drawn straight would render with whatever the focus
-// context's colour is (often near-black, invisible on a dark card). We
-// therefore apply the colour via `paletteColors`, which renders the glyph
-// as coloured raster pixels that survive a bare `draw(in:)`. (Same trick
-// wand uses for its cast-HUD `NSTextAttachment` icons.)
+// All of them are TEMPLATE images: sill's parts colour them at draw time.
 
 import AppKit
 import FacetCore
@@ -22,125 +11,45 @@ import ThemeKit
 @MainActor
 public enum IconResolver {
 
-    /// Baseline (font-size 13) icon edge in points. Sized a touch above
-    /// the 13pt menu text so an SF Symbol reads clearly beside the label.
-    /// Paired with `.large` symbol scale (the resolve default) so
-    /// whitespace-heavy glyphs (gear / folder / macwindow) optically fill
-    /// their box and match tight ones (crown / pin) rather than reading
-    /// small — the same calibration wand's tome uses.
-    public static let baselinePt: CGFloat = 16
+    /// The side of a menu icon's canvas, and the size its symbol is drawn at.
+    /// sill scales the canvas into the row's icon box.
+    private static let menuCanvas: CGFloat = 26
+    private static let menuSymbolPt: CGFloat = 16
 
-    /// Scale `baselinePt` to a caller's live font size so the icon column
-    /// grows with the row (the tree's badge font vs the menu font differ).
-    public static func pt(forFontSize fontSize: CGFloat) -> CGFloat {
-        (baselinePt * fontSize / 13.0).rounded()
-    }
-
-    /// Resolve `spec` to a tinted `NSImage`, or `nil` to draw no icon.
-    /// Recognised forms:
-    ///   - `""` (empty) — no icon
-    ///   - `"SF:<name>"` — SF Symbol (macOS 11+), tinted to `color`
-    ///   - anything else — drawn as a centred text / emoji glyph (1–2
-    ///     chars typical), tinted to `color`
-    /// An unknown SF Symbol name logs once (visible in `/tmp/facet.log`)
-    /// and collapses to no icon rather than a fallback box, so a typo is
-    /// caught without a placeholder cluttering the row.
-    public static func resolve(_ spec: String,
-                               pointSize pt: CGFloat,
-                               color: NSColor,
-                               weight: NSFont.Weight = .medium,
-                               scale: NSImage.SymbolScale = .large) -> NSImage? {
+    /// The menu icon `spec` names, or nil for "" (no icon). An unknown name is
+    /// logged and gives no icon.
+    ///
+    /// The symbol is centred on a square canvas, because sill fits an image to the
+    /// icon box: a bare `minus` or `xmark` would grow to the width of the widest
+    /// symbol beside it.
+    static func menuIcon(_ spec: String) -> NSImage? {
         guard !spec.isEmpty else { return nil }
-        if spec.hasPrefix("SF:") {
-            let name = String(spec.dropFirst(3))
-            let cfg = NSImage.SymbolConfiguration(
-                pointSize: pt, weight: weight, scale: scale)
-                .applying(NSImage.SymbolConfiguration(paletteColors: [color]))
-            guard let img = NSImage(systemSymbolName: name,
-                                    accessibilityDescription: nil)?
-                .withSymbolConfiguration(cfg) else {
-                log.line("icon-resolver: unknown SF Symbol \"\(name)\" "
-                         + "— drawing no icon")
-                return nil
-            }
-            return img
+        let name = spec.hasPrefix("SF:") ? String(spec.dropFirst(3)) : ""
+        let look = NSImage.SymbolConfiguration(pointSize: menuSymbolPt, weight: .medium, scale: .large)
+        guard let symbol = NSImage(systemSymbolName: name, accessibilityDescription: nil)?
+            .withSymbolConfiguration(look) else {
+            log.line("icon-resolver: \"\(spec)\" names no SF Symbol — drawing no icon")
+            return nil
         }
-        return textIcon(spec, pointSize: pt, color: color)
+        return centred(symbol, side: menuCanvas)
     }
 
-    /// Convenience: resolve at a font size (uses `pt(forFontSize:)`).
-    public static func resolve(_ spec: String,
-                               fontSize: CGFloat,
-                               color: NSColor,
-                               weight: NSFont.Weight = .medium,
-                               scale: NSImage.SymbolScale = .large) -> NSImage? {
-        resolve(spec, pointSize: pt(forFontSize: fontSize),
-                color: color, weight: weight, scale: scale)
-    }
-
-    /// Render `text` (an emoji or 1–2 glyph fallback) centred in a `pt`²
-    /// box, tinted to `color`. Used only when the spec isn't an `SF:`
-    /// symbol — facet's specs are almost all SF Symbols, so this is the
-    /// rare path.
-    private static func textIcon(_ text: String,
-                                 pointSize pt: CGFloat,
-                                 color: NSColor) -> NSImage? {
-        let attrs: [NSAttributedString.Key: Any] = [
-            .font: NSFont.systemFont(ofSize: pt * 0.9),
-            .foregroundColor: color,
-        ]
-        let attributed = NSAttributedString(string: text, attributes: attrs)
-        let measured = attributed.size()
-        guard measured.width > 0, measured.height > 0 else { return nil }
-        let size = NSSize(width: pt, height: pt)
-        let img = NSImage(size: size)
-        img.lockFocus()
-        attributed.draw(at: NSPoint(
-            x: (size.width - measured.width) / 2,
-            y: (size.height - measured.height) / 2))
-        img.unlockFocus()
-        return img
-    }
-}
-
-extension IconResolver {
-    /// facet `SF:<name>` → sill Phosphor slug. Tree-scope glyphs only
-    /// (row badges, section-header, layout-mode badge); context-menu specs
-    /// keep resolving via `resolve(_:)` (F2). Unknown → nil (logged by caller).
-    public static func phosphorSlug(forSF sf: String) -> String? {
-        switch sf {
-        case "magnifyingglass": return "magnifying-glass"
-        case "pencil": return "pencil"
-        case "tag": return "tag"
-        case "line.3.horizontal.decrease.circle": return "funnel"
-        case "crown": return "crown"
-        case "macwindow": return "app-window"
-        case "eye.slash": return "eye-slash"
-        case "chevron.down": return "caret-down"
-        case "chevron.up": return "caret-up"
-        case "plus": return "plus"
-        case "minus": return "minus"
-        case "xmark": return "x"
-        case "square.stack": return "stack"
-        case "square.grid.2x2": return "squares-four"
-        case "archivebox": return "archive"            // GAP-A (sill-B)
-        case "pin": return "push-pin"                  // GAP-A
-        case "pin.slash": return "push-pin-slash"      // GAP-A
-        case "tray": return "tray"                     // GAP-A
-        case "arrow.left.and.right": return "arrows-left-right"  // GAP-A
-        case "square.split.bottomrightquarter": return "spiral"  // upstream
-        case "square.split.2x2": return "bsp"                     // custom (sill-B)
-        case "rectangle.lefthalf.filled": return "master-left"   // custom
-        case "rectangle.righthalf.filled": return "master-right" // custom
-        case "rectangle.tophalf.filled": return "master-top"     // custom
-        case "rectangle.bottomhalf.filled": return "master-bottom" // custom
-        case "rectangle.center.inset.filled": return "master-center" // custom
-        default: return nil
+    /// `symbol` in the middle of a square canvas, made smaller if it does not fit.
+    /// `nonisolated`, so the drawing handler has no actor: nothing says which thread
+    /// asks an `NSImage` to draw.
+    private nonisolated static func centred(_ symbol: NSImage, side: CGFloat) -> NSImage {
+        let fit = min(1, side / max(symbol.size.width, symbol.size.height))
+        let size = NSSize(width: symbol.size.width * fit, height: symbol.size.height * fit)
+        let icon = NSImage(size: NSSize(width: side, height: side), flipped: false) { canvas in
+            symbol.draw(in: NSRect(x: canvas.midX - size.width / 2, y: canvas.midY - size.height / 2,
+                                   width: size.width, height: size.height))
+            return true
         }
+        icon.isTemplate = true
+        return icon
     }
 
-    /// A template (currentColor) Phosphor NSImage from sill, for SwiftUI
-    /// `Image(nsImage:).renderingMode(.template).foregroundStyle(...)`.
+    /// One of sill's Phosphor icons, by slug.
     public static func phosphorImage(_ slug: String, pt: CGFloat) -> NSImage? {
         ThemeKit.phosphorImage(slug, pt: pt)
     }

@@ -157,12 +157,12 @@ extension Controller {
         // The shared overview verbs (Esc / Return / Space / Tab / 'm') + the
         // grid's 2-D arrow nav — ALL consumed here (the tree invariant: sill
         // must never double-handle a key or engage its focus ring). The
-        // PopupMenu-open guard passes events through to the menu's monitor.
+        // open-menu guard passes events through to the menu's monitor.
         gridKbMonitor = NSEvent.addLocalMonitorForEvents(
             matching: .keyDown
         ) { [weak self] e in
             guard let self, let vm = self.gridVM else { return e }
-            if PopupMenu.shared.isOpen { return e }
+            if ViewContextMenu.isOpen { return e }
             let shift = e.modifierFlags.contains(.shift)
             switch e.keyCode {
             case 53:     vm.kbEscape();                     return nil
@@ -182,8 +182,8 @@ extension Controller {
         gridMouseMonitor = installOverviewMouseMonitor(.grid)
     }
 
-    // MARK: - Context menus (③ — the SAME shared PopupMenu the tree shows;
-    // the host catches what SwiftUI cannot)
+    // MARK: - Context menus (③ — the SAME menus the tree shows; the
+    // host catches what SwiftUI cannot)
 
     /// Right-click: WS header → layout-engine picker; window thumb →
     /// window-ops menu.
@@ -193,7 +193,7 @@ extension Controller {
         let p = host.convert(e.locationInWindow, from: nil)
         let scr = win.convertPoint(toScreen: e.locationInWindow)
         if let cell = vm.headerCellAt(point: p) {
-            ViewContextMenu.showLayout(at: scr, backend: backend,
+            ViewContextMenu.showLayout(at: scr, in: win, backend: backend,
                                        workspaceIndex: cell.wsIndex,
                                        workspaces: lastWorkspaces,
                                        header: cell.caption,
@@ -202,7 +202,7 @@ extension Controller {
         }
         if let (cell, thumb, _) = vm.thumbAt(point: p) {
             ViewContextMenu.showWindow(
-                at: scr, backend: backend,
+                at: scr, in: win, backend: backend,
                 workspaceIndex: cell.wsIndex,
                 workspaces: lastWorkspaces, pid: thumb.pid, windowID: thumb.id,
                 title: "", palette: gridPaletteBox.pal
@@ -224,7 +224,7 @@ extension Controller {
         }
         if vm.kbWindowIdx == -1 {
             guard let hr = vm.headerFrames[cell.id] else { return }
-            ViewContextMenu.showLayout(at: screenPt(hr), backend: backend,
+            ViewContextMenu.showLayout(at: screenPt(hr), in: win, backend: backend,
                                        workspaceIndex: cell.wsIndex,
                                        workspaces: lastWorkspaces,
                                        header: cell.caption,
@@ -233,7 +233,7 @@ extension Controller {
                   let tr = vm.thumbAbsRect(cellID: s.cell.id,
                                            thumbIndex: s.thumbIndex) {
             ViewContextMenu.showWindow(
-                at: screenPt(tr), backend: backend,
+                at: screenPt(tr), in: win, backend: backend,
                 workspaceIndex: s.cell.wsIndex,
                 workspaces: lastWorkspaces, pid: s.thumb.pid,
                 windowID: s.thumb.id, title: "", palette: gridPaletteBox.pal

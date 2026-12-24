@@ -23,28 +23,23 @@ extension Controller {
 
     /// Install the overview's mouse monitor: `pointerBusy` across any press in
     /// the overlay, and the right-click catch for the shared context menus
-    /// SwiftUI cannot raise. What each event does is the pure
-    /// `overviewPointerAction`; this only carries it out. One body for the
-    /// grid and the rail, because the release-before-the-menu-guard order once
-    /// reached the rail only and the grid latched (t-67hz ①).
+    /// SwiftUI cannot raise. One body for the grid and the rail, so a fix can
+    /// never land in one only.
+    ///
+    /// None of it asks whether a menu is open. The menu closes itself on these
+    /// clicks in a monitor of its own, and AppKit runs local monitors in no fixed
+    /// order, so the answer would differ from run to run; and a release that is
+    /// skipped for a menu leaves `pointerBusy` latched (t-67hz ①).
     func installOverviewMouseMonitor(_ surface: OverviewSurface) -> Any? {
         NSEvent.addLocalMonitorForEvents(
             matching: [.leftMouseDown, .leftMouseUp, .rightMouseDown]
         ) { [weak self] e in
             guard let self, let parts = self.overviewPointerParts(surface),
                   e.window === parts.panel else { return e }
-            let event: OverviewPointerEvent
             switch e.type {
-            case .leftMouseDown: event = .leftDown
-            case .leftMouseUp:   event = .leftUp
-            case .rightMouseDown: event = .rightDown
-            default: return e
-            }
-            switch overviewPointerAction(for: event,
-                                         menuOpen: PopupMenu.shared.isOpen) {
-            case .press:
+            case .leftMouseDown:
                 parts.vm.pointerBusy = true
-            case .release:
+            case .leftMouseUp:
                 // After SwiftUI finishes this turn's gesture handling, so the
                 // flush can't reshuffle cells under the drop; re-read the
                 // surface, since the overlay may have closed in between.
@@ -55,13 +50,16 @@ extension Controller {
                     vm.pointerBusy = false
                 }
                 NSCursor.arrow.set()      // a drag left it a closed hand
-            case .contextMenu:
+            case .rightMouseDown:
+                // This consumes the click, which may be all the open menu gets to
+                // see of it, and a right-click on a blank spot opens no other.
+                ViewContextMenu.close()
                 switch surface {
                 case .grid: self.gridRightClick(e)
                 case .rail: self.railRightClick(e)
                 }
                 return nil
-            case .pass:
+            default:
                 break
             }
             return e
