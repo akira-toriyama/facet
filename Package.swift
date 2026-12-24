@@ -103,6 +103,10 @@ let package = Package(
         //          config.toml in one go, and the rule `refused`, sill#286),
         //          Palette (`themeNameHint`), ThemeKit, ThemeKitUI
         //   13.1.0 (minor) ThemeKitUI: list rows, the overlay shell
+        //   13.2.0 (minor) ThemeKitUI: what `ThemedMenu` needed to be facet's
+        //          context menu (sill#292, t-5yt5); ConfigSchema: a report says
+        //          what is used instead, and names defined twice are reported
+        //          (sill#294); Effects
         // So there is no module facet can assume is insulated, and
         // ThemeKitUI is the highest-traffic one: the last two pin bumps
         // (#458 → 8.8.1, #462 → 8.8.2) both shipped to fix a ThemeKitUI
@@ -113,7 +117,7 @@ let package = Package(
         // For local, atomic sill↔facet editing, temporarily swap this for
         // `.package(path: "../sill")`.
         .package(url: "https://github.com/akira-toriyama/sill.git",
-                 .upToNextMinor(from: "13.1.0")),
+                 .upToNextMinor(from: "13.2.0")),
         // swift-toml-edit — the family's ONE TOML implementation. It was
         // sill's in-tree `Toml` until sill 0.11.0 moved it into its own repo;
         // FacetCore takes `Toml` (pure, Foundation-only) from here now. The

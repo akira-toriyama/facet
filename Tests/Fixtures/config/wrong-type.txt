@@ -1,61 +1,61 @@
-error: theme.name (config.toml:4:8): expected string
-error: theme.color-cycle-ms (config.toml:5:18): expected integer
-error: window.raise-on-open (config.toml:8:17): expected string
-error: grid.cols (config.toml:11:8): expected integer
-error: grid.label-position (config.toml:12:18): expected string
-error: grid.thumbnail-refresh-seconds (config.toml:13:29): expected integer
-error: grid.theme (config.toml:14:9): expected string
-error: rail.edge (config.toml:17:8): expected string
-error: rail.cells (config.toml:18:9): expected integer
-error: rail.strip (config.toml:19:9): expected integer
-error: rail.theme (config.toml:20:9): expected string
-error: tree.preview-mode (config.toml:23:16): expected string
-error: tree.theme (config.toml:24:9): expected string
-error: tree.pos-x (config.toml:25:9): expected integer
-error: tree.pos-y (config.toml:26:9): expected integer
-error: tree.width (config.toml:27:9): expected integer
-error: tree.height (config.toml:28:10): expected integer
-error: tree.line-pets (config.toml:29:13): expected array of strings
-error: tree.pet-scale (config.toml:30:13): expected number
-error: tree.pet-lap-seconds (config.toml:31:19): expected number
-error: layout.default (config.toml:34:11): expected string
-error: layout.inner-gap (config.toml:35:13): expected integer
-error: layout.outer-gap (config.toml:36:13): expected integer
-error: layout.outer-gap-top (config.toml:37:17): expected integer
-error: layout.outer-gap-bottom (config.toml:38:20): expected integer
-error: layout.outer-gap-left (config.toml:39:18): expected integer
-error: layout.outer-gap-right (config.toml:40:19): expected integer
-error: layout.smart-gaps (config.toml:41:14): expected boolean
-error: animation.enabled (config.toml:44:11): expected boolean
-error: animation.duration-ms (config.toml:45:15): expected integer
-error: animation.curve (config.toml:46:9): expected string
-error: animation.event-driven (config.toml:47:16): expected boolean
-error: border.effect (config.toml:50:10): expected string
-error: border.glow (config.toml:51:8): expected boolean
-error: border.width (config.toml:52:9): expected number
-error: border.color-cycle-ms (config.toml:53:18): expected integer
-error: border.min-width (config.toml:54:13): expected number
-error: border.max-width (config.toml:55:13): expected number
-error: config.export-path (config.toml:58:15): expected string
-error: config.auto-promote (config.toml:59:16): expected boolean
-error: tags.defined[1] (config.toml:62:11): expected string
-error: alias.web (config.toml:65:7): expected string
-error: exclude[0].app (config.toml:68:7): expected string
-error: exclude[1].max-width (config.toml:72:13): expected integer
-error: exclude[1].action (config.toml:73:10): expected string
+error: theme.name (config.toml:4:8): expected string, so the default is used
+error: theme.color-cycle-ms (config.toml:5:18): expected integer, so it is ignored
+error: window.raise-on-open (config.toml:8:17): expected string, so the default is used
+error: grid.cols (config.toml:11:8): expected integer, so the default is used
+error: grid.label-position (config.toml:12:18): expected string, so the default is used
+error: grid.thumbnail-refresh-seconds (config.toml:13:29): expected integer, so the default is used
+error: grid.theme (config.toml:14:9): expected string, so the default is used
+error: rail.edge (config.toml:17:8): expected string, so the default is used
+error: rail.cells (config.toml:18:9): expected integer, so the default is used
+error: rail.strip (config.toml:19:9): expected integer, so the default is used
+error: rail.theme (config.toml:20:9): expected string, so the default is used
+error: tree.preview-mode (config.toml:23:16): expected string, so the default is used
+error: tree.theme (config.toml:24:9): expected string, so the default is used
+error: tree.pos-x (config.toml:25:9): expected integer, so it is ignored
+error: tree.pos-y (config.toml:26:9): expected integer, so it is ignored
+error: tree.width (config.toml:27:9): expected integer, so it is ignored
+error: tree.height (config.toml:28:10): expected integer, so it is ignored
+error: tree.line-pets (config.toml:29:13): expected array of strings, so the default is used
+error: tree.pet-scale (config.toml:30:13): expected number, so the default is used
+error: tree.pet-lap-seconds (config.toml:31:19): expected number, so the default is used
+error: layout.default (config.toml:34:11): expected string, so the default is used
+error: layout.inner-gap (config.toml:35:13): expected integer, so the default is used
+error: layout.outer-gap (config.toml:36:13): expected integer, so the default is used
+error: layout.outer-gap-top (config.toml:37:17): expected integer, so it is ignored
+error: layout.outer-gap-bottom (config.toml:38:20): expected integer, so it is ignored
+error: layout.outer-gap-left (config.toml:39:18): expected integer, so it is ignored
+error: layout.outer-gap-right (config.toml:40:19): expected integer, so it is ignored
+error: layout.smart-gaps (config.toml:41:14): expected boolean, so the default is used
+error: animation.enabled (config.toml:44:11): expected boolean, so the default is used
+error: animation.duration-ms (config.toml:45:15): expected integer, so it is ignored
+error: animation.curve (config.toml:46:9): expected string, so the default is used
+error: animation.event-driven (config.toml:47:16): expected boolean, so the default is used
+error: border.effect (config.toml:50:10): expected string, so the default is used
+error: border.glow (config.toml:51:8): expected boolean, so the default is used
+error: border.width (config.toml:52:9): expected number, so the default is used
+error: border.color-cycle-ms (config.toml:53:18): expected integer, so it is ignored
+error: border.min-width (config.toml:54:13): expected number, so it is ignored
+error: border.max-width (config.toml:55:13): expected number, so it is ignored
+error: config.export-path (config.toml:58:15): expected string, so it is ignored
+error: config.auto-promote (config.toml:59:16): expected boolean, so the default is used
+error: tags.defined[1] (config.toml:62:11): expected string, so it is ignored
+error: alias.web (config.toml:65:7): expected string, so it is ignored
+error: exclude[0].app (config.toml:68:7): expected string, so it is ignored
+error: exclude[1].max-width (config.toml:72:13): expected integer, so it is ignored
+error: exclude[1].action (config.toml:73:10): expected string, so the default is used
 error: rule[0].workspace (config.toml:77:13): expected string
 error: rule[0].tags (config.toml:78:8): expected array of strings
 error: rule[0].floating (config.toml:79:12): expected boolean
 error: rule[1].tags[1] (config.toml:83:8): expected string
 error: rule[1].sticky (config.toml:84:10): expected boolean
-error: desktop.1.type (config.toml:88:8): expected string
-error: desktop.2.section[0].label (config.toml:91:9): expected string
-error: desktop.2.section[0].layout (config.toml:92:10): expected string
+error: desktop.1.type (config.toml:88:8): expected string, so it is ignored
+error: desktop.2.section[0].label (config.toml:91:9): expected string, so it is ignored
+error: desktop.2.section[0].layout (config.toml:92:10): expected string, so it is ignored
 error: desktop.3 (config.toml:94:1): isolate desktop needs a non-empty `match`; dropping it
-error: desktop.3.match (config.toml:96:9): expected string
-error: desktop.4.label (config.toml:101:9): expected string
-error: desktop.4.layout (config.toml:102:10): expected string
-error: desktop.4.show-non-matching (config.toml:103:21): expected boolean
+error: desktop.3.match (config.toml:96:9): expected string, so it is ignored
+error: desktop.4.label (config.toml:101:9): expected string, so it is ignored
+error: desktop.4.layout (config.toml:102:10): expected string, so it is ignored
+error: desktop.4.show-non-matching (config.toml:103:21): expected boolean, so it is ignored
 
 theme.name = terminal
 theme.color-cycle-ms is set = false
