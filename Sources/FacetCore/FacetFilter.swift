@@ -5,16 +5,10 @@
 // `facet query --filter`, an isolate desktop's `match`, and `[[rule]]`
 // adopt-rules, all with a single grammar.
 //
-// This file is the GRAMMAR + AST + parser ONLY — pure FacetCore logic,
-// no call sites yet (the evaluator `matches(_:)` lands in #283 PR#2 on a
-// `WindowFields` protocol). Keeping it dead-but-tested means it cannot
-// regress the running app; the exhaustive parser grammar table
-// (`FacetFilterParserTests`) is the cheapest, highest-coverage safety net
-// for the whole pivot.
+// This file holds the grammar, the AST, the parser and the evaluator, which
+// reads a window through the `WindowFields` protocol. All of it is pure.
 //
-// Grammar (locked design — `/tmp/facet-pivot-brainstorm.md`; the ONE
-// addition since the lock is the `"@" name` alias reference, t-5312 —
-// combinators / operators are still frozen and do NOT grow: "a WHERE
+// Grammar (combinators and operators are frozen and do NOT grow: "a WHERE
 // clause is enough"):
 //
 //   expr    := orExpr
@@ -33,8 +27,6 @@
 // - Operators are the CSS attribute operators: `=` exact, `~=`
 //   whitespace-token contains (the natural meaning for the `tag` list),
 //   `^=` prefix, `$=` suffix, `*=` substring, `|=` hierarchical prefix.
-//   (Operator *semantics* are evaluated in PR#2; this file only parses
-//   them into `Op`.)
 // - Presence is a BARE field: `tag` (has any tag) / `floating` / etc.
 //   `not tag` (untagged — the old `_default` bucket) is just `not`
 //   applied to the `tag` presence atom.
@@ -46,7 +38,7 @@
 //   bracket-free). Only `s` is recognised (insensitive is the default).
 // - Field names are NOT validated here: an unknown field parses fine and
 //   becomes a no-match at eval (a typo is loud at eval, never a fatal
-//   parse crash). The canonical resolvable set is frozen in PR#2.
+//   parse crash). `knownFields` is the resolvable set.
 // - `@name` is a FILTER ALIAS reference (t-5312): a named sub-expression
 //   from the config's `[alias]` table, substituted by the separate pure
 //   `resolvingAliases(_:)` step (the parser only records `.aliasRef`).

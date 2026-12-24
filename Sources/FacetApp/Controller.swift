@@ -138,11 +138,7 @@ final class Controller: NSObject {
     /// from editing the desktop `label`, which changed the id but not the ordinal.
     /// Exported and reset exactly like `isolateLabelOverride` above.
     var isolateMatchOverride: [Int: String] = [:]
-    /// The mac desktop's declared sections for `ordinal`. EVERY Controller-side
-    /// section read goes through this ONE seam so the section-id `declOrder`
-    /// agrees with what the `apply()` projection minted (`FilterProjection`
-    /// enumerates the SAME list) — the guard against a second, stale section
-    /// SSOT. `nil` ordinal → empty (the config selector keys off the ordinal).
+    /// The mac desktop's declared sections for `ordinal` (`nil` → none).
     func desktopSections(forOrdinal ordinal: Int?) -> [DesktopSection] {
         config.desktopSections(forMacDesktopOrdinal: ordinal)
     }
@@ -1179,10 +1175,8 @@ final class Controller: NSObject {
             }
         }
         if renderMode.rendersSections, let ordinal = macDesktopOrdinal {
-            // Read the section list through the SAME `desktopSections` seam
-            // every other Controller-side section read uses, so the id
-            // `declOrder` minted HERE matches what the isolate desktop/DnD resolvers
-            // parse back.
+            // A workspace desktop projects its live workspaces, one section each
+            // (`ws:<index>`); the declared sections only add a diagnostic.
             // An ISOLATE DESKTOP instead synthesizes its sections (t-0sbm).
             // t-0020: overlay the session-only runtime `match` override BEFORE
             // projection (the seam difference from the label override below,
