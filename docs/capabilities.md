@@ -38,7 +38,7 @@ core, the non-activating window shell, selectable rich text) still has to move.
 | line pets | arcade sprites walking the tree panel's border | sill `LinePetsView(lapSeconds:)` in a sill `OverlayShell` riding the panel through `ChildOverlayGlue` (t-yv9m) | done |
 | hover preview | a captured image of the window under the tree cursor / pointer | `PreviewOverlay`: SwiftUI `PreviewCard` in a sill `OverlayShell` (t-yv9m) | done |
 | real-window DnD prediction | while a real window is dragged: the layout the drop would produce | `DndPredictionOverlay`: SwiftUI `DndPredictionView` (`Canvas`) over the pure `dndPredictionSlots`, in a sill `OverlayShell` (t-yv9m) | done |
-| context menus | every right-click / `m` menu, on all three facet views | `PopupMenu` → `PopupMenuView` (own `NSView`, `draw(_:)`) in an `NSPanel`; `PopupGeometry` places it | sill `ThemedMenu` |
+| context menus | every right-click / `m` menu, on all three facet views, and the tag editor's Rename / Delete | sill `ThemedMenu`, a new one per open; `ViewContextMenu` builds the rows and holds the one open menu (t-5yt5) | done |
 | tag editor | per-window tag checklist, tag create / rename / delete | `TagEditPanel`: SwiftUI over sill `ThemedTextFieldView` (IME floor, driven through its handle) + `ThemedListView`, in a sill `makeWindowShell` panel (`EditPopover`); behaviour in the pure `TagEditState` (t-2d89) | done |
 | section rename / match editor | rename a section; for an isolate desktop's matched section also edit `match` with an alias checklist | `SectionRenamePanel`: the same parts and shell; behaviour in the pure `SectionEditState` (t-2d89) | done |
 | grid view | full-screen overlay, one cell per section with live thumbnails | sill `makeWindowShell` + SwiftUI `GridContentView` over sill `ThemedGridView`, sill `AnimatedBorderView` | done |
@@ -161,12 +161,15 @@ handle, so sill's own list / grid key handling never double-acts.
 
 | Surface | Keys |
 |---|---|
-| context menu | `↑` `↓` (`j` `k` / `Ctrl-N` `Ctrl-P` when not filterable), `Return` picks, `Esc` closes (also from another app); a filterable menu takes typed text as its filter, `⌫` edits it |
+| context menu | `↑` `↓` / `Ctrl-N` `Ctrl-P` (and `j` `k` when not filterable), `Return` picks (and `Space` when not filterable), `Esc` closes (also from another app); a filterable menu takes typed text as its filter, `⌫` edits it; no other key reaches the view behind it |
 | tag editor | `↑` `↓` / `Ctrl-N` `Ctrl-P` move, `Return` activates the row, `Esc` closes, typing filters; inline rename: `Return` commits, `Esc` cancels; IME composition passes through (a row click does nothing while it lasts); manage mode: right-click a tag row for Rename / Delete |
 | section rename / match editor | `Return` commits a changed field, or toggles the selected alias row when the field is unchanged; `↑` `↓` / `Ctrl-N` `Ctrl-P` move in the alias list; `Esc` closes; IME composition passes through (an alias click does nothing while it lasts) |
 
-A click outside the menu or panel closes it. The tag editor and the section
-rename / match editor are one slot: opening either closes the other.
+A click outside the menu or panel closes it; a right-click on another row or cell
+opens that one's menu instead. A menu also closes when the window it was opened
+from moves, changes size, goes away or loses key; the tree panel changes size when
+a row is added or removed. The tag editor and the section rename / match editor are
+one slot: opening either closes the other.
 
 ## 5. Menus
 
@@ -312,7 +315,7 @@ sill part.
 | `FlippedClipView` | `FacetView/FlippedClipView.swift` | removed by t-2d89 (no `NSScrollView` left in facet) | deleted | t-2d89 |
 | `TagEditListView`, `TagEditContainerView` | `FacetView/TagEditPanel.swift` | removed by t-2d89: SwiftUI over sill parts, behaviour in `TagEditState` | deleted | t-2d89 |
 | `SectionRenameContainerView`, `AliasPickListView` | `FacetView/SectionRenamePanel.swift` | removed by t-2d89: SwiftUI over sill parts, behaviour in `SectionEditState` | deleted | t-2d89 |
-| `PopupMenuView` | `FacetView/PopupMenu.swift` | every context menu | sill `ThemedMenu` | t-5yt5 |
+| `PopupMenuView` | `FacetView/PopupMenu.swift` | removed by t-5yt5: sill `ThemedMenu`, opened by `ViewContextMenu` | deleted | t-5yt5 |
 | `TreeHostingView` | `FacetApp/PanelHost.swift` | removed by t-97k7: right-click is sill's `ThemedListView.onSecondaryClick`; the first click and the open hand on the blank area are SwiftUI (`allowsWindowActivationEvents`, `pointerStyle`) in `TreePanelView` | deleted | t-97k7 |
 | `DesktopBandHostingView` | `FacetApp/PanelHost.swift` | removed by t-97k7: the band takes the first click and shows its cursor in SwiftUI, and `PanelHost`'s mouse monitor runs the drag, the double-click and the right-click | deleted | t-97k7 |
 
@@ -325,5 +328,5 @@ AppKit that is not its own class but is not a sill part either:
 | `NSPanel.clickThroughOverlay` factory | `FacetView/OverlayPanel.swift` | removed by t-yv9m: sill's `WindowShellSpec.overlay` | t-yv9m |
 | hover preview `NSPanel` + `NSImageView` | `FacetView/PreviewOverlay.swift` | removed by t-yv9m: sill `OverlayShell` + SwiftUI | t-yv9m |
 | line-pet `NSPanel` | `FacetApp/PanelHost.swift` | removed by t-yv9m: sill `OverlayShell` + `ChildOverlayGlue` | t-yv9m |
-| context-menu `NSPanel` | `FacetView/PopupMenu.swift` | | t-5yt5 |
+| context-menu `NSPanel` | `FacetView/PopupMenu.swift` | removed by t-5yt5: `ThemedMenu` has its own panel; `PopupGeometry`, which placed this one and the inline editors, went with it for sill's `popupFrame` | t-5yt5 |
 | drag-card `NSWindow` | `FacetViewTree/SidebarView.swift` | removed with `SidebarView` | t-67th |

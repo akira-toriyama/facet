@@ -81,7 +81,8 @@ facet は、swift app family の共有ライブラリに乗っている（計画
   - `ThemeKitUI`（SwiftUI の widget）— SwiftUI への移行（#448 tree / #456 grid / #457 rail）からの、
     3 つの view すべての描画面。tree の下に `ThemedListView`、grid の下に `ThemedGrid`、3 つの view の
     `[border]` の枠に `AnimatedBorderView`（設定からの写しは `FacetView` の `SurfaceBorder` だけ）、tree の
-    パネルの背景と blur に `ThemedBackdropView`、loading skeleton の棒に `ThemedSkeletonView` を使う。
+    パネルの背景と blur に `ThemedBackdropView`、loading skeleton の棒に `ThemedSkeletonView`、context menu に
+    `ThemedMenu` を使う（開くのは `FacetView` の `ViewContextMenu` だけ）。
     `FacetView`・`FacetViewTree`・`FacetViewGrid`・`FacetApp` が link する。sill を上げるときに
     最も影響の大きい module である（Package.swift の pin のコメントを見る）。
   - `ListCore`（純粋）— tree の DnD の計算（`DragContext` / `DropTarget` / drag の候補）。drop の経路の

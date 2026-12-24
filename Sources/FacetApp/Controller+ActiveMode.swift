@@ -79,10 +79,9 @@ extension Controller {
         let ctrl = e.modifierFlags.contains(.control)
         let shift = e.modifierFlags.contains(.shift)
 
-        // A Space-opened context menu is up: let its own monitor
-        // handle keys (Esc closes, mouse picks). Don't run nav /
-        // exit-active here.
-        if PopupMenu.shared.isOpen { return false }
+        // A context menu is up: its keys are its own monitor's. Don't run nav
+        // or the search field's keys here.
+        if ViewContextMenu.isOpen { return false }
 
         // -- Type-to-filter sub-mode --
         // Nav/commit keys consumed here; everything else returns
@@ -359,7 +358,7 @@ extension Controller {
             // clicked header's height.
             if let ws = sec.sourceWorkspaceIndex {
                 ViewContextMenu.showLayout(
-                    at: scr, backend: backend, workspaceIndex: ws,
+                    at: scr, in: panelHost.panel, backend: backend, workspaceIndex: ws,
                     workspaces: lastWorkspaces, header: caption,
                     palette: palette, filterable: filterable,
                     onRename: { [weak self] in
@@ -370,7 +369,7 @@ extension Controller {
                 // the `[desktop.N]` TABLE, not on a section, so the matched
                 // section has no layout of its own to pick.
                 ViewContextMenu.showSectionRenameMenu(
-                    at: scr, header: caption,
+                    at: scr, in: panelHost.panel, header: caption,
                     palette: palette, filterable: filterable,
                     onRename: { [weak self] in
                         self?.beginSectionRename(sec, caption: caption, at: scr)
@@ -400,7 +399,7 @@ extension Controller {
                   }
                 : nil
             ViewContextMenu.showWindow(
-                at: scr, backend: backend, workspaceIndex: i,
+                at: scr, in: panelHost.panel, backend: backend, workspaceIndex: i,
                 workspaces: lastWorkspaces, pid: pid, windowID: wid,
                 title: row.secondary ?? row.primary,
                 palette: palette, filterable: filterable,
@@ -566,6 +565,7 @@ extension Controller {
         log.debug("desktopMenu at (\(Int(scr.x)),\(Int(scr.y)))")
         ViewContextMenu.showDesktop(
             at: scr,
+            in: panelHost.panel,
             palette: treePaletteBox.pal,
             ordinal: panelHost.chrome.ordinal,
             onSearch: { [weak self] in self?.enterSearchFromMenu() })
@@ -811,6 +811,9 @@ extension Controller {
                 NSApp.activate(ignoringOtherApps: true)
             }
         }
+        // Shut the tree's key gate (`makeKey` opens it): an editor closed behind another
+        // app would hand the tree key, and with it the keys typed into that app.
+        panelHost.panel.keyMode = .never
         show { [weak self] in self?.finishEditor(generation: generation) }
     }
 
@@ -819,16 +822,22 @@ extension Controller {
     /// if it flipped to `.regular`, revert to `.accessory` and hand focus back
     /// to the previous app; otherwise re-key the tree panel so keyboard nav
     /// resumes (the tree resigned key when the editor took it, but the
-    /// `handlePanelKeyChange` guard kept keyboard nav alive). A stale close
-    /// (an editor replaced by another) does nothing.
+    /// `handlePanelKeyChange` guard kept keyboard nav alive). With another app
+    /// in front, end keyboard nav instead: facet would stay `.regular`, and a
+    /// menu opened by a `.regular` app does not show while the app is inactive.
+    /// A stale close (an editor replaced by another) does nothing.
     func finishEditor(generation: Int) {
-        switch editorSlot.close(generation: generation) {
+        // Not `NSApp.isActive`: a click in another app gets here before AppKit clears it.
+        let facetActive = NSRunningApplication.current.isActive
+        switch editorSlot.close(generation: generation, facetActive: facetActive) {
         case .revertActivation?:
             NSApp.setActivationPolicy(.accessory)
             if let p = prevApp { p.activate() }
             prevApp = nil
         case .rekeyTree?:
             panelHost.makeKey()
+        case .settleTree?:
+            handlePanelKeyChange(isKey: false)
         case nil:
             break
         }

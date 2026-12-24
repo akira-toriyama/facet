@@ -9,7 +9,7 @@
 //
 //   • MANAGE mode (`showManage`, the `t` key, R11/C1) — tag-VOCABULARY editing
 //     not tied to a window. Header = "Tags"; rows are tag names (no checkbox);
-//     Return / click / right-click on a row → a themed `PopupMenu` [Rename,
+//     Return / click / right-click on a row → a context menu [Rename,
 //     Delete]. Rename turns the filter field into an inline editor; Delete is
 //     immediate (no confirm). NO "+ Create": under the free-form `Set<String>`
 //     model a tag exists only while a window carries it, so creating a tag is
@@ -126,7 +126,7 @@ public final class TagEditPanel {
         let pop = EditPopover(
             content: view, anchor: anchor,
             // A [Rename, Delete] menu is up: its own monitors own the click.
-            outsideClickCloses: { !PopupMenu.shared.isOpen },
+            outsideClickCloses: { !ViewContextMenu.isOpen },
             onOutsideClick: { TagEditPanel.shared.close() })
         popover = pop
         pop.show()
@@ -197,17 +197,10 @@ public final class TagEditPanel {
         let anchor = popover.screenPoint(fromContent: CGPoint(
             x: model.listFrame.minX + row.minX + 24,
             y: model.listFrame.minY + row.minY))
-        let p = model.palette
-        PopupMenu.shared.show(at: anchor,
-                              header: "#\(name)",
-                              items: ["Rename", "Delete"],
-                              checkedIndex: nil,
-                              palette: p,
-                              rowTints: [p.secondary, p.secondary],
-                              headerTint: p.secondary) { [weak self] idx in
-            guard let self else { return }
-            if idx == 0 { self.beginRename(name) } else { self.apply("menu delete") { $0.delete(name) } }
-        }
+        ViewContextMenu.showTag(
+            at: anchor, in: popover.panel, name: name, palette: model.palette,
+            onRename: { [weak self] in self?.beginRename(name) },
+            onDelete: { [weak self] in self?.apply("menu delete") { $0.delete(name) } })
     }
 
     /// The field becomes the rename editor, holding the old name all selected

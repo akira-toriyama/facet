@@ -1,19 +1,19 @@
-error: theme.color-cycle-ms (config.toml:4:18): must be ≤ 120000 (got 999999)
-error: grid.cols (config.toml:7:8): must be ≤ 12 (got 99)
-error: grid.thumbnail-refresh-seconds (config.toml:8:29): must be ≤ 60 (got 200)
-error: rail.cells (config.toml:11:9): must be ≤ 20 (got 999)
-error: rail.strip (config.toml:12:9): must be ≤ 50 (got 999)
-error: layout.inner-gap (config.toml:15:13): must be ≤ 1000 (got 9999)
-error: layout.outer-gap (config.toml:16:13): must be ≤ 1000 (got 9999)
-error: layout.outer-gap-top (config.toml:17:17): must be ≤ 1000 (got 9999)
-error: layout.outer-gap-bottom (config.toml:18:20): must be ≤ 1000 (got 9999)
-error: layout.outer-gap-left (config.toml:19:18): must be ≤ 1000 (got 9999)
-error: layout.outer-gap-right (config.toml:20:19): must be ≤ 1000 (got 9999)
-error: animation.duration-ms (config.toml:23:15): must be ≤ 800 (got 5000)
-error: border.width (config.toml:26:9): must be ≤ 30 (got 99)
-error: border.color-cycle-ms (config.toml:27:18): must be ≤ 120000 (got 999999)
-error: border.min-width (config.toml:28:13): must be ≤ 30 (got 99)
-error: border.max-width (config.toml:29:13): must be ≤ 30 (got inf)
+error: theme.color-cycle-ms (config.toml:4:18): must be ≤ 120000 (got 999999), so 120000 is used
+error: grid.cols (config.toml:7:8): must be ≤ 12 (got 99), so 12 is used
+error: grid.thumbnail-refresh-seconds (config.toml:8:29): must be ≤ 60 (got 200), so 60 is used
+error: rail.cells (config.toml:11:9): must be ≤ 20 (got 999), so 20 is used
+error: rail.strip (config.toml:12:9): must be ≤ 50 (got 999), so 50 is used
+error: layout.inner-gap (config.toml:15:13): must be ≤ 1000 (got 9999), so 1000 is used
+error: layout.outer-gap (config.toml:16:13): must be ≤ 1000 (got 9999), so 1000 is used
+error: layout.outer-gap-top (config.toml:17:17): must be ≤ 1000 (got 9999), so 1000 is used
+error: layout.outer-gap-bottom (config.toml:18:20): must be ≤ 1000 (got 9999), so 1000 is used
+error: layout.outer-gap-left (config.toml:19:18): must be ≤ 1000 (got 9999), so 1000 is used
+error: layout.outer-gap-right (config.toml:20:19): must be ≤ 1000 (got 9999), so 1000 is used
+error: animation.duration-ms (config.toml:23:15): must be ≤ 800 (got 5000), so 800 is used
+error: border.width (config.toml:26:9): must be ≤ 30 (got 99), so 30 is used
+error: border.color-cycle-ms (config.toml:27:18): must be ≤ 120000 (got 999999), so 120000 is used
+error: border.min-width (config.toml:28:13): must be ≤ 30 (got 99), so 30 is used
+error: border.max-width (config.toml:29:13): must be ≤ 30 (got inf), so 30 is used
 
 theme.name = terminal
 theme.color-cycle-ms is set = true
