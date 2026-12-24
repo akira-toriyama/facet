@@ -167,8 +167,8 @@ handle, so sill's own list / grid key handling never double-acts.
 
 A click outside the menu or panel closes it; a right-click on another row or cell
 opens that one's menu instead. A menu also closes when the window it was opened
-from moves, changes size, closes or loses key; the tree panel changes size when a
-row is added or removed. The tag editor and the section rename / match editor are
+from moves, changes size, goes away or loses key; the tree panel changes size when
+a row is added or removed. The tag editor and the section rename / match editor are
 one slot: opening either closes the other.
 
 ## 5. Menus

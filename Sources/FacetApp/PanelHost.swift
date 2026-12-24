@@ -322,6 +322,10 @@ final class PanelHost: NSObject {
     }
 
     func hide() {
+        // A menu closes with a window that closes, and `orderOut` closes none.
+        // Not while the panel is hidden already: the menu is the grid's or the
+        // rail's then.
+        if panel.isVisible { ViewContextMenu.close() }
         panel.orderOut(nil)
     }
 
