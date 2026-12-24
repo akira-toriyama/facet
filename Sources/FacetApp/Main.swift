@@ -10,7 +10,7 @@
 //
 // The command line lives beside this file: FacetApp+Grammar.swift (the
 // table), +ClientCommands (what is posted to the server), +ClientQuery,
-// +ClientConfig, +Rescue, +Resign.
+// +ClientConfig, +Rescue. `daemon --resign` is in Control.swift.
 
 import AppKit
 import CLIKit
