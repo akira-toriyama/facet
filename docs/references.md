@@ -41,22 +41,21 @@ re-confirmation.
 *Language-neutral, governs collaboration culture.*
 
 - [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/)
-  *(reviewed 2026-05-21)* — the commit-message spec facet's
+  *(reviewed 2026-05-21)* — the retired ancestor of facet's commit
+  grammar, kept for provenance only: `glyph lint` refuses its
+  ``<type>(<scope>): <subject>`` form. The grammar is the repo's
+  [glyph.toml](../glyph.toml), and the wording rules are in the
   account-wide
-  [CONTRIBUTING.md](https://github.com/akira-toriyama/.github/blob/main/CONTRIBUTING.md)
-  is built on. Releases are driven by
-  [glyph](https://github.com/akira-toriyama/glyph): the leading
-  ``:code:`` gitmoji is the change type, and the next semver is
-  derived from each merged PR's individual (pre-squash) commits
-  (`glyph rules` prints the embedded table; the git-cliff era
-  ``cliff.toml`` is gone).
+  [CONTRIBUTING.md](https://github.com/akira-toriyama/.github/blob/main/CONTRIBUTING.md).
+  Releases are driven by
+  [glyph](https://github.com/akira-toriyama/glyph): the next semver
+  is derived from the sigils of each merged PR's individual
+  (pre-squash) commits.
 - [gitmoji](https://gitmoji.dev/)
-  *(reviewed 2026-05-21)* — emoji vocabulary the convention
-  prepends. Use this site to look up the ``:code:`` form (the
-  convention requires the code form, not the literal emoji
-  glyph) and which emoji matches which intent.
-  carloscuesta/gitmoji repo + JSON are downstream of this site;
-  the site is the canonical reference.
+  *(reviewed 2026-05-21)* — the vocabulary that the leading
+  ``:code:`` of a commit subject comes from (the grammar requires
+  the code form, not the literal emoji glyph). `glyph emoji` lists
+  which code to write for each kind of change.
 
 ### Debugging methodology
 *Language-neutral. How to investigate bugs — minimal reproduction,
