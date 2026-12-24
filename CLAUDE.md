@@ -519,6 +519,9 @@ FACET_DEBUG=1 .build/release/facet 2>&1 | tee /tmp/facet-bug-$(date +%H%M%S).log
 - **README は英語だけにする**（[README.md](README.md)）。fleet の
   [doc-consistency-policy](https://github.com/akira-toriyama/.github/blob/main/docs/doc-consistency-policy.md)
   に従う。ユーザーに見える振る舞いが変わったら更新する。
+- **release と formula**: 手順の正本は、hub の
+  [docs/app-release.md](https://github.com/akira-toriyama/.github/blob/main/docs/app-release.md)。facet の formula は
+  [packaging/homebrew/facet.rb](packaging/homebrew/facet.rb) で直す。tap の `Formula/facet.rb` はその写し。
 - ソースを編集したら、turn を終える前に **`swift build` が通らなければならない**。
 
 ## 参考資料
