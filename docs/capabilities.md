@@ -291,7 +291,7 @@ overrides `draw(_:)`. What facet still calls AppKit for:
 | What | Where | Why |
 |---|---|---|
 | hosting: `NSHostingView`, `NSHostingController` | `PanelHost`, `Controller+Grid`, `Controller+Rail`, `EditPopover` | puts the SwiftUI view into sill's window shell |
-| local `NSEvent` monitors | the three views (`EditPopover` only logs with its own, under `FACET_DEBUG`) | keyboard navigation and the rail's scroll wheel, so sill's own key handling never acts too; in the tree also the panel move and the band's gestures, because `performDrag` needs the event |
+| local `NSEvent` monitors | the three views (`EditPopover` only logs with its own, under `FACET_DEBUG`) | keyboard navigation, so sill's own key handling never acts too; the rail's scroll wheel; right-clicks in the grid and the rail, because SwiftUI cannot raise sill's menu there; in the tree also the panel move and the band's gestures, because `performDrag` needs the event |
 | global `NSEvent` monitors | `RealWindowDrag`, `EditPopover`, `PanelPointerReentry` | drags and clicks in other apps |
 | `PanelPointerReentry`, an `NSResponder` | `FacetApp` | owns a tracking area. It gives the tree panel its hover back after another app's window is dropped with the pointer over the panel; its file comment has the measurements |
 | `NSCursor` | the grid's and the rail's headers and thumbnails, the tree panel | the open hand, the closed hand during a drag, and the resize cursors |
