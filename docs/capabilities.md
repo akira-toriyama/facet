@@ -210,9 +210,10 @@ Layout modes: `bsp`, `stack`, `master-left`, `master-right`, `master-top`,
 the schema sidecar `config.schema.json` is written next to the user's file at
 startup. An out-of-range value clamps, and a block facet cannot use is thrown
 away; `config --validate` reports each as an error and exits 1. Hot reload on
-file change and on `daemon --reload`, except for two changes that wait for a
-restart: the `type` of a `[desktop.N]`, which facet logs, and the number of
-`[[desktop.N.section]]` blocks.
+file change and on `daemon --reload`, except for three things that wait for a
+restart: the `type` of a `[desktop.N]`, which facet logs, any change to its
+`[[desktop.N.section]]` blocks, because they only seed the workspaces, and
+`[grid] thumbnail-refresh-seconds`.
 
 A file that is not valid TOML, not UTF-8 or not readable is refused whole. A
 running facet keeps the config in force and logs `config: reload refused`; one
@@ -290,8 +291,9 @@ overrides `draw(_:)`. What facet still calls AppKit for:
 | What | Where | Why |
 |---|---|---|
 | hosting: `NSHostingView`, `NSHostingController` | `PanelHost`, `Controller+Grid`, `Controller+Rail`, `EditPopover` | puts the SwiftUI view into sill's window shell |
-| local `NSEvent` monitors | the three views and the editors | keyboard navigation, so sill's own key handling never acts too; in the tree also the panel move and the band's gestures, because `performDrag` needs the event |
+| local `NSEvent` monitors | the three views (`EditPopover` only logs with its own, under `FACET_DEBUG`) | keyboard navigation and the rail's scroll wheel, so sill's own key handling never acts too; in the tree also the panel move and the band's gestures, because `performDrag` needs the event |
 | global `NSEvent` monitors | `RealWindowDrag`, `EditPopover`, `PanelPointerReentry` | drags and clicks in other apps |
 | `PanelPointerReentry`, an `NSResponder` | `FacetApp` | owns a tracking area. It gives the tree panel its hover back after another app's window is dropped with the pointer over the panel; its file comment has the measurements |
-| `NSCursor` | the grid's and the rail's headers, the tree panel's edges | the open hand, and the resize cursors |
+| `NSCursor` | the grid's and the rail's headers and thumbnails, the tree panel | the open hand, the closed hand during a drag, and the resize cursors |
+| `NSMenu`, the main menu | `Main` | ⌘Q, and the editing shortcuts (⌘A, ⌘C, ⌘V, …) that reach the focused text field |
 | activation policy, `NSWorkspace`, `NSScreen` | `Controller`, `PanelHost`, `FacetAccessibility`, `FacetAdapterNative` | key focus for the tree, app launch and quit, display frames |

@@ -356,8 +356,8 @@ repo root for every option + inline docs. Runtime CLI overrides
 edit the file to make a change stick — or opt into config
 auto-persistence (`[config]` below) to have facet keep your session
 edits for you. A running facet applies the file each time you save it.
-Two changes wait for a restart: the `type` of a `[desktop.N]`, and the
-number of `[[desktop.N.section]]` blocks.
+Three things wait for a restart: the `type` of a `[desktop.N]`, any change to
+its `[[desktop.N.section]]` blocks, and `[grid] thumbnail-refresh-seconds`.
 
 facet takes nothing from a file that is not valid TOML. A running facet keeps
 the config it has and logs why in `/tmp/facet.log`; one that starts with such a
@@ -434,9 +434,10 @@ Frequently-touched keys:
   tracked but untiled; `"ignore"` drops it entirely; `"manage"`
   force-tiles a window the allowlist floated / ignored (the escape
   hatch for an app that mislabels a real window with a non-standard
-  subrole). The template ships one default that floats tiny unnamed
-  popups. (System sheets / dialogs / palettes are auto-floated by AX
-  role regardless.)
+  subrole). The template ships three rules: System Settings floats, and
+  facet ignores Chrome's transient pop-ups and the Accessibility prompt.
+  (System sheets / dialogs / palettes are auto-floated by AX role
+  regardless.)
 - `[[rule]]` adopt-rules — set facets on a window the moment facet
   adopts it. Each rule is a `match` (a facet filter WHERE-clause, e.g.
   `app=Safari and not floating`) plus the facets to set: `workspace`

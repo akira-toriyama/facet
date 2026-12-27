@@ -19,8 +19,9 @@
 # your settings file is left untouched.) Runtime CLI overrides (e.g.
 # `facet daemon --theme dracula`) apply for the current session only. To
 # make a change stick, edit the value here: a running facet applies the
-# file each time you save it. Two changes wait for a restart: the `type`
-# of a [desktop.N], and the number of [[desktop.N.section]] blocks.
+# file each time you save it. Three things wait for a restart: the `type`
+# of a [desktop.N], any change to its [[desktop.N.section]] blocks, and
+# `thumbnail-refresh-seconds` in [grid].
 #
 # ONE exception — opt-in config auto-persistence (see [config] below):
 # set `export-path` and facet auto-EXPORTS a live snapshot of your
@@ -501,9 +502,8 @@ enabled = false
 # Example: System Settings IS a standard window, so the allowlist
 # would tile it — but it's a reach-for-then-dismiss window, so float
 # it instead of letting it shove the layout around. (Regex is a
-# substring search; the dots match literal dots here. facet's TOML
-# reader does not unescape backslashes — write regex metachars bare,
-# not "\\.".)
+# substring search, and a bare dot matches any character. For a literal
+# dot, write \\. in a "…" string, or \. in a '…' string.)
 [[exclude]]
 app = "com.apple.systempreferences"
 action = "float"
@@ -598,9 +598,9 @@ action = "ignore"
 # -----------------------------------------------------------------
 # Per-window tags (no config key — assigned at RUNTIME only)
 # -----------------------------------------------------------------
-# A window can carry any number of free-form string tags. There is no
-# tag vocabulary to declare here — tags are created on first use and
-# attached live with the CLI:
+# A window can carry any number of free-form string tags. No tag has to
+# be declared: tags are created on first use ([tags] above only offers
+# names in the tag editor) and attached live with the CLI:
 #   facet window --tag NAME / --untag NAME / --toggle-tag NAME
 #   facet window --retag OLD NEW
 # Tags are session-only (never persisted) and per-mac-desktop. They
@@ -620,9 +620,8 @@ action = "ignore"
 # minimum; true hide (gone from Mission Control + Cmd-Tab) isn't
 # possible via public APIs, and facet stays inside that contract.
 
-# Tiling (M5 Phase γ) is opt-in per workspace via the CLI; no
-# config key. Each WS starts at `[layout] default` (see above) and
-# can be changed live with:
+# Tiling: a workspace starts in the `layout` of its section below, or
+# in `[layout] default` (see above). Change it live with:
 #
 #     facet workspace --focus 1
 #     facet workspace --layout bsp     # this WS now auto-tiles BSP
@@ -634,14 +633,12 @@ action = "ignore"
 #     facet window --toggle-orientation    # rotate parent split (bsp)
 #     facet window --cycle-stack next|prev # rotate stack focus
 #
-# Frozen scope: bsp / stack / float. master_stack / scrolling /
-# traditional are out (see docs/architecture.md "Phase γ frozen
-# decisions"). System dialogs / sheets / floating palettes get
-# auto-floated on first sight via AX role detection — your
-# manual `--toggle-float` is always authoritative once set.
+# System dialogs / sheets / floating palettes get auto-floated on
+# first sight via AX role detection — your manual `--toggle-float`
+# is always authoritative once set.
 #
-# Per-WS mode is *runtime* state (not persisted in config) — set
-# `[layout] default` above to control what every WS starts at.
+# A layout set live lasts for the session, unless [config] above
+# keeps your session edits.
 
 # -----------------------------------------------------------------
 # Per-mac-desktop sections  [[desktop.N.section]]
