@@ -8,8 +8,8 @@ name: Release
 # akira-toriyama/glyph at ONE concrete tag (never a moving ref); this file
 # supplies only facet's name + install prose. Flipped from the git-cliff era
 # akira-toriyama/.github release.yml@v1 (glyph Phase 8 fleet migration,
-# t-zck2); cliff.toml is gone — the classification table lives inside the
-# glyph binary (`glyph rules`).
+# t-zck2); cliff.toml is gone — the patterns that classify a commit live in
+# this repo's glyph.toml.
 on:
   push:
     branches: [main]

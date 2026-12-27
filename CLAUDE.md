@@ -511,11 +511,9 @@ FACET_DEBUG=1 .build/release/facet 2>&1 | tee /tmp/facet-bug-$(date +%H%M%S).log
 
 ## 慣習
 
-- **commit メッセージ**: gitmoji 駆動 — `<:gitmoji:>[(<scope>)][!] <subject>`。先頭の `:code:` が型そのもので
-  ある（Conventional の `<type>` の語は廃止した。昔の `<type>(scope):` の字句は、lint が受け入れて無視するので、
-  古い履歴は今も通る）。仕様の全文:
-  [CONTRIBUTING.md](https://github.com/akira-toriyama/.github/blob/main/CONTRIBUTING.md)。機械にとっての正は
-  `glyph rules` である。手元の hook は、clone ごとに 1 回入れる: `glyph hook install`。
+- **commit メッセージ**: 文法の正本は、この repo の [glyph.toml](glyph.toml)。文章の規則は、fleet の
+  [CONTRIBUTING.md](https://github.com/akira-toriyama/.github/blob/main/CONTRIBUTING.md)。shortcode は
+  `glyph emoji` の一覧から選ぶ。手元の hook は、clone ごとに 1 回入れる: `glyph hook install`。
 - **README は英語だけにする**（[README.md](README.md)）。fleet の
   [doc-consistency-policy](https://github.com/akira-toriyama/.github/blob/main/docs/doc-consistency-policy.md)
   に従う。ユーザーに見える振る舞いが変わったら更新する。
