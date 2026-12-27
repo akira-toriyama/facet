@@ -91,7 +91,7 @@ final class Controller: NSObject {
     /// Session-only, per-mac-desktop DISPLAY-ORDER override for the section
     /// list (the drag-to-reorder feature). Keyed by mac-desktop ordinal
     /// (`currentMacDesktopOrdinal() ?? -1`), value = ordered stable section
-    /// ids (`"ws:<index>"` / `"section:<declOrder>:<label>"`). Applied to the
+    /// ids (`"ws:<index>"` / `"section:0:<label>"`). Applied to the
     /// PROJECTED result in `apply()` via `SectionOrder` so tree/grid/rail all
     /// reflect it; NEVER written to disk (config.toml stays read-only) and
     /// NEVER touches the backend (display-only — windows don't move). A

@@ -15,7 +15,7 @@
 // routing still resolves by `sourceWorkspaceIndex`, so windows stay put.
 //
 // The override is stored as an ordered list of stable section ids
-// (`"ws:<index>"` / `"section:<declOrder>:<label>"`) per mac desktop on the
+// (`"ws:<index>"` / `"section:0:<label>"`) per mac desktop on the
 // Controller — never persisted. `apply` is a TOTAL stable-partition: ids
 // present in the override come first in override order, the rest keep their
 // projection order appended after. So a stale/partial override (a section

@@ -685,15 +685,6 @@ public final class GridViewModel {
         return CGPoint(x: f.midX, y: f.midY)
     }
 
-    /// The cell whose body or header contains `point` (hit order mirrors the
-    /// old view: headers count as their cell).
-    public func cellAt(point: CGPoint) -> GridCellVM? {
-        cells.first { cell in
-            cellFrames[cell.id]?.contains(point) == true
-                || headerFrames[cell.id]?.contains(point) == true
-        }
-    }
-
     /// The cell whose HEADER band contains `point`.
     public func headerCellAt(point: CGPoint) -> GridCellVM? {
         cells.first { headerFrames[$0.id]?.contains(point) == true }

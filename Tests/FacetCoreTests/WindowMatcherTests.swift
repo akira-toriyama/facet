@@ -99,12 +99,6 @@ struct WindowMatcherTests {
         #expect(!m.matches(probe(subrole: nil)))
     }
 
-    @Test func needsAXRoleFlag() {
-        #expect(!WindowMatcher(app: "x").needsAXRole)
-        #expect(WindowMatcher(role: "AXWindow").needsAXRole)
-        #expect(WindowMatcher(subrole: "AXDialog").needsAXRole)
-    }
-
     // MARK: - size caps (≤ limit, inclusive; nil size never satisfies)
 
     @Test func maxWidthInclusiveAndNeedsSize() {

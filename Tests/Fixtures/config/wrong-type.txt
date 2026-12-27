@@ -100,6 +100,6 @@ tags.defined = ["web", "code"]
 exclude 0: ExclusionRule(matcher: FacetCore.WindowMatcher(app: nil, title: Optional("^$"), role: nil, subrole: nil, maxWidth: nil, maxHeight: nil), action: FacetCore.ExclusionAction.float)
 rule 0: Rule(match: "app=Safari", apply: [FacetCore.ApplyOp.addTag("web"), FacetCore.ApplyOp.setMaster(true)])
 desktop 4: DesktopMeta(type: FacetCore.DesktopType.isolate, label: "", match: "app=Safari", layout: nil, showNonMatching: false)
-desktop 2 section: DesktopSectionOrigin(section: FacetCore.DesktopSection(label: "", layout: nil), declOrder: 0, headerName: "desktop.2.section", rawOrdinal: 0)
+desktop 2 section: DesktopSectionOrigin(section: FacetCore.DesktopSection(label: "", layout: nil), headerName: "desktop.2.section", rawOrdinal: 0)
 refused = false
 managed desktops of 1...13 = 2 4
