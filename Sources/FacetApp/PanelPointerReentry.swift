@@ -16,13 +16,13 @@
 // `facet-shell` gate holds the case: its step 4 drops a window with the pointer
 // over the tree, and its step 6 asserts the hover.
 //
-// The missing event comes when the pointer changes windows. So a small clear
-// window covers the pointer for a moment: the pointer leaves the panel for it,
-// and enters the panel again once it is gone — about 0.3 s later for a resting
-// pointer. New tracking areas, a new content view and `ignoresMouseEvents` do
-// not bring the event back; hiding the panel does only if the pointer moves
-// while it is hidden. A new panel around the same content, and a warp of the
-// pointer away and back, bring it back too, at a higher price.
+// The missing event comes when the pointer changes windows. So a clear window
+// covers the panel for a moment: the pointer leaves the panel for it, and enters
+// the panel again once it is gone — about 0.3 s later for a resting pointer. New
+// tracking areas, a new content view and `ignoresMouseEvents` do not bring the
+// event back; hiding the panel does only if the pointer moves while it is
+// hidden. A new panel around the same content, and a warp of the pointer away
+// and back, bring it back too, at a higher price.
 
 import AppKit
 import FacetCore
@@ -40,7 +40,6 @@ final class PanelPointerReentry: NSResponder {
     /// a cover that left within one turn of the run loop failed once in two
     /// tries, and one that stayed 50 ms worked in 16 of 16.
     private let hold: TimeInterval = 0.05
-    private let side: CGFloat = 8
 
     init(panel: NSWindow, content: NSView) {
         self.panel = panel
@@ -69,14 +68,16 @@ final class PanelPointerReentry: NSResponder {
 
     private func dragEnded() {
         guard let panel, panel.isVisible, !inside, cover == nil else { return }
-        let point = NSEvent.mouseLocation
         // The window server has the pointer in the panel: nothing is above it there.
-        guard NSWindow.windowNumber(at: point, belowWindowWithWindowNumber: 0)
+        guard NSWindow.windowNumber(at: NSEvent.mouseLocation, belowWindowWithWindowNumber: 0)
                 == panel.windowNumber else { return }
-        log.debug("tree pointer: a drag ended over the panel with no mouseEntered — covering the pointer")
+        log.debug("tree pointer: a drag ended over the panel with no mouseEntered — covering the panel")
+        // As large as the panel: a hand lets go of a window while the pointer still
+        // moves, and the pointer has to be in the cover when the window server looks.
+        // An 8×8 cover at the pointer brought the hover back after 2 of 12 drops let
+        // go on the move (250 and 1000 pt/s), and this one after 12 of 12.
         let cover = NSPanel(
-            contentRect: NSRect(x: point.x - side / 2, y: point.y - side / 2,
-                                width: side, height: side),
+            contentRect: panel.frame,
             styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         cover.isReleasedWhenClosed = false
         cover.level = NSWindow.Level(rawValue: panel.level.rawValue + 1)
