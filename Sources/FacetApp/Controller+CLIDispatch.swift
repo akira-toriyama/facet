@@ -111,6 +111,9 @@ extension Controller {
 
             case let s where s.hasPrefix("workspace-remove:"):
                 let raw = String(s.dropFirst("workspace-remove:".count))
+                // A layout menu holds the index of its workspace, and this
+                // verb, like `workspace-move`, gives the indexes new owners.
+                ViewContextMenu.close()
                 self.runBackendCommand { bk in
                     bk.removeWorkspace(at: raw.isEmpty ? nil : Int(raw))
                     return nil
@@ -124,6 +127,7 @@ extension Controller {
 
             case let s where s.hasPrefix("workspace-move:"):
                 let to = Int(s.dropFirst("workspace-move:".count)) ?? 0
+                ViewContextMenu.close()
                 self.runBackendCommand { bk in
                     bk.moveActiveWorkspace(to: to); return nil
                 }
@@ -617,21 +621,6 @@ extension Controller {
         }
     }
 
-    /// §E: rename the section at 1-based tree-order index `n` to `label`,
-    /// the runtime (session-only) twin of `--focus N`. Runs on main (DNC).
-    /// Branch on the addressed section's kind (same tree order `--focus`
-    /// resolves through):
-    ///   • workspace → route to `backend.renameWorkspace(at:to:)` (the catalog
-    ///     owns workspace names — `""` reverts to the number).
-    ///   • an isolate desktop's `.matched` → a DISPLAY-only override on
-    ///     `isolateLabelOverride` (ordinal-keyed, never the backend): a non-empty
-    ///     `label` SETS it; an empty / all-whitespace `label` DELETES the key
-    ///     (revert to the config label — storing `""` would blank the header).
-    ///     Re-render via `apply`. Its `.holding` loud-rejects.
-    /// Section-model OFF (degrade — `lastSections` empty) → every slot is a
-    /// workspace; resolve `n` against the reorder-applied workspace list (the
-    /// same numbers `--focus` and the tree's degrade header captions show)
-    /// and route to `renameWorkspace`. An out-of-range `n` is loud-but-non-fatal.
     /// E2 GUI deferred-commit entry (section model): rename the section with
     /// the STABLE `sectionID` captured when the inline editor opened. The editor
     /// is long-lived (the user types), so `lastSections` can reorder / gain /
@@ -678,6 +667,21 @@ extension Controller {
         renameSection(indexN1Based: pos0 + 1, to: label)
     }
 
+    /// §E: rename the section at 1-based tree-order index `n` to `label`,
+    /// the runtime (session-only) twin of `--focus N`. Runs on main (DNC).
+    /// Branch on the addressed section's kind (same tree order `--focus`
+    /// resolves through):
+    ///   • workspace → route to `backend.renameWorkspace(at:to:)` (the catalog
+    ///     owns workspace names — `""` reverts to the number).
+    ///   • an isolate desktop's `.matched` → a DISPLAY-only override on
+    ///     `isolateLabelOverride` (ordinal-keyed, never the backend): a non-empty
+    ///     `label` SETS it; an empty / all-whitespace `label` DELETES the key
+    ///     (revert to the config label — storing `""` would blank the header).
+    ///     Re-render via `apply`. Its `.holding` loud-rejects.
+    /// Section-model OFF (degrade — `lastSections` empty) → every slot is a
+    /// workspace; resolve `n` against the reorder-applied workspace list (the
+    /// same numbers `--focus` and the tree's degrade header captions show)
+    /// and route to `renameWorkspace`. An out-of-range `n` is loud-but-non-fatal.
     func renameSection(indexN1Based n: Int, to label: String) {
         let trimmed = label.trimmingCharacters(in: .whitespaces)
         // Degrade path: no section model here → all workspaces.
@@ -775,25 +779,6 @@ extension Controller {
         }
     }
 
-    /// t-0020: `facet section --match N PREDICATE` → set the Nth section's
-    /// runtime (session-only) isolate `match`, addressed by its 1-based
-    /// tree-order index. The live-tuning twin of `renameSection(indexN1Based:to:)`,
-    /// but MATCH belongs to the `.matched` section ALONE, so the seam differs in
-    /// three ways:
-    ///   1. Only `.matched` is accepted — a workspace (the exclusive substrate)
-    ///      and a `.holding` section (membership is the match's COMPLEMENT, not a
-    ///      match of its own) both loud-reject. The degrade path (section model
-    ///      off) is all workspaces → also rejected.
-    ///   2. The override (`isolateMatchOverride`) replaces the projection's
-    ///      INPUT, not its output.
-    ///   3. The predicate is VALIDATED (`FacetFilter.parse`) but stored VERBATIM;
-    ///      an invalid predicate keeps the working value and loud-rejects with a
-    ///      caret (never clobbers a good match with a typo).
-    /// An EMPTY predicate reverts to the config match by DELETING the override
-    /// key (checked BEFORE `parse`, since `parse("")` is `.success(.all)` — an
-    /// empty value is a revert gesture, not a stored match-everything). The
-    /// ordinal gate mirrors the isolate desktop branch of `renameSection`: a write under
-    /// `?? -1` would orphan the override in a bucket the seam can't read.
     /// t-0020 GUI deferred-commit entry: set the isolate desktop `match` for the section
     /// with the STABLE `sectionID` captured when the inline editor opened. The
     /// editor is long-lived (the user types a predicate), so `lastSections` can
@@ -817,6 +802,25 @@ extension Controller {
         setSectionMatch(indexN1Based: pos0 + 1, to: predicate)
     }
 
+    /// t-0020: `facet section --match N PREDICATE` → set the Nth section's
+    /// runtime (session-only) isolate `match`, addressed by its 1-based
+    /// tree-order index. The live-tuning twin of `renameSection(indexN1Based:to:)`,
+    /// but MATCH belongs to the `.matched` section ALONE, so the seam differs in
+    /// three ways:
+    ///   1. Only `.matched` is accepted — a workspace (the exclusive substrate)
+    ///      and a `.holding` section (membership is the match's COMPLEMENT, not a
+    ///      match of its own) both loud-reject. The degrade path (section model
+    ///      off) is all workspaces → also rejected.
+    ///   2. The override (`isolateMatchOverride`) replaces the projection's
+    ///      INPUT, not its output.
+    ///   3. The predicate is VALIDATED (`FacetFilter.parse`) but stored VERBATIM;
+    ///      an invalid predicate keeps the working value and loud-rejects with a
+    ///      caret (never clobbers a good match with a typo).
+    /// An EMPTY predicate reverts to the config match by DELETING the override
+    /// key (checked BEFORE `parse`, since `parse("")` is `.success(.all)` — an
+    /// empty value is a revert gesture, not a stored match-everything). The
+    /// ordinal gate mirrors the isolate desktop branch of `renameSection`: a write under
+    /// `?? -1` would orphan the override in a bucket the seam can't read.
     func setSectionMatch(indexN1Based n: Int, to rawPredicate: String) {
         // Trim at entry (mirrors `renameSection`): a whitespace-only predicate
         // parses to match-ALL (`.all` is `.ok`), so stored verbatim — and now

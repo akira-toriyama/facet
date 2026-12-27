@@ -21,8 +21,9 @@ public enum ConfigSnapshot {
     /// the Controller holds them (see `Controller` + `FilterProjection`).
     public struct Overrides: Sendable, Equatable {
         /// `[macDesktopOrdinal: [wsSlot: name]]` — workspace names. `wsSlot` is
-        /// the 0-based index among `type="workspace"` sections (matching
-        /// `Controller.gatherOverrides`), which the k-th live workspace fills.
+        /// the 0-based index among the desktop's `[[desktop.N.section]]` rows
+        /// (matching `Controller.gatherOverrides`), which the k-th live
+        /// workspace fills.
         /// Only the CURRENT desktop's workspaces are knowable, so this is
         /// populated for that ordinal alone.
         public var workspaceLabel: [Int: [Int: String]]

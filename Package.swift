@@ -107,6 +107,9 @@ let package = Package(
         //          context menu (sill#292, t-5yt5); ConfigSchema: a report says
         //          what is used instead, and names defined twice are reported
         //          (sill#294); Effects
+        //   13.3.0 (minor) ThemeKitUI: a `ThemedMenu` opened at a point can stay
+        //          while its host window changes size (sill#299, t-xa4y), and a
+        //          list takes the sizes, type and inks of its rows; DaemonKit
         // So there is no module facet can assume is insulated, and
         // ThemeKitUI is the highest-traffic one: the last two pin bumps
         // (#458 → 8.8.1, #462 → 8.8.2) both shipped to fix a ThemeKitUI
