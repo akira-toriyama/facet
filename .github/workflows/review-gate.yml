@@ -11,10 +11,12 @@ name: review-gate
 
 on:
   pull_request:
-    # labeled and unlabeled are not in the default types. Putting the label
-    # on is what starts the run that passes, and taking it off starts a run
-    # that fails again.
-    types: [opened, synchronize, reopened, labeled, unlabeled]
+    # labeled, unlabeled and edited are not in the default types. Putting the
+    # label on is what starts the run that passes, and taking it off starts a
+    # run that fails again. edited is the one event of a pull request whose
+    # base branch changes, which changes the lines it holds. A new title or
+    # body is that event too, and the gate judges then as on any other event.
+    types: [opened, synchronize, reopened, labeled, unlabeled, edited]
 
 # A reusable can only downgrade the caller's token, never raise it, so what
 # the gate writes is granted here. pull-requests: write is the gate's comment
