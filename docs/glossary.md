@@ -53,15 +53,16 @@ flowchart TB
     NATIVE["NativeAdapter (sole backend)"]
     AXHELPERS["FacetAccessibility (AXFocus / AXTitles / AXGeom / Displays / WindowEventObserver / MacDesktops)"]
   end
-  subgraph VIEW["FacetView — GUI only"]
-    PANELHOST["PanelHost"]
-    SIDEBAR["TreeContentView (SwiftUI tree, on sill's ThemedListView)"]
-    GRID["Grid overlay"]
+  subgraph VIEW["FacetView* — GUI only (SwiftUI on sill)"]
+    TREE["TreePanelView (tree view)"]
+    GRID["GridContentView (grid view)"]
+    RAIL["RailContentView (rail view)"]
     THEME["pal (palette)"]
   end
   subgraph APP["FacetApp — @main + CLI"]
     MAIN["FacetApp.Main"]
     CTRL["Controller (application coordinator)"]
+    PANELHOST["PanelHost (the tree's panel)"]
     DNC["Distributed<br/>Notification"]
   end
   MAIN -->|argv| CTRL
@@ -69,9 +70,10 @@ flowchart TB
   CTRL -->|WindowBackend| NATIVE
   NATIVE --> AXHELPERS
   CTRL --> PANELHOST
-  PANELHOST --> SIDEBAR
-  PANELHOST --> GRID
-  PANELHOST --> THEME
+  PANELHOST --> TREE
+  CTRL --> GRID
+  CTRL --> RAIL
+  VIEW --> THEME
 ```
 
 ---
@@ -290,10 +292,9 @@ cases in `FacetApp.canonicalViews` + `Controller.dispatchView/Hide/Toggle` —
 
 ### tree view
 The **hierarchical list of [[facet workspace]]s** shown in the left
-sidebar. Rendered in SwiftUI on sill's `ThemedListView` since #448.
+sidebar. Rendered in SwiftUI on sill's `ThemedListView`.
 - Code: `TreeContentView` / `TreeViewModel` (`FacetViewTree`), in the
-  panel's `TreePanelView`, hosted by `PanelHost` (`FacetApp`). The AppKit tree (`SidebarView`) was retired
-  by t-67th
+  panel's `TreePanelView`, hosted by `PanelHost` (`FacetApp`)
 - **Don't call it:** sidebar, outline, list
 
 ### grid view
@@ -309,8 +310,8 @@ screen's **[[edge]]s** carries a one-row strip of WS window-thumbnail
 mini-screens, with **active pinned to the strip center** and neighbors
 cyclically placed. Arrows along the strip axis **rotate the strip** (center
 = selection / preview only — the hero follows); Return/click switches and
-closes; Esc closes; windows drag between WSs / header-drag swaps. When WSs
-exceed `[rail] cells`, cells never shrink — the strip **rotates** (peek at
+closes; Esc closes; windows drag between WSs / a header drag reorders them.
+When WSs exceed `[rail] cells`, cells never shrink — the strip **rotates** (peek at
 both ends signals "there's more"). A different role from tree / grid (fast
 switching + bird's-eye). Never auto-shows at launch (facet always starts
 agent-only; every view is summoned). #109 shipped → M9-3/M9-4 made it
@@ -816,7 +817,7 @@ and vanish〕; with `[config] export-path` set, it snapshot-persists under
 the same conditions as `--match`. The `holding` section is a **loud
 reject** = it is synthesized from the match's complement and has no config
 key to write to. An empty label reverts; relaunch resets;
-`facet reload` keeps it.
+`facet daemon --reload` keeps it.
 `--match N "expr"` retargets an [[isolate desktop]]'s `match` at runtime
 (session-only, a [[facet filter]] expression; empty reverts to config).
 GUI twin = tree header right-click → Section ▸ Rename / Edit match.

@@ -21,7 +21,7 @@ re-confirmation.
   Port; ``FacetAdapterNative`` = an Adapter; ``FacetCore`` lives
   inside the hexagon. Clean Architecture restates this idea
   with more layers; the rosetta-stone table in
-  [docs/architecture.md](docs/architecture.md) shows the mapping.
+  [docs/architecture.md](architecture.md) shows the mapping.
 - [jasontaylordev/cleanarchitecture](https://github.com/jasontaylordev/cleanarchitecture)
   *(reviewed 2026-05-21)* — canonical CA 4-layer template
   (.NET reference for the concept).
@@ -29,7 +29,7 @@ re-confirmation.
   *(reviewed 2026-05-21)* — Swift-native CA module layout. The
   Domain / Platform / Features / Application split informed the
   rosetta-stone table in
-  [docs/architecture.md](docs/architecture.md).
+  [docs/architecture.md](architecture.md).
 - [tuan188/CleanArchitecture](https://github.com/tuan188/CleanArchitecture)
   *(reviewed 2026-05-21)* — second Swift-CA reference; consult
   if a fundamental restructure is on the table.

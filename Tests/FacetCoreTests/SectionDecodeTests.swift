@@ -173,11 +173,9 @@ struct SectionDecodeTests {
         #expect(origins[1]?.count == 2)
         // Sorted header order: "desktop.01.section" < "desktop.1.section".
         #expect(origins[1]?[0].section.label == "Zero")
-        #expect(origins[1]?[0].declOrder == 0)
         #expect(origins[1]?[0].headerName == "desktop.01.section")
         #expect(origins[1]?[0].rawOrdinal == 0)
         #expect(origins[1]?[1].section.label == "Plain")
-        #expect(origins[1]?[1].declOrder == 1)
         #expect(origins[1]?[1].headerName == "desktop.1.section")
         #expect(origins[1]?[1].rawOrdinal == 0)
         // LOAD-BEARING: both rawOrdinal == 0, yet the headers DIFFER.

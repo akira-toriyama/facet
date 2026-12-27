@@ -120,8 +120,8 @@ extension FacetConfig {
                     continue
                 }
                 macDesktopSectionOrigins[ordinal, default: []].append(DesktopSectionOrigin(
-                    section: row.section, declOrder: earlier.count,
-                    headerName: "desktop.\(name).section", rawOrdinal: row.rawOrdinal))
+                    section: row.section, headerName: "desktop.\(name).section",
+                    rawOrdinal: row.rawOrdinal))
             }
         }
         macDesktopSectionConfigs = macDesktopSectionOrigins.mapValues { $0.map(\.section) }

@@ -98,10 +98,10 @@ desktop 6: DesktopMeta(type: FacetCore.DesktopType.isolate, label: "", match: "a
 desktop 7: DesktopMeta(type: FacetCore.DesktopType.isolate, label: "", match: "workspace=Web", layout: nil, showNonMatching: false)
 desktop 8: DesktopMeta(type: FacetCore.DesktopType.workspace, label: "", match: "", layout: nil, showNonMatching: false)
 desktop 9: DesktopMeta(type: FacetCore.DesktopType.isolate, label: "", match: "app=x", layout: nil, showNonMatching: false)
-desktop 2 section: DesktopSectionOrigin(section: FacetCore.DesktopSection(label: "Code", layout: nil), declOrder: 0, headerName: "desktop.2.section", rawOrdinal: 0)
-desktop 2 section: DesktopSectionOrigin(section: FacetCore.DesktopSection(label: "Old", layout: nil), declOrder: 1, headerName: "desktop.2.section", rawOrdinal: 2)
-desktop 2 section: DesktopSectionOrigin(section: FacetCore.DesktopSection(label: "Kept", layout: nil), declOrder: 2, headerName: "desktop.2.section", rawOrdinal: 3)
-desktop 9 section: DesktopSectionOrigin(section: FacetCore.DesktopSection(label: "No sections here", layout: nil), declOrder: 0, headerName: "desktop.9.section", rawOrdinal: 0)
-desktop 13 section: DesktopSectionOrigin(section: FacetCore.DesktopSection(label: "", layout: nil), declOrder: 0, headerName: "desktop.13.section", rawOrdinal: 0)
+desktop 2 section: DesktopSectionOrigin(section: FacetCore.DesktopSection(label: "Code", layout: nil), headerName: "desktop.2.section", rawOrdinal: 0)
+desktop 2 section: DesktopSectionOrigin(section: FacetCore.DesktopSection(label: "Old", layout: nil), headerName: "desktop.2.section", rawOrdinal: 2)
+desktop 2 section: DesktopSectionOrigin(section: FacetCore.DesktopSection(label: "Kept", layout: nil), headerName: "desktop.2.section", rawOrdinal: 3)
+desktop 9 section: DesktopSectionOrigin(section: FacetCore.DesktopSection(label: "No sections here", layout: nil), headerName: "desktop.9.section", rawOrdinal: 0)
+desktop 13 section: DesktopSectionOrigin(section: FacetCore.DesktopSection(label: "", layout: nil), headerName: "desktop.13.section", rawOrdinal: 0)
 refused = false
 managed desktops of 1...13 = 1 2 6 7 8 9 13

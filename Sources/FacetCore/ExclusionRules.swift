@@ -62,10 +62,6 @@ public struct ExclusionRule: Sendable, Equatable {
 
     /// True iff the matcher's constraints all hold for `p`.
     public func matches(_ p: WindowProbe) -> Bool { matcher.matches(p) }
-
-    /// Whether this rule references AX role/subrole — lets the
-    /// adapter skip the AX probe when no rule needs it.
-    public var needsAXRole: Bool { matcher.needsAXRole }
 }
 
 /// Ordered rule set. First matching rule wins (file order = priority).
@@ -74,9 +70,6 @@ public struct ExclusionRules: Sendable, Equatable {
     public init(_ rules: [ExclusionRule] = []) { self.rules = rules }
 
     public var isEmpty: Bool { rules.isEmpty }
-
-    /// Whether any rule references AX role/subrole.
-    public var anyNeedsAXRole: Bool { rules.contains(where: \.needsAXRole) }
 
     /// The action of the first rule that matches `p`, or `nil` when
     /// none match (window is managed normally).

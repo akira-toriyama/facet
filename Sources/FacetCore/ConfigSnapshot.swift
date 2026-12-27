@@ -7,10 +7,9 @@
 // config.toml, calls this, and atomic-writes the result to `[config]
 // export-path`; config.toml itself is never touched here.
 //
-// The mapping from a projected section id back to a raw `[[desktop.N.section]]`
-// element is `FacetConfig.macDesktopSectionOrigins`, which comes out of the SAME
-// decode the projection reads, so it can never drift from `FilterProjection`'s
-// `declOrder`.
+// The mapping from a workspace slot back to a raw `[[desktop.N.section]]` element
+// is `FacetConfig.macDesktopSectionOrigins`, which comes out of the SAME decode
+// that seeds the workspaces, so the two can never drift.
 
 import Foundation
 import Toml

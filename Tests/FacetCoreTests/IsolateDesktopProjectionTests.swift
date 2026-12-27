@@ -75,7 +75,7 @@ struct IsolateDesktopProjectionTests {
         let r = FilterProjection.projectIsolateDesktop(
             workspaces: wss, match: "app~=Chrome", label: "Web",
             showNonMatching: true)
-        // declOrder 0 → the runtime change-match keys on this id.
+        // The runtime change-match keys on this id.
         #expect(r.sections[0].id == "section:0:Web")
         #expect(r.sections[1].id == "holding:1")
     }

@@ -18,7 +18,10 @@
 # on launch, purely so editor completion stays in sync with the binary;
 # your settings file is left untouched.) Runtime CLI overrides (e.g.
 # `facet daemon --theme dracula`) apply for the current session only. To
-# make a change stick, edit the value here and restart facet.
+# make a change stick, edit the value here: a running facet applies the
+# file each time you save it. Three things wait for a restart: the `type`
+# of a [desktop.N], any change to its [[desktop.N.section]] blocks, and
+# `thumbnail-refresh-seconds` in [grid].
 #
 # ONE exception — opt-in config auto-persistence (see [config] below):
 # set `export-path` and facet auto-EXPORTS a live snapshot of your
@@ -144,12 +147,15 @@ name = "terminal"
 #
 #   "off"     — no effect; the tree shows a plain theme-accent border,
 #               the grid / rail show none (the default).
+#   One of 16 effects, for example:
 #   "neon"    — Tokyo-Night blue, electric-neon flashes.
 #   "cyber"   — teal / aqua matrix.
 #   "vapor"   — synthwave pink → purple → cyan.
 #   "kawaii"  — soft pastels.
 #   "chomp"   — arcade yellow → blue (the chomp theme's flash).
 #   "rainbow" — full spectrum (resting hue slowly cycles).
+#   Your editor completes the other names from the schema.
+#
 #   "random"  — pick a random effect at each launch / `daemon --reload`.
 #
 # The border flashes a quick neon burst on a workspace switch, then
@@ -435,7 +441,7 @@ enabled = false
 # wherever its app put it, which can be *under* the tiled layout. This
 # is a ONE-SHOT nudge fired once when the window actually OPENS — NOT a
 # continuous pin (a pre-existing float is left alone on a desktop
-# switch). Read once at launch; edit then restart facet to change.
+# switch).
 #   raise    — (default) lift it to the front of its own app's window
 #              stack WITHOUT taking keyboard focus (facet never steals
 #              focus). Enough for the common case (a dialog the active
@@ -496,9 +502,8 @@ enabled = false
 # Example: System Settings IS a standard window, so the allowlist
 # would tile it — but it's a reach-for-then-dismiss window, so float
 # it instead of letting it shove the layout around. (Regex is a
-# substring search; the dots match literal dots here. facet's TOML
-# reader does not unescape backslashes — write regex metachars bare,
-# not "\\.".)
+# substring search, and a bare dot matches any character. For a literal
+# dot, write \\. in a "…" string, or \. in a '…' string.)
 [[exclude]]
 app = "com.apple.systempreferences"
 action = "float"
@@ -593,9 +598,9 @@ action = "ignore"
 # -----------------------------------------------------------------
 # Per-window tags (no config key — assigned at RUNTIME only)
 # -----------------------------------------------------------------
-# A window can carry any number of free-form string tags. There is no
-# tag vocabulary to declare here — tags are created on first use and
-# attached live with the CLI:
+# A window can carry any number of free-form string tags. No tag has to
+# be declared: tags are created on first use ([tags] above only offers
+# names in the tag editor) and attached live with the CLI:
 #   facet window --tag NAME / --untag NAME / --toggle-tag NAME
 #   facet window --retag OLD NEW
 # Tags are session-only (never persisted) and per-mac-desktop. They
@@ -615,9 +620,8 @@ action = "ignore"
 # minimum; true hide (gone from Mission Control + Cmd-Tab) isn't
 # possible via public APIs, and facet stays inside that contract.
 
-# Tiling (M5 Phase γ) is opt-in per workspace via the CLI; no
-# config key. Each WS starts at `[layout] default` (see above) and
-# can be changed live with:
+# Tiling: a workspace starts in the `layout` of its section below, or
+# in `[layout] default` (see above). Change it live with:
 #
 #     facet workspace --focus 1
 #     facet workspace --layout bsp     # this WS now auto-tiles BSP
@@ -629,14 +633,12 @@ action = "ignore"
 #     facet window --toggle-orientation    # rotate parent split (bsp)
 #     facet window --cycle-stack next|prev # rotate stack focus
 #
-# Frozen scope: bsp / stack / float. master_stack / scrolling /
-# traditional are out (see docs/architecture.md "Phase γ frozen
-# decisions"). System dialogs / sheets / floating palettes get
-# auto-floated on first sight via AX role detection — your
-# manual `--toggle-float` is always authoritative once set.
+# System dialogs / sheets / floating palettes get auto-floated on
+# first sight via AX role detection — your manual `--toggle-float`
+# is always authoritative once set.
 #
-# Per-WS mode is *runtime* state (not persisted in config) — set
-# `[layout] default` above to control what every WS starts at.
+# A layout set live lasts for the session, unless [config] above
+# keeps your session edits.
 
 # -----------------------------------------------------------------
 # Per-mac-desktop sections  [[desktop.N.section]]
