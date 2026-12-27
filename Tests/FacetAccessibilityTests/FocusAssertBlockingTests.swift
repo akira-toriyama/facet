@@ -2,11 +2,12 @@ import Testing
 @testable import FacetAccessibility
 import FacetCore
 
-/// `Focus.assertBlocking` — the synchronous focus-confirm loop that gates
-/// cross-workspace window-ops (audit controller-04). The ops act on the
-/// FOCUSED window, so the loop must keep re-asserting AX focus until the
+/// `Focus.assertBlocking` — the synchronous focus-confirm loop — and
+/// `Focus.perform`, the window-ops it gates (audit controller-04). The ops act
+/// on the FOCUSED window, so the loop must keep re-asserting AX focus until the
 /// backend's own focused-window state matches the target, then return
-/// `true`; or give up after the attempt cap and return `false`.
+/// `true`; or give up after the attempt cap and return `false`, and then no op
+/// may run.
 ///
 /// The live WM post-switch default-focus race can't be reproduced
 /// deterministically, so this pins the *mechanism* the fix relies on: a
@@ -23,6 +24,7 @@ struct FocusAssertBlockingTests {
         let target: WindowID
         let confirmOnCall: Int
         private(set) var focusCalls = 0
+        private(set) var performed: [WindowAction] = []
 
         init(target: WindowID, confirmOnCall: Int) {
             self.target = target
@@ -40,7 +42,7 @@ struct FocusAssertBlockingTests {
         func moveWindow(_ id: WindowID, toWorkspaceIndex index: Int) {}
         func setLayoutMode(workspaceIndex index: Int, mode: String) {}
         func closeWindow(_ id: WindowID) {}
-        func perform(_ action: WindowAction) {}
+        func perform(_ action: WindowAction) { performed.append(action) }
         func retileActiveWorkspace() {}
         func windowMenu(mode: String, floating: Bool, isMaster: Bool,
                         windowCount: Int, isSticky: Bool) -> [WindowMenuItem] { [] }
@@ -77,5 +79,23 @@ struct FocusAssertBlockingTests {
         let ok = Focus.assertBlocking(target, backend: stub, attempts: 50)
         #expect(ok)
         #expect(stub.focusCalls == 1)   // no wasted re-asserts
+    }
+
+    /// A window can close while its menu is open (t-7w7g): run anyway, its ops
+    /// would land on the window that has focus instead.
+    @Test func noOpRunsOnAWindowThatNeverTakesFocus() {
+        let target = win(66)
+        let stub = FocusStub(target: target.id, confirmOnCall: Int.max)
+        #expect(!Focus.perform([.toggleFloat, .promoteToMaster], on: target,
+                               backend: stub, attempts: 3))
+        #expect(stub.performed.isEmpty)
+    }
+
+    @Test func theOpsRunInOrderOnceFocusIsConfirmed() {
+        let target = win(66)
+        let stub = FocusStub(target: target.id, confirmOnCall: 2)
+        #expect(Focus.perform([.toggleFloat, .promoteToMaster], on: target,
+                              backend: stub, attempts: 3))
+        #expect(stub.performed == [.toggleFloat, .promoteToMaster])
     }
 }

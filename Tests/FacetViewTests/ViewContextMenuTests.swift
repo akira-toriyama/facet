@@ -95,6 +95,18 @@ struct ViewContextMenuTests {
         #expect(panels.filter(\.isVisible).isEmpty)
     }
 
+    /// The tree's panel changes height with every row, so another window that
+    /// opens or closes must not take the menu away.
+    @Test func aMenuStaysWhereItIsWhileItsHostMovesAndGrows() throws {
+        let host = hostWindow()
+        open("menu", in: host)
+        defer { ViewContextMenu.close() }
+        let frame = try #require(panels.last).frame
+        host.setFrame(NSRect(x: 180, y: 120, width: 200, height: 320), display: false)
+        #expect(ViewContextMenu.isOpen)
+        #expect(try #require(panels.last).frame == frame)
+    }
+
     /// The tag editor opens a menu over itself, and both would sit at
     /// `.popUpMenu`, where the window shown last is in front.
     @Test func aMenuSitsAboveTheInlineEditors() throws {

@@ -17,9 +17,9 @@
 //                    AX focus and stops only when the backend agrees
 //                    the target window is focused.
 //   - `assertBlocking` — synchronous twin of `assert` that BLOCKS the
-//                    current off-main thread until focus is confirmed,
-//                    so a synchronous follow-up sequence (`runWindowOps`
-//                    acting on the focused window) can be gated on it.
+//                    current off-main thread until focus is confirmed.
+//                    `perform` runs its ops, which act on the focused
+//                    window, only behind it.
 //
 // Shared with FacetAdapterNative via this module (extracted out
 // of FacetAdapterRift at M5).
@@ -45,22 +45,35 @@ public enum Focus {
         }
     }
 
-    /// Synchronous twin of `assert` for callers that must run follow-up
-    /// work *after* focus is confirmed — e.g. window-ops that act on the
-    /// FOCUSED window (`Controller.runWindowOps`): the ops can't run until
-    /// the target actually holds focus, and the async `assert` returns
-    /// immediately (self-reschedules), so it can't gate a synchronous
-    /// sequence. Blocks the CURRENT thread, re-asserting AX focus each
-    /// pass until the backend agrees (closed loop on ground truth) or the
-    /// cap (~1.5 s) is hit — deterministically beating the WM's
-    /// post-switch default focus, where a single focus + fixed sleep loses.
+    /// Run `ops` on `window`, in order and 120 ms apart, so that the effect
+    /// of each is visible before the next lands. An op acts on whatever window
+    /// has focus (`WindowAction`), so when focus never reaches `window` NONE of
+    /// them runs, and this returns false.
     ///
-    /// MUST be called off-main (it sleeps): today only `runWindowOps` on
-    /// `cliQueue`. Returns whether focus was confirmed before the cap.
-    @discardableResult
-    public static func assertBlocking(_ window: Window,
-                                      backend: any WindowBackend,
-                                      attempts: Int = assertAttempts) -> Bool {
+    /// MUST be called off-main, like the `assertBlocking` it waits on.
+    public static func perform(_ ops: [WindowAction], on window: Window,
+                               backend: any WindowBackend,
+                               attempts: Int = assertAttempts) -> Bool {
+        guard assertBlocking(window, backend: backend, attempts: attempts)
+        else { return false }
+        for op in ops { backend.perform(op); usleep(120_000) }
+        return true
+    }
+
+    /// Synchronous twin of `assert` for callers that must run follow-up
+    /// work *after* focus is confirmed (`perform`): the async `assert`
+    /// returns immediately (self-reschedules), so it can't gate a
+    /// synchronous sequence. Blocks the CURRENT thread, re-asserting AX
+    /// focus each pass until the backend agrees (closed loop on ground
+    /// truth) or the cap (~1.5 s) is hit — deterministically beating the
+    /// WM's post-switch default focus, where a single focus + fixed sleep
+    /// loses.
+    ///
+    /// MUST be called off-main (it sleeps). Returns whether focus was
+    /// confirmed before the cap.
+    static func assertBlocking(_ window: Window,
+                               backend: any WindowBackend,
+                               attempts: Int = assertAttempts) -> Bool {
         var left = attempts
         while left > 0 {
             AX.focus(window)

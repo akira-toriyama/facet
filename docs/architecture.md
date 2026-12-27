@@ -74,6 +74,11 @@ owns. The per-view wiring:
   `DesktopBandView`, `TreeContentView` with its skeleton, and the
   border. A local mouse monitor in `PanelHost` moves the panel and runs
   the band's gestures, because `performDrag` needs the AppKit event.
+  `PanelPointerReentry` gives the panel its mouse tracking back when
+  another app's window is dropped with the pointer over it: macOS sends
+  the panel no `mouseEntered` then, and the rows show no hover until
+  the pointer leaves and comes back (the measurements are in its file
+  comment).
   `TreePanelModel` (`@Observable`) holds what surrounds the list.
   `TreeContentView` renders on sill's
   `ThemedListView`; `TreeViewModel` (`@Observable`) is fed by the

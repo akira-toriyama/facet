@@ -404,8 +404,8 @@ extension Controller {
                 title: row.secondary ?? row.primary,
                 palette: palette, filterable: filterable,
                 onEditTags: onEditTags
-            ) { [weak self] ops, w, ws in
-                self?.runWindowOps(ops, on: w, workspaceIndex: ws)
+            ) { [weak self] ops, w in
+                self?.runWindowOps(ops, on: w)
             }
         }
     }
