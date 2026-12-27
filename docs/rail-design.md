@@ -1,6 +1,6 @@
 # rail — summoned WS switcher (the Theme D (ii) design memo)
 
-Status: ✅ **shipped #109 (2026-05-31)** — shipped as `facet --view rail`
+Status: ✅ **shipped #109 (2026-05-31)** — shipped as `facet view --open rail`
 (`Sources/FacetViewRail/`, registered in `canonicalViews`). ⚠️ **The
 implementation diverged from this memo's original design**: the shipped
 version is not "bottom-of-screen chips + a central hover preview" but a

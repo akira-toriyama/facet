@@ -60,12 +60,12 @@ wraps it for drawing — so `FacetView` imports no OS capture backend.
   dock-bar, command palette, etc.) plug in without touching Core
   or Adapter.
 
-## The view layer after the SwiftUI migration
+## The view layer
 
-Since the migration PRs (#448 tree / #456 grid / #457 rail) all three
-views render in **SwiftUI on [sill](https://github.com/akira-toriyama/sill)'s
-`ThemeKitUI`** widget layer, hosted inside AppKit panels the app layer
-owns. The per-view wiring:
+All three views render in **SwiftUI on
+[sill](https://github.com/akira-toriyama/sill)'s `ThemeKitUI`** widget
+layer, in windows that the app layer makes with sill's window shell. The
+per-view wiring:
 
 - **tree** — `PanelHost` (`FacetApp`) owns the panel (sill's window
   shell, `ShellPanel`), the search field and the line-pets
@@ -90,8 +90,7 @@ owns. The per-view wiring:
   The rest of the tree's state lives beside it: keyboard nav
   (`Controller.treeKbNav`), the search band (`PanelHost.isSearching`)
   and the `--loading` skeleton (`Controller.loadingSkeleton`, a pure
-  `LoadingSkeleton`). The AppKit tree (`SidebarView`) is gone (t-67th;
-  its last commit is `5035d60`).
+  `LoadingSkeleton`).
 - **grid** — `Controller+Grid` builds
   `NSHostingView(rootView: GridContentView(model: GridViewModel))`.
   Keyboard nav is host-driven (a local monitor feeds the view
@@ -106,13 +105,14 @@ The tree's search field is sill's AppKit `ThemedTextField`
 (`ThemeKit`); palettes come from sill's `Palette` / `PaletteKit`
 (the `pal` var). The `[border]` of all three views is sill's
 `AnimatedBorderView`; `SurfaceBorder` (`FacetView`) maps the config to
-its inputs. Which sill product each target links is declared (with the
+its inputs. The context menus of all three are sill's `ThemedMenu`,
+opened by `ViewContextMenu` (`FacetView`). The tag editor and the section
+editor are SwiftUI in one `EditPopover` slot (`FacetView`), over the pure
+`TagEditState` and `SectionEditState`. Which sill product each target links is declared (with the
 bump-risk record) in `Package.swift`.
 
-What each surface can do today, and which of them still render through
-facet's own AppKit classes, is listed in
-[capabilities.md](capabilities.md) — the baseline the rest of the sill
-migration is measured against.
+What each surface can do, which part draws it, and what facet still calls
+AppKit for: [capabilities.md](capabilities.md).
 
 ## Milestones
 
@@ -159,7 +159,7 @@ Canonical: `facet-future-roadmap` memory.
 | **A. Tree DnD parity** | WS / window DnD reorder in tree view (feature parity with grid view) | ✅ shipped (#72) |
 | **B. Extended layouts** | Add Centered Master (3-column, for ultrawide) / Scrolling columns (niri-like) to Phase γ's `bsp` + `stack` | ✅ shipped (#73–80) — monocle / tall / centered-master / grid / spiral + master ops. Naming cleanup went through #108 (monocle folded into stack; centered-master→centered) and **settled as the 5-sided master family in M9-2**: `master-left` / `master-right` / `master-top` / `master-bottom` / `master-center` + grid / spiral (tall/wide/centered were breaking renames; the `--toggle-orientation` master flip retired). Scrolling columns (niri-like) unimplemented (M11-4) |
 | **C. CLI redesign** | Redesign with consistency / coherence first, informed by yabai's rich parameter design. **Breaking changes OK** (Tommy explicit) | ✅ shipped (#81 / #82) — `facet workspace` / `window` subject-verb |
-| **D. New view types** | The initial candidates — (i) free-placement canvas, Google-Maps-like / (ii) WS DnD reorder, Mission-Control-like — were both rejected → the alternative **rail view** (full-screen WS overview bar) adopted | ✅ shipped as `facet --view rail` (#109) |
+| **D. New view types** | The initial candidates — (i) free-placement canvas, Google-Maps-like / (ii) WS DnD reorder, Mission-Control-like — were both rejected → the alternative **rail view** (full-screen WS overview bar) adopted | ✅ shipped as the rail view, `facet view --open rail` (#109) |
 
 Pre-work invariants: don't break `facet-buddha-palm-principle` (respect the OS) / don't contradict `facet-scope-exclusions` (the 15 not-dos) / keep the `WindowBackend`-protocol-mediated design (don't break the unit-test stub seam).
 
@@ -468,15 +468,12 @@ appearing in two view code paths, that's the signal to extract a
 `FacetUseCases` module. Until then, the rule is YAGNI (memory:
 [[design-principles]]).
 
-### Why no ViewModels
+### View models
 
-Clean Architecture / MVVM patterns usually put a ViewModel
-between the View and the Use Case. Since the SwiftUI migration this
-section's premise flipped for the overview surfaces: the grid and the
-rail ARE view-model-driven now (`GridViewModel` / `RailViewModel`,
-@Observable, fed by the Controller's monitors — the tree invariant:
-no SwiftUI key handling). The old `OverviewView` callback protocol is
-gone with the AppKit views. The tree keeps its `TreeViewModel` seam.
+Each view has one `@Observable` view model: `TreeViewModel`,
+`GridViewModel`, `RailViewModel`. The Controller feeds it the snapshot, and
+hands it each key from its own event monitor. No SwiftUI view handles keys,
+so a key never acts twice.
 
 ## Threading model (catalog serialization, P6)
 
