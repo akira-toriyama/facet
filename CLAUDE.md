@@ -74,17 +74,20 @@ facet は、swift app family の共有ライブラリに乗っている（計画
     decode と、`config --emit-schema`（taplo の補完）と、`config --validate` を動かす → この 3 つはずれようが
     ない。`ConfigFile`（`FacetConfig.file(at:)`）が、file を 1 回読み、1 回 parse し、検査して decode する。
   - `LogKit`（純粋）— 2 段の logger。facet 全体の `log` の実体（*ログ* の節を見る）。
+  - `CLIKit` — コマンドラインの文法の表、`--help`、exit code（*CLI の表面* の節を見る）。
+  - `DaemonKit` — client と server のつなぎ（`FacetApp.link`）: 起動中かを示す lock、DNC の送受信、`daemon --resign`。
   - `FileWatch` — config.toml の hot reload（`FileWatcher`）。[Main.swift](Sources/FacetApp/Main.swift) が、
     最初の読み込みより前に始める。
-  - `ThemeKit`（AppKit の widget）— `ThemedTextField` は、tree の打ち込んで絞り込む検索欄である
-    （facet-3。host の key monitor が、その生きた `isComposing` / `focus()` のハンドルを必要とする）。
-  - `ThemeKitUI`（SwiftUI の widget）— SwiftUI への移行（#448 tree / #456 grid / #457 rail）からの、
-    3 つの view すべての描画面。tree の下に `ThemedListView`、grid の下に `ThemedGrid`、3 つの view の
-    `[border]` の枠に `AnimatedBorderView`（設定からの写しは `FacetView` の `SurfaceBorder` だけ）、tree の
-    パネルの背景と blur に `ThemedBackdropView`、loading skeleton の棒に `ThemedSkeletonView`、context menu に
-    `ThemedMenu` を使う（開くのは `FacetView` の `ViewContextMenu` だけ）。
-    `FacetView`・`FacetViewTree`・`FacetViewGrid`・`FacetApp` が link する。sill を上げるときに
-    最も影響の大きい module である（Package.swift の pin のコメントを見る）。
+  - `ThemeKit`（AppKit の部品）— 3 つの view と editor の window の殻（`makeWindowShell`、`ShellPanel`）と、tree の
+    打ち込んで絞り込む検索欄 `ThemedTextField`（facet-3。host の key monitor が、その生きた `isComposing` /
+    `focus()` のハンドルを必要とする）。
+  - `ThemeKitUI`（SwiftUI の widget）— 3 つの view すべての描画面。tree と editor の一覧に `ThemedListView`、grid に
+    `ThemedGridView`、3 つの view の `[border]` の枠に `AnimatedBorderView`（設定からの写しは `FacetView` の
+    `SurfaceBorder` だけ）、パネルの背景と blur に `ThemedBackdropView`、loading skeleton の棒に
+    `ThemedSkeletonView`、context menu に `ThemedMenu`（開くのは `FacetView` の `ViewContextMenu` だけ）、editor の
+    入力欄に `ThemedTextFieldView`、line pets・hover の preview・DnD の予測の、クリックを通す window に
+    `OverlayShell` を使う。
+    sill を上げるときに最も影響の大きい module である（Package.swift の pin のコメントを見る）。
   - `ListCore`（純粋）— tree の DnD の計算（`DragContext` / `DropTarget` / drag の候補）。drop の経路の
     ために、`FacetApp` も link する。
   - `GridCore`（純粋）— grid の計算（`nextGridIndex` / fit のサイズ決め）。host が動かす、grid の
@@ -354,8 +357,8 @@ FACET_DEBUG=1 .build/release/facet 2>&1 | tee /tmp/facet-bug-$(date +%H%M%S).log
   - **facet は agent だけで起動する** — 起動時にパネルは出ない（設定キー ``default-view`` は削除した）。
     tree が出るのは、明示的に呼び出したとき（``view --open tree`` / chord の hotkey）だけで、それは必ず
     ``enterActive`` する。だから facet は、起動時に focus を奪うことが決して無く、*しかも*、出ている tree が
-    キーボードに反応しないことも決して無い。grid は、作りとして常に key/active である。rail は常に passive で
-    ある。メモリ: [[facet-same-app-window-focus-skylight]]。
+    キーボードに反応しないことも決して無い。grid と rail は、開いている間ずっと key を
+    持つ（sill の `keyMode: .always`）。メモリ: [[facet-same-app-window-focus-skylight]]。
 - **``--edge top|bottom|left|right`` も修飾である**（M9-3）。``view --open rail`` と一緒のときだけ意味を持つ
   （DNC では ``view:rail+edge:NAME`` になる）。``view --open rail`` の無い ``--edge`` は、黙らずに ``exit 2`` に
   なる。rail の strip を画面のどの辺に付けるかを選ぶ（`mac desktop` には依存しない）。strip の軸が、どの矢印で
@@ -505,7 +508,7 @@ FACET_DEBUG=1 .build/release/facet 2>&1 | tee /tmp/facet-bug-$(date +%H%M%S).log
 - **PR で進め、main に直接 push しない**（v1.0.0 から）。`main` には branch protection がある: merge には PR が
   要り、`build` + `lint` の status check が緑でなければならず（strict / 最新であること）、force-push と削除は
   止められる。`enforce_admins` は off なので、緊急の hotfix では maintainer が迂回できる。流れ: feature branch
-  （`docs/` / `feat/` / `fix/` の prefix）→ push → `gh pr create --assignee @me` → squash-merge
+  （`wo/<topic>`）→ push → `gh pr create --assignee @me` → squash-merge
   （`gh pr merge N --squash --delete-branch`）。誤って手元の `main` に commit したら、`git branch <topic>` で
   保存し、`git reset --hard origin/main` の後、その branch を PR にする。メモリ [[pr-conventions]] を見る。
 

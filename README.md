@@ -21,11 +21,11 @@ overview, each summoned on demand (`facet view --open tree|grid|rail`):
 - **Tree** — a translucent always-on-top sidebar listing every
   workspace and its windows as a tree. Click rows to focus, drag a
   window row to move it between workspaces, drag a workspace header
-  (grip on the left) to swap two workspaces' contents, hover for a
-  live on-screen preview.
+  (grip on the left) to change the order of the workspaces, hover for
+  a live on-screen preview.
 - **Grid** — a full-screen overview with one cell per workspace,
   real ScreenCaptureKit thumbnails, and DnD between cells: drag a
-  window thumb to move it, drag a cell's header to swap whole cells.
+  window thumb to move it, drag a cell's header to reorder the cells.
   The grid is summoned on demand (`facet view --open grid`) and dismissed
   with Esc / backdrop click.
 - **Rail** — a full-screen Mission-Control-style workspace switcher: an
@@ -35,7 +35,8 @@ overview, each summoned on demand (`facet view --open tree|grid|rail`):
   rest fan out around it; the browse arrow keys (←/→ on a top/bottom
   rail, ↑/↓ on a left/right one) **rotate the strip** to bring another
   workspace to the centre, Return or a click switches to the centred one,
-  Esc dismisses. Drag a window between workspaces or a header to swap.
+  Esc dismisses. Drag a window to another workspace, or a header to
+  reorder the workspaces.
   Dock the strip with `--edge top|bottom|left|right` (default bottom).
   The thumbnails are justified to fill the strip with even gaps; `[rail]
   strip` caps their size (a percentage of the short screen edge — the
@@ -63,9 +64,15 @@ desktop (the implied type of a sections-only config) behaves exactly as before.
 
 Drag-and-drop follows one model across the views: the **grabbed
 target decides the action** — drag a window to move it, drag a
-workspace header to swap the two workspaces' contents (the workspace
-slots themselves don't move, so hotkey numbering is preserved). No
-modifier keys.
+workspace header to change the order in which all three views list the
+workspaces. No modifier keys. The order lasts for the session. The number
+on a header is its place in that order, which `facet section --focus N`
+takes; `facet workspace --focus N` goes to the same workspace whatever
+the order.
+
+Two gestures swap the contents of two workspaces instead: `Space` on a
+workspace header in the grid or the rail, and a header drag in the tree
+when config.toml has no `[[desktop.N.section]]` for that mac desktop.
 
 All views share the same backend and the same theme, switchable live:
 any of sill's built-in themes, or `random` (`facet --help` lists every
@@ -241,15 +248,15 @@ and change **how many** windows share it (`--inc-master` /
 | Hide a window (⌘H / ⌘M) | tiled neighbours reclaim its slot; it stays in the tree dimmed with a `hidden` badge — click the row to restore it |
 | Click a workspace header (tree) | switch to that workspace |
 | Drag a window row onto another workspace (tree) | move that window in the background — no switch, focus stays put |
-| Drag a workspace header onto another (tree) | swap the two workspaces' contents |
+| Drag a workspace header (tree, grid, rail) | reorder the workspaces (in the tree without `[[desktop.N.section]]`: swap the two workspaces' contents) |
 | Drag empty space, or ⌘-drag anywhere (tree) | reposition the panel (session-only — set `[tree]` geometry in config to pin it) |
 | Double-click the panel header (tree) | reset position + size to the `[tree]` config geometry (or the built-in default) |
-| Right-click (tree) | context menu, by target: window row → actions · workspace header → layout picker · `Desktop N` band → Search (the `s` mode) |
+| Right-click (tree) | context menu, by target: window row → actions · workspace header → `Rename` and the layouts · `Desktop N` band → Search (the `s` mode) |
+| Right-click (grid, rail) | context menu, by target: window thumb → actions · workspace header → the layouts |
 | Hover a window row (tree) | live preview — small popover next to the row by default; switch to `mirror` in `[tree] preview-mode` for full-size at the would-be on-screen frame |
 | Click a cell (grid) | switch to that workspace |
 | Click a window thumb (grid) | switch + focus that window |
 | Drag a thumb to another cell (grid) | move that window to that workspace |
-| Drag a workspace header onto another cell (grid) | swap the entire contents of the two cells |
 
 Show / hide / toggle and keyboard mode are driven entirely from
 the CLI — see [CLI](#cli) below.
@@ -274,7 +281,7 @@ You can also **right-click the `Desktop N` header** for a menu with
 | `↓`/`↑`, `Ctrl-N`/`Ctrl-P`, `j`/`k` | move between rows |
 | `Tab`/`⇧Tab`, `→`/`←`, `l`/`h` | jump to the prev/next workspace |
 | `s` | type-to-filter: fuzzy-search windows across all workspaces (real text field, IME works) |
-| `Space` | lift the selected row for drag-and-drop — a window row moves, a workspace header swaps; then arrows aim the target workspace, `Return`/`Space` commits, `Esc` cancels |
+| `Space` | lift the selected row for drag-and-drop — a window row or a workspace header, with the same result as a drag; then arrows aim the target, `Return`/`Space` commits, `Esc` cancels |
 | `m` | open the selected row's context menu (keyboard-navigable: `↑↓`/`Return`/`Esc`) |
 | `Return` | commit a lift, or (not lifting) switch + focus like a click |
 | `Esc` | back out one level — cancel a lift, else clear the filter, else exit search to nav; never leaves the tree (click away / `Return` on a window to leave nav) |
@@ -331,10 +338,10 @@ won't work; grant **Screen Recording** too if you want grid-view
 thumbnails.
 
 The `curl` line drops a fully-commented [config.toml](config.toml)
-into place; defaults are sane and the app starts with the tree
-sidebar straight away. Edit it to switch the default view, change
-theme, columns, label position, etc. — see the file's comments
-for each option. The shipped template **enables config
+into place. facet opens no panel at launch: summon a view with
+`facet view --open tree`, and bind that to a key
+([Hotkey integration](#hotkey-integration)). The file's comments
+describe each option. The shipped template **enables config
 auto-persistence by default** (`[config]`, see [Configuration](#configuration)):
 facet keeps your session edits across restarts. Comment out that
 block if you'd rather facet never write to your config.toml.
@@ -348,7 +355,9 @@ repo root for every option + inline docs. Runtime CLI overrides
 (`facet daemon --theme dracula` etc.) apply for the current session only;
 edit the file to make a change stick — or opt into config
 auto-persistence (`[config]` below) to have facet keep your session
-edits for you.
+edits for you. A running facet applies the file each time you save it.
+Two changes wait for a restart: the `type` of a `[desktop.N]`, and the
+number of `[[desktop.N.section]]` blocks.
 
 facet takes nothing from a file that is not valid TOML. A running facet keeps
 the config it has and logs why in `/tmp/facet.log`; one that starts with such a
@@ -396,9 +405,9 @@ Frequently-touched keys:
   "Reduce motion" forces instant transitions regardless.
 - `[border]` table — a neon border on every view (tree panel, plus a
   screen-edge frame on the grid overview + rail), layered on top of
-  `theme`. `effect` = `off` (default) / `neon` / `cyber` /
-  `vapor` / `kawaii` / `chomp` / `rainbow` / `random`; `glow` (default `true`)
-  toggles the bloom; `width` sets the line width (px, clamp 0.5–30,
+  `theme`. `effect` = `off` (default), `random` or one of sill's
+  effects (`neon`, `cyber`, `rainbow`, …; the editor completes the names);
+  `glow` (default `true`) toggles the bloom; `width` sets the line width (px, clamp 0.5–30,
   default 1.5).
   The border flashes a neon burst on a workspace switch. `color-cycle-ms`
   (clamp 1000–120000, default 6000 — lower is faster) is the period of the
@@ -416,8 +425,7 @@ Frequently-touched keys:
   stealing focus; `activate` brings the owning app frontmost on
   every fresh float (this *does* steal focus each time — pick it when
   `raise` can't surface floats that open under a different app); `off`
-  leaves it where the app placed it. Only floating windows are touched;
-  read at launch (restart to change).
+  leaves it where the app placed it. Only floating windows are touched.
 - `[[exclude]]` rules — keep popups / unnamed / auxiliary windows out
   of the tiling layout. Match by `app` (bundle-id regex), `title`
   (regex; `^$` = unnamed), `role` / `subrole` (exact AX), and/or
@@ -516,7 +524,7 @@ facet view --open rail --edge left  # dock the rail strip (top|bottom|left|right
 facet view --hide NAME            # close NAME
 facet view --toggle NAME          # toggle NAME
 
-# Tiling (M5 Phase γ)
+# Tiling
 facet workspace --layout NAME     # bsp | stack | master-left | master-right | master-top | master-bottom | master-center | grid | spiral | float
 facet workspace --retile          # re-apply active WS's layout (any tiling mode)
 facet workspace --balance         # reset master ratio / count to the even baseline
@@ -536,8 +544,8 @@ facet window --inc-master|--dec-master       # master window count ±1 (master-*
 # immediately (Spotlight-style) so the arrows / Return / search (s)
 # work at once. Acting on a window (click a row or Return) hands key
 # back first, so same-app focus still works. You can also right-click
-# the "Desktop N" header for Search. (grid is always key/active by
-# construction; rail is passive.)
+# the "Desktop N" header for Search. The grid and the rail take key focus
+# when they open, and keep it until they close.
 
 # Workspace ops
 facet workspace --focus N               # switch to workspace N (1-indexed)
@@ -563,7 +571,7 @@ facet window --unmark NAME        # remove a mark
 # desktop it renames the DESKTOP itself (`[desktop.N] label`) — the symmetric
 # twin of `--match`, which can already retarget what that desktop holds, so a
 # frozen name would end up lying about it. Session-only by default (reset on
-# relaunch, NOT on `facet reload`), and persisted through the snapshot if
+# relaunch, NOT on `facet daemon --reload`), and persisted through the snapshot if
 # `[config] export-path` is set, exactly like `--match`. An empty label reverts.
 # The holding section refuses — it is synthesized from the match's complement
 # and has no name to give. You can also rename from the tree: right-click a
@@ -574,7 +582,7 @@ facet section --rename N "label"   # rename the Nth section's display label
 
 # `--match` retargets an ISOLATE DESKTOP's filter (the `facet filter` predicate)
 # live, session-only (same lifetime as --rename: reset on relaunch, kept on
-# `reload`). Isolate-desktop-only — a workspace section is rejected.
+# `daemon --reload`). Isolate-desktop-only — a workspace section is rejected.
 # An empty PREDICATE reverts to the config match. You can also edit from the
 # tree: right-click the isolate-desktop header → Section ▸ Edit match (or press `m`).
 facet section --match N "tag~=web" # retarget the isolate desktop, re-tiles at once
@@ -628,8 +636,8 @@ facet config --validate           # lint the config file
 
 # Server controls
 facet daemon --theme NAME         # session-only theme (--help lists every NAME)
-facet daemon --reload             # re-read config.toml + apply
-                                  # (theme / preview-mode)
+facet daemon --reload             # re-read config.toml now (saving the
+                                  # file does it too)
 facet daemon --quit               # terminate the running server
 facet daemon --resign             # re-sign Facet.app (after brew install)
 facet daemon --rescue             # recover windows stranded after a crash

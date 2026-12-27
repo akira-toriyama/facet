@@ -111,6 +111,8 @@ let package = Package(
         //          while its host window changes size (sill#299, t-xa4y), and a
         //          list takes the sizes, type and inks of its rows; DaemonKit
         //          `DaemonLink.resign`, the whole of `daemon --resign` (sill#305)
+        //   13.4.0 (minor) ThemeKitUI `AnimatedBorderView`; the rest is pill and
+        //          ink parts that facet does not use
         // So there is no module facet can assume is insulated, and
         // ThemeKitUI is the highest-traffic one: the last two pin bumps
         // (#458 → 8.8.1, #462 → 8.8.2) both shipped to fix a ThemeKitUI

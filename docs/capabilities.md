@@ -1,48 +1,41 @@
-# facet — capability table (the sill-migration baseline)
+# facet — capability table
 
-What facet can do **today**, written down before the rest of the UI moves onto
-sill, so every migration step has a fixed thing to be measured against. The
-rule it serves: **a migration never removes a capability.** A row of this table
-leaves only by an explicit decision of the maintainer, recorded on the row
-itself (what was decided, when, and why) — never by a refactor that quietly
-stopped doing it.
+What facet can do, surface by surface. The rule the table serves: **a change
+never removes a capability by accident.** A row leaves only by a decision of the
+maintainer, recorded in the commit that removes it. A change that replaces a
+surface or a part copies that part's rows into its acceptance list, ports the
+behaviour into tests before it deletes the old implementation, and corrects any
+row it proves wrong in the same pull request.
 
-- **Measured at:** facet `main` `9acaa55` (= release `v8.0.0` + CI / docs
-  commits only), sill pinned at `9.0.0` (`d5c0439`).
-- **How:** read from the source — the `--help` text and the CLI parsers
-  (`Sources/FacetApp/Main.swift`, `FacetApp+Client*.swift`), the key monitors
-  (`Controller+ActiveMode.swift`, `Controller+Grid.swift`,
-  `Controller+Rail.swift`, the panel controllers), the config spec
-  (`config.schema.json`, emitted from `FacetConfig+Spec.swift`), `package.sh`
-  and the Homebrew formula. **Nothing here was exercised on a Mac for this
-  document.** A row that a task proves wrong is corrected in that task's pull
-  request.
-- **Who reads it:** each task that replaces a surface copies the rows of that
-  surface into its acceptance list, ports the behaviour into tests before it
-  deletes the old implementation, and checks the rows again on the VM gate.
+- **Checked for:** release `v10.0.0`, on sill `13.4.0`.
+- **How:** §6 against `facet --help`, §7 against
+  [`config.schema.json`](../config.schema.json), the rest against the source.
+  Seven profiles of [capsule](https://github.com/akira-toriyama/capsule)
+  (`facet` and `facet-*`) drive the built app in a macOS virtual machine, and the
+  head comment of each driver lists what it checks. A row that no driver covers
+  was read from the source only.
 
 Terms follow [glossary.md](glossary.md).
 
-## 1. Surfaces and what renders them today
+## 1. Surfaces and what renders them
 
-The implementation column is the migration's work list: everything that is not
-a SwiftUI view, a sill part, or one of sill's three AppKit floors (the IME edit
-core, the non-activating window shell, selectable rich text) still has to move.
+Every surface is a SwiftUI view or a sill part. Where AppKit is needed, it is one
+of sill's floors: the IME edit core and the non-activating window shell.
 
-| Surface | What the user sees | Rendered by today | Target |
-|---|---|---|---|
-| tree view panel | the long-lived panel: pinned "Desktop N" band, search field, sections and window rows | sill `makeWindowShell` panel (`ShellPanel`, `resizable`, key gated by `keyMode`; t-yv9m) → one `NSHostingView` of SwiftUI `TreePanelView`: sill `ThemedBackdropView`, `DesktopBandView`, `TreeContentView` → sill `ThemedListView`, sill `AnimatedBorderView` (t-97k7) | done |
-| "Desktop N" band | grip dots + desktop label + hairline; drag moves the panel, double-click resets it, right-click opens the desktop menu | SwiftUI `DesktopBandView` (`GripDots`; t-yv9m), which also takes the first click and shows the open hand; the three gestures run in `PanelHost`'s mouse monitor (t-97k7) | done |
-| search field | type-to-filter, IME-aware, clear button | sill `ThemedTextField` (AppKit IME floor) | stays (floor) |
-| loading skeleton | grey bars over the tree while a mac-desktop switch settles | SwiftUI `TreeSkeletonView` over sill `ThemedSkeletonView` (t-czwh), an overlay of the list in `TreePanelView` (t-97k7) | done |
-| line pets | arcade sprites walking the tree panel's border | sill `LinePetsView(lapSeconds:)` in a sill `OverlayShell` riding the panel through `ChildOverlayGlue` (t-yv9m) | done |
-| hover preview | a captured image of the window under the tree cursor / pointer | `PreviewOverlay`: SwiftUI `PreviewCard` in a sill `OverlayShell` (t-yv9m) | done |
-| real-window DnD prediction | while a real window is dragged: the layout the drop would produce | `DndPredictionOverlay`: SwiftUI `DndPredictionView` (`Canvas`) over the pure `dndPredictionSlots`, in a sill `OverlayShell` (t-yv9m) | done |
-| context menus | every right-click / `m` menu, on all three facet views, and the tag editor's Rename / Delete | sill `ThemedMenu`, a new one per open; `ViewContextMenu` builds the rows and holds the one open menu (t-5yt5) | done |
-| tag editor | per-window tag checklist, tag create / rename / delete | `TagEditPanel`: SwiftUI over sill `ThemedTextFieldView` (IME floor, driven through its handle) + `ThemedListView`, in a sill `makeWindowShell` panel (`EditPopover`); behaviour in the pure `TagEditState` (t-2d89) | done |
-| section rename / match editor | rename a section; for an isolate desktop's matched section also edit `match` with an alias checklist | `SectionRenamePanel`: the same parts and shell; behaviour in the pure `SectionEditState` (t-2d89) | done |
-| grid view | full-screen overlay, one cell per section with live thumbnails | sill `makeWindowShell` + SwiftUI `GridContentView` over sill `ThemedGridView`, sill `AnimatedBorderView` | done |
-| rail view | full-screen overlay: hero + carousel strip | sill `makeWindowShell` + SwiftUI `RailContentView`, sill `AnimatedBorderView` | done |
+| Surface | What the user sees | Rendered by |
+|---|---|---|
+| tree view panel | the long-lived panel: pinned "Desktop N" band, search field, sections and window rows | sill `makeWindowShell` panel (`ShellPanel`, `resizable`, key gated by `keyMode`) → one `NSHostingView` of SwiftUI `TreePanelView`: sill `ThemedBackdropView`, `DesktopBandView`, `TreeContentView` → sill `ThemedListView`, sill `AnimatedBorderView` |
+| "Desktop N" band | grip dots + desktop label + hairline; drag moves the panel, double-click resets it, right-click opens the desktop menu | SwiftUI `DesktopBandView` (`GripDots`), which also takes the first click and shows the open hand; the three gestures run in `PanelHost`'s mouse monitor |
+| search field | type-to-filter, IME-aware, clear button | sill `ThemedTextField` (AppKit IME floor) |
+| loading skeleton | grey bars over the tree while a mac-desktop switch settles | SwiftUI `TreeSkeletonView` over sill `ThemedSkeletonView`, an overlay of the list in `TreePanelView` |
+| line pets | arcade sprites walking the tree panel's border | sill `LinePetsView(lapSeconds:)` in a sill `OverlayShell` riding the panel through `ChildOverlayGlue` |
+| hover preview | a captured image of the window under the tree cursor / pointer | `PreviewOverlay`: SwiftUI `PreviewCard` in a sill `OverlayShell` |
+| real-window DnD prediction | while a real window is dragged: the layout the drop would produce | `DndPredictionOverlay`: SwiftUI `DndPredictionView` (`Canvas`) over the pure `dndPredictionSlots`, in a sill `OverlayShell` |
+| context menus | every right-click / `m` menu, on all three facet views, and the tag editor's Rename / Delete | sill `ThemedMenu`, a new one per open; `ViewContextMenu` builds the rows and holds the one open menu |
+| tag editor | per-window tag checklist, tag create / rename / delete | `TagEditPanel`: SwiftUI over sill `ThemedTextFieldView` (IME floor, driven through its handle) + `ThemedListView`, in a sill `makeWindowShell` panel (`EditPopover`); behaviour in the pure `TagEditState` |
+| section rename / match editor | rename a section; for an isolate desktop's matched section also edit `match` with an alias checklist | `SectionRenamePanel`: the same parts and shell; behaviour in the pure `SectionEditState` |
+| grid view | full-screen overlay, one cell per section with live thumbnails | sill `makeWindowShell` + SwiftUI `GridContentView` over sill `ThemedGridView`, sill `AnimatedBorderView` |
+| rail view | full-screen overlay: hero + carousel strip | sill `makeWindowShell` + SwiftUI `RailContentView`, sill `AnimatedBorderView` |
 
 ## 2. tree view
 
@@ -69,9 +62,7 @@ core, the non-activating window shell, selectable rich text) still has to move.
 
 ## 2a. Behaviour outside the facet views
 
-Not UI, but in scope for "no capability lost" whenever a migration task
-touches the code that carries it (the Log / config / CLI replacements in
-particular).
+What facet does besides drawing its views.
 
 - Per-mac-desktop facet workspaces, typed `[desktop.N]` (workspace / isolate),
   opt-in management of only the configured mac desktops.
@@ -185,9 +176,6 @@ match editor are one slot: opening either closes the other.
 The window-menu entries come from `WindowBackend.windowMenu` and depend on the
 window's state and the workspace's layout mode. The tree's menus are
 filterable (typed text filters the rows); the grid's and the rail's are not.
-The tree's menus are opened by `Controller.showTreeRowMenu` on the same
-`ViewContextMenu` builders grid and rail use (moved off the retired
-`SidebarView` by t-67th).
 
 ## 6. CLI
 
@@ -216,18 +204,15 @@ malformed.
 Layout modes: `bsp`, `stack`, `master-left`, `master-right`, `master-top`,
 `master-bottom`, `master-center`, `grid`, `spiral`, `float`.
 
-Known drift at this baseline: `--help` lists 13 themes, one of them retired
-(`catppuccin-latte`), while sill 9.0.0 ships 35 plus `random`. Fixed by t-z4p5:
-`--help` now builds the list from sill's `canonicalThemeNames`
-(`FacetApp.themeSummary`, held by `CLIDispatchTests`).
-
 ## 7. Configuration keys
 
 `~/.config/facet/config.toml`; the template is [`config.toml`](../config.toml),
 the schema sidecar `config.schema.json` is written next to the user's file at
 startup. An out-of-range value clamps, and a block facet cannot use is thrown
 away; `config --validate` reports each as an error and exits 1. Hot reload on
-file change and on `daemon --reload`.
+file change and on `daemon --reload`, except for two changes that wait for a
+restart: the `type` of a `[desktop.N]`, which facet logs, and the number of
+`[[desktop.N.section]]` blocks.
 
 A file that is not valid TOML, not UTF-8 or not readable is refused whole. A
 running facet keeps the config in force and logs `config: reload refused`; one
@@ -292,43 +277,21 @@ configured mac desktops.
 | Prebuilt `Facet.zip` | the release workflow (glyph's reusable `release.yml`) runs `package.sh` with `RELEASE_TAG` and zips the app | ad-hoc signed, not notarized |
 | Local release / dev build | `./package.sh` (`Facet.app`, `com.facet.app`) or `./package.sh --dev` (`Facet-dev.app`, `com.facet.app.dev`); `./run.sh` builds + relaunches; `./install-cli.sh` links `facet` onto `PATH` unless another `facet` is installed | signed with `$CODESIGN_ID` or `.signing-id`, else ad-hoc |
 
-No SwiftPM resource bundle ships in any route: since sill 9.0.0 no dependency
-builds one, and facet reads its icons from the binary. The formula and
+No SwiftPM resource bundle ships in any route: no dependency builds one, and
+facet reads its icons from the binary. The formula and
 `package.sh` are two separate build paths, so every check of "the release
 works" has to run against both.
 
-## 9. AppKit inventory (where each class goes)
+## 9. AppKit in facet
 
-The AppKit view / window classes in `Sources` at this baseline, and the task on
-the board ([projects](https://github.com/akira-toriyama/projects)) that removes
-each. "Floor" means it survives as one of sill's three AppKit floors, through a
-sill part.
+No class in `Sources` derives from `NSView`, `NSPanel` or `NSWindow`, and none
+overrides `draw(_:)`. What facet still calls AppKit for:
 
-| Class | File | Today | Goes to | Task |
-|---|---|---|---|---|
-| `SidebarView` | `FacetViewTree/SidebarView*.swift` | removed by t-67th: its live outputs moved to `Controller` (`treeKbNav`, `loadingSkeleton`, `showTreeRowMenu`), `PanelHost` (`isSearching`, `handleOrdinal`) and `TreeViewModel` (`captionIndex`) | deleted | t-67th |
-| `SearchBar` (+ `SearchFieldDelegate`) | `FacetViewTree/SearchBar.swift` | removed by t-67th (never instantiated) | deleted | t-67th |
-| `HandleBar` | `FacetViewTree/HandleBar.swift` | removed by t-yv9m: SwiftUI `DesktopBandView` | deleted | t-yv9m |
-| `TreeSkeletonView` | `FacetApp/PanelHost.swift` | removed by t-czwh: a SwiftUI view of the same name over sill `ThemedSkeletonView` | deleted | t-czwh |
-| `PetWindowView` | `FacetApp/PetWindowView.swift` | removed by t-yv9m: sill `LinePetsView` in a sill `OverlayShell` | deleted | t-yv9m |
-| `PredictionView` | `FacetView/DndPredictionOverlay.swift` | removed by t-yv9m: SwiftUI `DndPredictionView` in a sill `OverlayShell` | deleted | t-yv9m |
-| `KeyablePanel` | `FacetView/KeyablePanel.swift` | removed by t-yv9m: the tree panel is sill's `makeWindowShell` / `ShellPanel` (floor) | deleted | t-yv9m |
-| `ThemedScroller` | `FacetView/ThemedScroller.swift` | removed by t-2d89 (the edit panels scroll inside sill's `ThemedListView`) | deleted | t-2d89 |
-| `FlippedClipView` | `FacetView/FlippedClipView.swift` | removed by t-2d89 (no `NSScrollView` left in facet) | deleted | t-2d89 |
-| `TagEditListView`, `TagEditContainerView` | `FacetView/TagEditPanel.swift` | removed by t-2d89: SwiftUI over sill parts, behaviour in `TagEditState` | deleted | t-2d89 |
-| `SectionRenameContainerView`, `AliasPickListView` | `FacetView/SectionRenamePanel.swift` | removed by t-2d89: SwiftUI over sill parts, behaviour in `SectionEditState` | deleted | t-2d89 |
-| `PopupMenuView` | `FacetView/PopupMenu.swift` | removed by t-5yt5: sill `ThemedMenu`, opened by `ViewContextMenu` | deleted | t-5yt5 |
-| `TreeHostingView` | `FacetApp/PanelHost.swift` | removed by t-97k7: right-click is sill's `ThemedListView.onSecondaryClick`; the first click and the open hand on the blank area are SwiftUI (`allowsWindowActivationEvents`, `pointerStyle`) in `TreePanelView` | deleted | t-97k7 |
-| `DesktopBandHostingView` | `FacetApp/PanelHost.swift` | removed by t-97k7: the band takes the first click and shows its cursor in SwiftUI, and `PanelHost`'s mouse monitor runs the drag, the double-click and the right-click | deleted | t-97k7 |
-
-AppKit that is not its own class but is not a sill part either:
-
-| What | Where | Note | Task |
-|---|---|---|---|
-| tree border: `CALayer` + `BorderFX` | `FacetApp/PanelHost.swift`, `FacetView/BorderFX.swift` | removed by t-97k7: sill's `AnimatedBorderView`, as in the grid and the rail | t-97k7 |
-| tree backdrop: `NSVisualEffectView` (behind-window blur) + plain `NSView` | `FacetApp/PanelHost.swift` | removed by t-97k7: sill's `ThemedBackdropView`, which blurs what is behind the window for a palette with a vibrancy material | t-97k7 |
-| `NSPanel.clickThroughOverlay` factory | `FacetView/OverlayPanel.swift` | removed by t-yv9m: sill's `WindowShellSpec.overlay` | t-yv9m |
-| hover preview `NSPanel` + `NSImageView` | `FacetView/PreviewOverlay.swift` | removed by t-yv9m: sill `OverlayShell` + SwiftUI | t-yv9m |
-| line-pet `NSPanel` | `FacetApp/PanelHost.swift` | removed by t-yv9m: sill `OverlayShell` + `ChildOverlayGlue` | t-yv9m |
-| context-menu `NSPanel` | `FacetView/PopupMenu.swift` | removed by t-5yt5: `ThemedMenu` has its own panel; `PopupGeometry`, which placed this one and the inline editors, went with it for sill's `popupFrame` | t-5yt5 |
-| drag-card `NSWindow` | `FacetViewTree/SidebarView.swift` | removed with `SidebarView` | t-67th |
+| What | Where | Why |
+|---|---|---|
+| hosting: `NSHostingView`, `NSHostingController` | `PanelHost`, `Controller+Grid`, `Controller+Rail`, `EditPopover` | puts the SwiftUI view into sill's window shell |
+| local `NSEvent` monitors | the three views and the editors | keyboard navigation, so sill's own key handling never acts too; in the tree also the panel move and the band's gestures, because `performDrag` needs the event |
+| global `NSEvent` monitors | `RealWindowDrag`, `EditPopover`, `PanelPointerReentry` | drags and clicks in other apps |
+| `PanelPointerReentry`, an `NSResponder` | `FacetApp` | owns a tracking area. It gives the tree panel its hover back after another app's window is dropped with the pointer over the panel; its file comment has the measurements |
+| `NSCursor` | the grid's and the rail's headers, the tree panel's edges | the open hand, and the resize cursors |
+| activation policy, `NSWorkspace`, `NSScreen` | `Controller`, `PanelHost`, `FacetAccessibility`, `FacetAdapterNative` | key focus for the tree, app launch and quit, display frames |
