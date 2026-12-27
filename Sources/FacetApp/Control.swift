@@ -7,6 +7,7 @@
 // bundles on purpose — it is a channel, not a bundle id — so the lock is
 // too, and the two cannot run side by side.
 
+import CLIKit
 import DaemonKit
 import FacetCore
 
@@ -15,4 +16,9 @@ extension FacetApp {
         app: "facet",
         controlName: "com.facet.app.control",
         statusPath: StatusSnapshot.defaultPath)
+
+    /// `facet daemon --resign`. The identity is `SIGNING_CN` in app.vars.
+    static func resign(_: CLIKit.Invocation) -> CLIKit.Outcome {
+        link.resign(bundle: "Facet.app", identity: "facet Local Signing")
+    }
 }
