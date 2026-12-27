@@ -107,16 +107,6 @@ struct ExclusionRulesTests {
         #expect(r.action(for: probe(size: nil)) == nil)
     }
 
-    @Test func needsAXRoleReporting() {
-        #expect(!ExclusionRule(app: "x").needsAXRole)
-        #expect(ExclusionRule(role: "AXWindow").needsAXRole)
-        #expect(ExclusionRule(subrole: "AXDialog").needsAXRole)
-        #expect(ExclusionRules([
-            ExclusionRule(app: "x"), ExclusionRule(subrole: "AXDialog"),
-        ]).anyNeedsAXRole)
-        #expect(!ExclusionRules([ExclusionRule(app: "x")]).anyNeedsAXRole)
-    }
-
     // MARK: - WindowMatcher (the shared matcher; `[[exclude]]`'s sole
     // consumer since `[[assign]]` was retired in #191)
 
@@ -130,12 +120,6 @@ struct ExclusionRulesTests {
         #expect(m.matches(probe(bundle: "Chrome", title: "Save As")))
         #expect(!m.matches(probe(bundle: "Chrome", title: "Open")))
         #expect(!m.matches(probe(bundle: "Safari", title: "Save As")))
-    }
-
-    @Test func matcherNeedsAXRole() {
-        #expect(WindowMatcher(role: "AXWindow").needsAXRole)
-        #expect(WindowMatcher(subrole: "AXDialog").needsAXRole)
-        #expect(!WindowMatcher(app: "X").needsAXRole)
     }
 
     // MARK: - Invalid-regex safety (cov-03)

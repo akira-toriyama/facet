@@ -4,7 +4,7 @@ import Foundation
 import Toml
 
 /// B4 (t-hdxb): the pure `ConfigSnapshot.render` — surgical session-override →
-/// config.toml back-mapping. The riskiest piece: `declOrder` (projection index)
+/// config.toml back-mapping. The riskiest piece: the workspace slot
 /// vs `rawOrdinal` (raw array-of-tables position) diverge under header-spelling
 /// merge and duplicate-label drop, so these fixtures pin that the RIGHT
 /// `[[desktop.N.section]]` element is edited every time. EVERY section is a
@@ -31,10 +31,10 @@ struct ConfigSnapshotTests {
                 sourceLocation: sourceLocation)
     }
 
-    // MARK: - declOrder ≠ rawOrdinal: duplicate-label drop
+    // MARK: - workspace slot ≠ rawOrdinal: duplicate-label drop
 
     @Test func duplicateLabelDropShiftsRawOrdinal() {
-        // Survivors: Web(declOrder 0, rawOrdinal 0), Code(declOrder 1,
+        // Survivors: Web(wsSlot 0, rawOrdinal 0), Code(wsSlot 1,
         // rawOrdinal 2) — the 2nd block (dup "Web") is dropped from the
         // projection but still occupies raw ordinal 1. Editing Code's layout by
         // its wsSlot (1) must land on rawOrdinal 2, NOT the dropped middle.

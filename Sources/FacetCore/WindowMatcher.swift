@@ -74,10 +74,6 @@ public struct WindowMatcher: Sendable, Equatable {
             || maxWidth != nil || maxHeight != nil
     }
 
-    /// Whether this matcher references AX role/subrole — lets the
-    /// adapter skip the AX probe when no rule needs it.
-    public var needsAXRole: Bool { role != nil || subrole != nil }
-
     /// True iff every specified key matches `p`. An unconstrained
     /// matcher never matches.
     public func matches(_ p: WindowProbe) -> Bool {

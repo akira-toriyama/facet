@@ -58,8 +58,7 @@ public enum ProjectedSectionType: Sendable, Equatable {
 public struct ProjectedSection: Sendable {
     /// Stable, unique identity for view signatures / cell tracking.
     /// Degrade / workspace section: `"ws:<index>"`. An isolate desktop's matched
-    /// section: `"section:<declOrder>:<label>"` (`declOrder` is always 0 — it
-    /// is the desktop's one match); its holding section: `"holding:1"`.
+    /// section: `"section:0:<label>"`; its holding section: `"holding:1"`.
     public let id: String
     public let label: String
     public let windows: [Window]

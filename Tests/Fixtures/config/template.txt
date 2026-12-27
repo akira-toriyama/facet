@@ -43,7 +43,7 @@ exclude 0: ExclusionRule(matcher: FacetCore.WindowMatcher(app: Optional("com.app
 exclude 1: ExclusionRule(matcher: FacetCore.WindowMatcher(app: Optional("com.google.Chrome"), title: nil, role: nil, subrole: Optional("AXUnknown"), maxWidth: nil, maxHeight: nil), action: FacetCore.ExclusionAction.ignore)
 exclude 2: ExclusionRule(matcher: FacetCore.WindowMatcher(app: Optional("universalAccessAuthWarn"), title: nil, role: nil, subrole: nil, maxWidth: nil, maxHeight: nil), action: FacetCore.ExclusionAction.ignore)
 desktop 2: DesktopMeta(type: FacetCore.DesktopType.isolate, label: "Web", match: "app~=Chrome or app~=Safari or app~=Firefox", layout: Optional("bsp"), showNonMatching: true)
-desktop 1 section: DesktopSectionOrigin(section: FacetCore.DesktopSection(label: "Main", layout: Optional("bsp")), declOrder: 0, headerName: "desktop.1.section", rawOrdinal: 0)
-desktop 1 section: DesktopSectionOrigin(section: FacetCore.DesktopSection(label: "", layout: Optional("stack")), declOrder: 1, headerName: "desktop.1.section", rawOrdinal: 1)
+desktop 1 section: DesktopSectionOrigin(section: FacetCore.DesktopSection(label: "Main", layout: Optional("bsp")), headerName: "desktop.1.section", rawOrdinal: 0)
+desktop 1 section: DesktopSectionOrigin(section: FacetCore.DesktopSection(label: "", layout: Optional("stack")), headerName: "desktop.1.section", rawOrdinal: 1)
 refused = false
 managed desktops of 1...13 = 1 2
