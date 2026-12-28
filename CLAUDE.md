@@ -110,11 +110,6 @@ swift test                 # tests
 commit の前に、`swift build` と `swift test` の両方を手元で通す。どの toolchain で動くかと、`no such module 'XCTest'`
 で落ちたときの直し方は、hub の [docs/swift-toolchain.md](https://github.com/akira-toriyama/.github/blob/main/docs/swift-toolchain.md) にある。
 
-`@main enum FacetApp` は [Sources/FacetApp/Main.swift](Sources/FacetApp/Main.swift) にある
-（`main.swift` のトップレベルのコードではない）。test が入った後も、実行可能 target に対する XCTest の
-`@testable import` が動き続けるようにするためである。**`main.swift` ファイルを再導入しない** —
-`@testable import` が壊れる。
-
 ### facet の debug（エージェントの実行ループ）
 
 facet は常駐する GUI の agent なので、変更の検証とは、本物の app を動かして見ることである。AI エージェント

@@ -4,10 +4,6 @@
 // config, build the native adapter + Controller, and boot in agent-only mode
 // (no panel until a command asks for one).
 //
-// `@main enum FacetApp` (NOT top-level code in main.swift) so a test can
-// `@testable import FacetApp` without the import spawning a panel. **Don't
-// reintroduce main.swift.**
-//
 // The command line lives beside this file: FacetApp+Grammar.swift (the
 // table), +ClientCommands (what is posted to the server), +ClientQuery,
 // +ClientConfig, +Rescue. `daemon --resign` is in Control.swift.
