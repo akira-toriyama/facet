@@ -88,8 +88,8 @@ scientific debugging, bisection.*
 - [Bisection (software engineering) — Grokipedia](https://grokipedia.com/page/Bisection_(software_engineering))
   *(reviewed 2026-05-22)* — when a bug was introduced by a change
   somewhere in history, `git bisect` finds it in O(log n) commits.
-  facet's commit history is gitmoji + Conventional so each commit
-  is a meaningful step — bisecting against it is cheap. Reach
+  Each commit in facet's history is a meaningful step, so
+  bisecting against it is cheap. Reach
   here when a regression appears that worked "yesterday" or in
   a pre-M2 build.
 
