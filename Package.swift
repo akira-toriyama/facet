@@ -113,9 +113,18 @@ let package = Package(
         //          `DaemonLink.resign`, the whole of `daemon --resign` (sill#305)
         //   13.4.0 (minor) ThemeKitUI `AnimatedBorderView`; the rest is pill and
         //          ink parts that facet does not use
+        //   14.0.0 no module but ConfigSchema, whose comments alone changed:
+        //          sill requires swift-toml-edit 4.x (below), so config.toml is
+        //          read by its new rules (sill#307, t-d4tr)
+        //   14.1.0 (minor) nothing facet uses: CLIKit takes a grammar with no
+        //          command (sill#313), and a particle burst stops drawing when it
+        //          is over (sill#308)
+        //   14.1.1 (patch) ThemeKitUI: a list reports a right-click on macOS 27
+        //          also while typing has hidden the cursor and its rows get no
+        //          hover, which the tag editor's menu needs (sill#311, t-v2by)
         // So there is no module facet can assume is insulated, and
-        // ThemeKitUI is the highest-traffic one: the last two pin bumps
-        // (#458 → 8.8.1, #462 → 8.8.2) both shipped to fix a ThemeKitUI
+        // ThemeKitUI is the highest-traffic one: two pin bumps
+        // (#458 → 8.8.1, #462 → 8.8.2) shipped to fix a ThemeKitUI
         // regression facet's own suite did not catch. Read sill's release
         // notes for the linked thirteen and re-run the VM gate; a green
         // `swift build` proves nothing about the view layer.
@@ -123,19 +132,20 @@ let package = Package(
         // For local, atomic sill↔facet editing, temporarily swap this for
         // `.package(path: "../sill")`.
         .package(url: "https://github.com/akira-toriyama/sill.git",
-                 .upToNextMinor(from: "13.4.0")),
+                 .upToNextMinor(from: "14.1.1")),
         // swift-toml-edit — the family's ONE TOML implementation. It was
         // sill's in-tree `Toml` until sill 0.11.0 moved it into its own repo;
         // FacetCore takes `Toml` (pure, Foundation-only) from here now. The
-        // module name is unchanged, so `import Toml` survives. Floor 3.0.2:
-        // from there on the tree keeps a `[header]` with nothing under it, which
-        // is how an empty `[gird]` gets reported.
+        // module name is unchanged, so `import Toml` survives. The floor is
+        // sill's own: 14.0.0 requires 4.x, and SwiftPM cannot resolve one of the
+        // two without the other, so a major here moves in the same commit as the
+        // sill pin.
         // facet reads the tree and the headers that sill's `ConfigFile` parsed, the
         // lossless `Toml.Annotated` DOM, and the scalar
         // `settingValue(_:atTable:forKey:)` that ConfigSnapshot writes an isolate
         // desktop's retargeted `[desktop.N] match=` with (t-sgqk).
         .package(url: "https://github.com/akira-toriyama/swift-toml-edit.git",
-                 .upToNextMajor(from: "3.0.2")),
+                 .upToNextMajor(from: "4.0.0")),
     ],
     // Each target declares every module its sources import, even one another
     // dependency already brings in: `scripts/check-target-deps.sh` holds that
