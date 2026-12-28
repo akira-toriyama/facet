@@ -186,12 +186,10 @@ final class Controller: NSObject {
     var gridFXPhase: CGFloat = 0
     var railFXPhase: CGFloat = 0
 
-    /// Last surfaced operational error (e.g. out-of-range workspace
-    /// switch, no-focused-window window move). Held in-memory and
-    /// folded into the next `writeStatus()` snapshot so `facet
-    /// status` can surface it to the user. Single-slot — newest
-    /// overwrites — keeps the status output bounded.
-    private var lastError: String?
+    /// What went wrong last (an out-of-range workspace switch, an adapter
+    /// fault) and whether config.toml is refused. Every `writeStatus()`
+    /// snapshot carries it, for `facet query --status`.
+    private var lastError = LastError()
     /// Last `FilterProjection` diagnostics logged for the section model (PR5).
     /// `apply()` runs the projection every refresh, but the diagnostics
     /// (malformed isolate `match`, surplus workspace section) depend only on the
@@ -561,6 +559,7 @@ final class Controller: NSObject {
     func start() {
         log.debug("controller start")
         logConfigDiagnostics(config.diagnostics)
+        lastError.configLoaded(config, over: nil)
         eventTask = Task { [weak self] in
             guard let self else { return }
             for await _ in self.backend.events {
@@ -585,8 +584,7 @@ final class Controller: NSObject {
             for await msg in self.backend.errors {
                 await MainActor.run { [weak self] in
                     guard let self else { return }
-                    if let cur = self.lastError,
-                       cur.hasPrefix(msg) { return }
+                    if self.lastError.isEvent(msg) { return }
                     self.setError(msg)
                 }
             }
@@ -733,11 +731,13 @@ final class Controller: NSObject {
 
     func reloadConfig() {
         let fresh = FacetConfig.load(path: configPath)
+        lastError.configLoaded(fresh, over: config)
         // A file facet cannot read says nothing about what the user wants, and a
         // save in the middle of an edit is often one. Keep the config in force.
         guard !fresh.isRejected else {
             logConfigDiagnostics(fresh.diagnostics)
             log.line("config: reload refused — keeping the config in force")
+            writeStatus(lastWorkspaces)
             return
         }
         let oldTheme = config.theme
@@ -1429,7 +1429,7 @@ final class Controller: NSObject {
         // `daemon --theme` overrides the config in every view. `random` is
         // reported as `random`, not as the theme it drew.
         let theme = themeOverride ?? config.theme
-        let lastError = self.lastError
+        let lastError = self.lastError.text
         cliQueue.async {
             let entries = wss.map { w in
                 WorkspaceStatusEntry(
@@ -1487,8 +1487,8 @@ final class Controller: NSObject {
     }
 
     /// Record an operational error so the next `writeStatus()` —
-    /// and therefore `facet query` — surfaces it. Single-slot
-    /// (newest overwrites): the status file shows the most recent
+    /// and therefore `facet query` — surfaces it. The newest
+    /// replaces the one before: the status file shows the last
     /// thing that went wrong, not a history. Re-snapshots
     /// immediately so the file reflects the new error without
     /// waiting for the next reconcile.
@@ -1498,8 +1498,8 @@ final class Controller: NSObject {
     /// backend command failure, etc. — as the seam proves out.
     func setError(_ message: String) {
         let ts = ISO8601DateFormatter().string(from: Date())
-        lastError = "\(message) at \(ts)"
-        log.line("error: \(lastError ?? "")")
+        lastError.record(message, at: ts)
+        log.line("error: \(message) at \(ts)")
         writeStatus(lastWorkspaces)
     }
 
