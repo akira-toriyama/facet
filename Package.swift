@@ -122,6 +122,12 @@ let package = Package(
         //   14.1.1 (patch) ThemeKitUI: a list reports a right-click on macOS 27
         //          also while typing has hidden the cursor and its rows get no
         //          hover, which the tag editor's menu needs (sill#311, t-v2by)
+        //   14.2.0 (minor) ThemeKitUI `@ViewState`, which a view here writes in
+        //          place of `@State`: the macOS 27 SDK has `@State` as a macro
+        //          whose plugin only Xcode carries, and `brew install` builds
+        //          facet with CommandLineTools alone where there is no Xcode
+        //          (sill#317, t-6exf); the drag of a list row takes new style
+        //          settings, which facet leaves alone (sill#315)
         // So there is no module facet can assume is insulated, and
         // ThemeKitUI is the highest-traffic one: two pin bumps
         // (#458 → 8.8.1, #462 → 8.8.2) shipped to fix a ThemeKitUI
@@ -132,7 +138,7 @@ let package = Package(
         // For local, atomic sill↔facet editing, temporarily swap this for
         // `.package(path: "../sill")`.
         .package(url: "https://github.com/akira-toriyama/sill.git",
-                 .upToNextMinor(from: "14.1.1")),
+                 revision: "f3be651ca398989877db5d9b8dddf26ed1ca30e5"),
         // swift-toml-edit — the family's ONE TOML implementation. It was
         // sill's in-tree `Toml` until sill 0.11.0 moved it into its own repo;
         // FacetCore takes `Toml` (pure, Foundation-only) from here now. The

@@ -10,12 +10,13 @@ import AppKit
 import FacetCore
 import FacetView
 import PaletteKit
+import ThemeKitUI
 
 struct GridHeaderView: View {
     let model: GridViewModel
     let cell: GridCellVM
     let bandH: CGFloat
-    @State private var hovering = false
+    @ViewState private var hovering = false
 
     private var pal: PaletteKit.ResolvedPalette { model.palette }
 

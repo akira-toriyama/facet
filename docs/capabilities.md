@@ -7,7 +7,7 @@ surface or a part copies that part's rows into its acceptance list, ports the
 behaviour into tests before it deletes the old implementation, and corrects any
 row it proves wrong in the same pull request.
 
-- **Checked for:** release `v10.0.0`, on sill `14.1.1`.
+- **Checked for:** release `v10.0.0`, on sill `14.2.0`.
 - **How:** §6 against `facet --help`, §7 against
   [`config.schema.json`](../config.schema.json), the rest against the source.
   Seven profiles of [capsule](https://github.com/akira-toriyama/capsule)

@@ -87,6 +87,8 @@ facet は、swift app family の共有ライブラリに乗っている（計画
     `ThemedSkeletonView`、context menu に `ThemedMenu`（開くのは `FacetView` の `ViewContextMenu` だけ）、editor の
     入力欄に `ThemedTextFieldView`、line pets・hover の preview・DnD の予測の、クリックを通す window に
     `OverlayShell` を使う。
+    facet の view の状態も、SwiftUI の `@State` ではなく、この module の `@ViewState` で書く。macOS 27 の SDK の
+    `@State` は Xcode が無いと build できず、`brew install` が失敗する。
     sill を上げるときに最も影響の大きい module である（Package.swift の pin のコメントを見る）。
   - `ListCore`（純粋）— tree の DnD の計算（`DragContext` / `DropTarget` / drag の候補）。drop の経路の
     ために、`FacetApp` も link する。
