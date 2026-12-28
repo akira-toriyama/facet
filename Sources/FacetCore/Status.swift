@@ -65,10 +65,11 @@ public struct LastError: Sendable, Equatable {
 
     public init() {}
 
-    /// The refused config first, then the event. Nil when there is neither.
+    /// The refused config first, then the event, indented: a line that starts
+    /// at column 0 is a field of the status. Nil when there is neither.
     public var text: String? {
         let lines = [refusedConfig, event].compactMap { $0 }
-        return lines.isEmpty ? nil : lines.joined(separator: "\n")
+        return lines.isEmpty ? nil : lines.joined(separator: "\n  ")
     }
 
     public mutating func record(_ message: String, at timestamp: String) {

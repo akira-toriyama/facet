@@ -50,7 +50,7 @@ struct LastErrorTests {
         last.record("section --focus 9: out of range", at: "ts")
         let text = try #require(last.text)
         #expect(text.hasPrefix(try #require(refused.refusal)))
-        #expect(text.hasSuffix("\nsection --focus 9: out of range at ts"))
+        #expect(text.hasSuffix("\n  section --focus 9: out of range at ts"))
         last.configLoaded(good, over: refused)
         #expect(last.text == "section --focus 9: out of range at ts")
     }

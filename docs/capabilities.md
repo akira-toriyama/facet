@@ -219,7 +219,7 @@ A file that is not valid TOML, not UTF-8 or not readable is refused whole. A
 running facet keeps the config in force and logs `config: reload refused`; one
 that starts with such a file manages no mac desktop. Until the file is fixed,
 `last error` in `query --status` starts with the reason that `config --validate`
-gives; the error of a later command comes after it.
+gives; a command's error comes after it.
 
 | Table | Key | Domain | Default |
 |---|---|---|---|
