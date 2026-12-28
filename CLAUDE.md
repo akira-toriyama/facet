@@ -500,8 +500,8 @@ FACET_DEBUG=1 .build/release/facet 2>&1 | tee /tmp/facet-bug-$(date +%H%M%S).log
 
 ### 作業の流れ
 
-- **明示の OK なしに push しない**。品質を優先し、段階を踏む進め方をする（メモリ [[grid-view-work-style]]）。
-  手元の commit は自由にしてよい。push / merge は、Tommy の go を待つ。
+- **push と merge**: 規則の正本は、[projects/CLAUDE.md](https://github.com/akira-toriyama/projects/blob/main/CLAUDE.md)
+  の「4. 終了」。
 - **PR で進め、main に直接 push しない**（v1.0.0 から）。`main` には branch protection がある: merge には PR が
   要り、`build` + `lint` の status check が緑でなければならず（strict / 最新であること）、force-push と削除は
   止められる。`enforce_admins` は off なので、緊急の hotfix では maintainer が迂回できる。流れ: feature branch
