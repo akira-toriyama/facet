@@ -360,11 +360,11 @@ Three things wait for a restart: the `type` of a `[desktop.N]`, any change to
 its `[[desktop.N.section]]` blocks, and `[grid] thumbnail-refresh-seconds`.
 
 facet takes nothing from a file that is not valid TOML. A running facet keeps
-the config it has and logs why in `/tmp/facet.log`; one that starts with such a
-file manages no mac desktop until the file is fixed. A date or a multi-line
-string (`"""`) is refused the same way, although it is valid TOML. In any other
-file, a bad value or block costs only itself. `facet config --validate` lists
-every problem in the file.
+the config it has; one that starts with such a file manages no mac desktop.
+Until the file is fixed, `last error` in `facet query --status` gives the
+reason. A date or a multi-line string (`"""`) is refused the same way, although
+it is valid TOML. In any other file, a bad value or block costs only itself.
+`facet config --validate` lists every problem in the file.
 
 Frequently-touched keys:
 
@@ -600,7 +600,7 @@ facet scratchpad --release NAME   # drop it off the shelf as a normal tiled
                                   # no spawn (existing windows only); 1:1
                                   # name↔window; session-only, per mac desktop.
 facet query --status              # snapshot: backend, theme, workspaces,
-                                  # stashed shelves, lastError, timestamp
+                                  # stashed shelves, last error, timestamp
 facet query --windows             # every window as flat JSON (all mac
                                   # desktops) — raw props + per-window
                                   # facet state, or null when unmanaged.

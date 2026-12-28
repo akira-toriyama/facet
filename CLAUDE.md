@@ -444,6 +444,8 @@ FACET_DEBUG=1 .build/release/facet 2>&1 | tee /tmp/facet-bug-$(date +%H%M%S).log
   facet は何も取らない（`FacetConfig.isRejected`）。一部だけを読むと、ユーザーが書いたものの半分で動くことに
   なる。hot reload では、効いている設定を保ち、`config: reload refused` をログに出す
   （`Controller.reloadConfig`）。起動時には保つ設定が無いので、直るまで、どの mac desktop も管理しない。
+  どちらでも、直るまで `query --status` の `last error` が理由を言う（`LastError`）。コマンドのエラーは、これを
+  上書きしない。
   auto-promote は、読めない snapshot を昇格させない。
 - **使えない値が損なうのは、その 1 つのキーだけである**。範囲外の数は近いほうの端になり、知らない名前と型の違う値は
   既定値になる。typo が layout を壊すことは決してない。

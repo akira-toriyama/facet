@@ -51,6 +51,48 @@ public struct WorkspaceStatusEntry: Codable, Sendable, Equatable {
     }
 }
 
+/// What the `last error` line says. Two kinds of trouble share it, and they
+/// end differently:
+///
+/// - An **event** (a command facet refused, a fault the adapter reported) has
+///   happened. Nothing ends it; the next one replaces it.
+/// - A **refused config.toml** is a state. It lasts until a load succeeds, and
+///   while it lasts no event hides it: a facet launched with such a file manages
+///   nothing, so it is why the commands after it find nothing to act on.
+public struct LastError: Sendable, Equatable {
+    private var event: String?
+    private var refusedConfig: String?
+
+    public init() {}
+
+    /// The refused config first, then the event. Nil when there is neither.
+    public var text: String? {
+        let lines = [refusedConfig, event].compactMap { $0 }
+        return lines.isEmpty ? nil : lines.joined(separator: "\n")
+    }
+
+    public mutating func record(_ message: String, at timestamp: String) {
+        event = "\(message) at \(timestamp)"
+    }
+
+    /// Whether the event is `message`, whenever it happened.
+    public func isEvent(_ message: String) -> Bool {
+        event?.hasPrefix(message) == true
+    }
+
+    /// Take in a load of config.toml. `previous` is the config facet was running
+    /// on, nil at launch: facet keeps it when it refuses `loaded`.
+    public mutating func configLoaded(_ loaded: FacetConfig, over previous: FacetConfig?) {
+        refusedConfig = loaded.refusal.map { reason in
+            let keepsOne = previous.map { !$0.isRejected } ?? false
+            return reason + "\n  facet "
+                + (keepsOne ? "keeps the config it had" : "manages no mac desktop")
+                + " until the file is fixed. Check it with `facet config --validate`; "
+                + "facet reloads it when you save it"
+        }
+    }
+}
+
 /// Everything `facet query` shows in one shot. Encoded as JSON
 /// so the file is also greppable / inspectable by other tools.
 public struct StatusSnapshot: Codable, Sendable, Equatable {
@@ -64,7 +106,7 @@ public struct StatusSnapshot: Codable, Sendable, Equatable {
     /// absent here. Mac-desktop-global (the shelf isn't per-WS), so it's a
     /// top-level field rather than a per-`WorkspaceStatusEntry` count.
     public let stashed: [String]
-    public let lastError: String?        // nil = no error since startup
+    public let lastError: String?        // `LastError.text`
     public let timestamp: String         // ISO8601, for staleness check
 
     public init(backend: String,

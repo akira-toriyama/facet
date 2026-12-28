@@ -35,7 +35,8 @@
 # facet cannot use leaves its key at the default, so a typo costs one key.
 # facet logs each one to /tmp/facet.log, and `facet config --validate` lists
 # them all and exits 1. A file that is not valid TOML is refused whole:
-# facet keeps its running config, or manages no mac desktop at launch.
+# facet keeps its running config, or manages no mac desktop at launch, and
+# `facet query --status` says why.
 #
 # facet always launches in agent-only mode (no panel on screen); a
 # view appears only when summoned — `facet view --open tree|grid|rail`, a
