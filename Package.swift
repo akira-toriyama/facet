@@ -257,8 +257,6 @@ let package = Package(
                         // a report.
                         .product(name: "ConfigSchema", package: "sill"),
                     ]),
-        // FacetApp is an executable target; its `@main enum FacetApp` shape
-        // (no main.swift) is what lets a test import it.
         .testTarget(name: "FacetAppTests",
                     dependencies: [
                         "FacetApp", "FacetCore",
