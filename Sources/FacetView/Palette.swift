@@ -7,9 +7,9 @@
 //
 // These three `@_exported import`s re-publish sill's theming through
 // `FacetView`, so every `import FacetView` client (FacetViewTree / Grid /
-// Rail / FacetApp) reaches `pal`, `paletteFor(...)`, `uiFont(...)`,
-// `borderEffectFor(...)`, etc. WITHOUT a per-file import change. `pal` is
-// a PaletteKit `ResolvedPalette`.
+// Rail / FacetApp) reaches `pal`, `paletteFor(...)`, `borderEffectFor(...)`,
+// etc. WITHOUT a per-file import change. `pal` is a PaletteKit
+// `ResolvedPalette`.
 //
 // Phase V (sill's value redesign) renamed the role fields to a
 // Tailwind-style vocabulary — `bg→background`, `text→foreground`,

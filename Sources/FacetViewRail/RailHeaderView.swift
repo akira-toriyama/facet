@@ -54,7 +54,7 @@ struct RailHeaderView: View {
                 .frame(width: railHeaderGripW, height: bandH)
             VStack(alignment: .leading, spacing: 2) {
                 Text(cell.caption)
-                    .font(Font(uiFont(nameFont, .semibold)))
+                    .font(Font(pal.uiFont(nameFont, .semibold)))
                     .foregroundColor(Color(nsColor: nameColor))
                     .lineLimit(1)
                     .truncationMode(.tail)
@@ -63,7 +63,7 @@ struct RailHeaderView: View {
                                        max(railHeaderModeMinFont,
                                            (bandH * railHeaderModeFrac).rounded()))
                     Text(layoutBadgeLabel(cell.mode))
-                        .font(Font(uiFont(modeFont, .semibold)))
+                        .font(Font(pal.uiFont(modeFont, .semibold)))
                         .foregroundColor(Color(nsColor: cell.isActive
                                                ? pal.secondary : pal.muted))
                         .lineLimit(1)

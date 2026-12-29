@@ -53,7 +53,7 @@ struct GridHeaderView: View {
                 .frame(width: gridHeaderGripW, height: bandH)
             VStack(alignment: .leading, spacing: 3) {
                 Text(cell.caption)
-                    .font(Font(uiFont(nameFont, .semibold)))
+                    .font(Font(pal.uiFont(nameFont, .semibold)))
                     .foregroundColor(nameColor)
                     .lineLimit(1)
                     .truncationMode(.tail)
@@ -61,7 +61,7 @@ struct GridHeaderView: View {
                     // Layout-mode text — secondary semibold on the active WS,
                     // muted on the rest; no pill background (tree parity).
                     Text(layoutBadgeLabel(cell.mode))
-                        .font(Font(uiFont(modeFont, .semibold)))
+                        .font(Font(pal.uiFont(modeFont, .semibold)))
                         .foregroundColor(Color(nsColor: cell.isActive
                                                ? pal.secondary : pal.muted))
                         .lineLimit(1)

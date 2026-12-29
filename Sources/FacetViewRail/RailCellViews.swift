@@ -208,7 +208,7 @@ struct RailWorkspaceGhost: View {
             shape.fill(Color(nsColor: pal.foreground).opacity(0.10))
             if cell.thumbs.isEmpty {
                 Text(cell.caption)
-                    .font(Font(uiFont(railGhostLabelSize, .bold)))
+                    .font(Font(pal.uiFont(railGhostLabelSize, .bold)))
                     .foregroundColor(Color(nsColor: pal.foreground).opacity(0.95))
                     .frame(width: size.width, height: size.height)
             } else {
