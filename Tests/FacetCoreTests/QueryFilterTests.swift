@@ -7,8 +7,7 @@ import Testing
 //   • malformed EXPR → ALL windows (show-all degrade) + a caret to log;
 //   • unknown field → the (no-match) subset + an `unknownFields` warning.
 // The matching itself is covered by FacetFilterEvalTests; this pins the
-// glue (degrade, diagnostics, order-preservation). CI-ONLY (CLT cannot run
-// `swift test`); also verified standalone via swiftc.
+// glue (degrade, diagnostics, order-preservation).
 struct QueryFilterTests {
 
     typealias FWS = WindowQueryEntry.FacetWindowState

@@ -4,7 +4,7 @@ import Testing
 /// The section-aware `effectiveWorkspaceList` naming seed (§A / §B). A workspace
 /// cell section's name is its optional `label`; an empty label leaves the slot
 /// UNNAMED (`name == ""`) — displayed by its 1-based index, since §B retired the
-/// emoji auto-name pool (`WorkspaceNaming`). CI-only (CLT can't run XCTest).
+/// emoji auto-name pool (`WorkspaceNaming`).
 /// Section-INACTIVE degrade paths live in
 /// `EffectiveWorkspaceListSectionEdgeTests`.
 struct EffectiveWorkspaceListNamingTests {

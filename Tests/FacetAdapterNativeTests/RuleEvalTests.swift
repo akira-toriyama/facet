@@ -8,7 +8,6 @@ import Testing
 /// malformed-skip; the full `refreshCatalog` adopt path runs through
 /// AX/CGWindowList (host-verified, not CI). `NativeAdapter(config:)` does only
 /// read-only SkyLight reads in init; the ordinal is forced to 1 for determinism.
-/// CI-only (no XCTest on CommandLineTools).
 struct RuleEvalTests {
 
     private func adapter(_ rules: [Rule]) -> NativeAdapter {

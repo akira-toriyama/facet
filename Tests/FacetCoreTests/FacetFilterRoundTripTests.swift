@@ -7,8 +7,7 @@ import Testing
 /// precedence-driven parenthesisation (or = 1 < and = 2 < not = 3). This
 /// table pins the edges #22 calls out — empty values, parentheses, not/and
 /// precedence — plus the two documented NON-round-tripping forms
-/// (`.not(.all)` and a value carrying a `"`). Pure; CI-only (CLT can't run
-/// `swift test`).
+/// (`.not(.all)` and a value carrying a `"`). Pure.
 struct FacetFilterRoundTripTests {
 
     /// Parse `input`, failing the test loudly if it is malformed.

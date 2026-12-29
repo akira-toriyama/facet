@@ -1,6 +1,6 @@
 // Shared view helpers: the layout-mode badge label + icon (tree / grid /
 // rail and the layout picker). The drag-handle dots are `GripDots`. The
-// theme state itself (`pal`, `uiFont`) lives in sill's PaletteKit,
+// theme state itself (`pal`) lives in sill's PaletteKit,
 // re-exported via Palette.swift.
 
 import Foundation

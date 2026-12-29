@@ -8,8 +8,7 @@ import Testing
 /// drift.
 /// These lock the two behaviours the predicate must guarantee: (1) it agrees
 /// with `FacetFilter.matches` for ordinary window fields, and (2) it overlays
-/// the workspace NAME so `workspace=` resolves (a bare `Window` can't). Pure;
-/// CI-only (CLT can't run `swift test`).
+/// the workspace NAME so `workspace=` resolves (a bare `Window` can't). Pure.
 struct IsolateMembershipTests {
 
     private func win(_ id: Int, app: String = "App", title: String = "",

@@ -8,8 +8,7 @@
 // id, is INERT — the view snaps back WITHOUT any backend op. No tags, no
 // `apply`.
 //
-// No AppKit / no backend / no I/O — unit-tested in `FacetCoreTests` (CLT can't
-// run XCTest; CI covers it, the local bar is `swift build`).
+// No AppKit / no backend / no I/O — unit-tested in `FacetCoreTests`.
 
 import Foundation
 

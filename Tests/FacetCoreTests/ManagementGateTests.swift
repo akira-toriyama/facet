@@ -8,7 +8,6 @@ import Testing
 /// stay byte-identical. Every `[[desktop.N.section]]` is a workspace spatial cell,
 /// and a typed isolate desktop is the only managed desktop without an active
 /// section model.
-/// CI-only (CLT can't run `swift test`).
 struct ManagementGateTests {
 
     private func wsSection() -> DesktopSection { DesktopSection() }

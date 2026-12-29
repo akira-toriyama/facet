@@ -11,7 +11,7 @@ import Testing
 ///
 /// The rule: park = non-matching AND not sticky (`everywhere`). Sticky windows
 /// are "always visible" by definition, so they are exempt; a float has NO
-/// special handling — it parks by the same rule as a tiled window. Pure; CI-only.
+/// special handling — it parks by the same rule as a tiled window. Pure.
 struct IsolateParkTests {
 
     private func win(_ id: Int, app: String = "App", tags: [String] = []) -> Window {

@@ -61,7 +61,7 @@ let package = Package(
         .library(name: "FacetCore", targets: ["FacetCore"]),
     ],
     dependencies: [
-        // Shared theming foundation (plan atelier). Pinned to a SemVer
+        // sill — the shared theming foundation. Pinned to a SemVer
         // tag for release/CI reproducibility; `.upToNextMinor` keeps it on
         // a single minor. sill's macOS-26 floor (t-tbar) is what facet's
         // `.macOS("26.0")` above tracks.

@@ -7,7 +7,7 @@ import Testing
 /// degrade at all — it is the same answer. `sections` is in the signature only to
 /// diagnose "more cells declared than there are live workspaces". A `match` lives
 /// ONLY on a typed ISOLATE DESKTOP (`projectIsolateDesktop`), never on a config
-/// section. Pure; CI-only.
+/// section. Pure.
 struct FilterProjectionTests {
 
     private func win(_ id: Int, app: String = "App", title: String = "",

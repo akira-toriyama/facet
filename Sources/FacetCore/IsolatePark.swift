@@ -18,7 +18,7 @@
 // has NO special handling — it parks by the same out-of-match rule as a tiled
 // window, so it follows its app's membership (a matching app's dialog stays; a
 // non-matching app's dialog parks with its parent). Pure + backend-neutral
-// (rides the single `IsolateMembership` predicate the display uses); CI-only.
+// (rides the single `IsolateMembership` predicate the display uses).
 import Foundation
 
 public enum IsolatePark {

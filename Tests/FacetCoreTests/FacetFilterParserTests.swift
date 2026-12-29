@@ -3,8 +3,7 @@ import Testing
 
 // Exhaustive grammar table for the `facet filter` parser (pivot Phase 0,
 // #283 PR#1). The parser is the load-bearing foundation for every later
-// phase, so this table is intentionally fat. CI-ONLY: CLT cannot run
-// `swift test` (no XCTest module); the local bar is `swift build`.
+// phase, so this table is intentionally fat.
 struct FacetFilterParserTests {
 
     private func atom(_ field: String) -> FacetFilter {

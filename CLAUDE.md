@@ -51,17 +51,17 @@ Apple 自身の SLS / `NSWorkspace` API の名前は、そのまま使う。
 （`view --open tree|grid|rail`）と、ネイティブの AX/CGS backend（`FacetAdapterNative`。v2.0.0 からは唯一の
 backend）を持つ。SIP は有効のままで、公開 API + AX だけを使う。Swift 6、macOS 26+。
 
-## 共有ライブラリ（atelier）
+## 共有ライブラリ
 
-facet は、swift app family の共有ライブラリに乗っている（計画:
-[atelier](https://github.com/akira-toriyama/atelier)）。facet の theme は、かつて family の参照実装
-だった（目標: 「facet の theme を真似る」と二度と言わないこと）。しかし Phase V がその theming を
-**sill** に切り出し、facet 自身も**共有ライブラリの利用者**になった。共有ライブラリが持つ責務は、
+facet は、swift app family の共有ライブラリに乗っている。facet の theme は、かつて family の参照実装
+だった（目標: 「facet の theme を真似る」と二度と言わないこと）。その theming は **sill** に切り出され、
+facet 自身も**共有ライブラリの利用者**になった。共有ライブラリが持つ責務は、
 **ライブラリの側で拡張し、再実装は決してしない**。module → target の正確な配線は、
 [Package.swift](Package.swift) が正である。
 
-- **[sill](https://github.com/akira-toriyama/sill)** — theming / 設定 / CLI の共有の土台。facet が
-  使うもの:
+- **[sill](https://github.com/akira-toriyama/sill)** — theming / 設定 / CLI の共有の土台。設計の
+  正本は、sill の [`README.md`](https://github.com/akira-toriyama/sill/blob/main/README.md) と
+  [`docs/DESIGN.md`](https://github.com/akira-toriyama/sill/blob/main/docs/DESIGN.md)。facet が使うもの:
   - `Palette`（純粋、AppKit なし）— `canonical(_:)` が、有効な `--theme=` の名前の唯一の情報源。
     `FacetCore` に AppKit を入れない規則を破らない。
   - `PaletteKit`（`@MainActor`、`ResolvedPalette`）— `pal` var の実体

@@ -8,7 +8,7 @@ import Foundation
 /// move ("don't clear on mouseUp — clear when the backend confirms",
 /// [[grid-drag-state-lifecycle]]). They never read `committedAt` (the time
 /// cap lives in the caller), so these tests pin only the membership logic.
-/// Pure; CI-only (CLT can't run `swift test`).
+/// Pure.
 struct OverviewLandingGateTests {
 
     private let t0 = Date(timeIntervalSince1970: 0)

@@ -3,8 +3,8 @@ import Testing
 
 /// `SectionOrder` — the session-only, display-only reorder applied to the
 /// PROJECTED section list (never the config input). Stable-partition +
-/// insert-between are pure; CI-only (CLT can't run `swift test`). The
-/// algorithm was bench-verified standalone before porting; these lock it.
+/// insert-between are pure. The algorithm was bench-verified standalone
+/// before porting; these lock it.
 struct SectionOrderTests {
 
     private func sec(_ id: String) -> ProjectedSection {
