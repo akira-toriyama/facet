@@ -43,7 +43,7 @@ public struct DesktopBandView: View {
                          alpha: hot ? 0.85 : 0.45)
                     .frame(width: headerGripW, height: zoneH)
                 Text(desktopBandLabel(ordinal))
-                    .font(Font(uiFont(desktopBandFontSize, .bold)))
+                    .font(Font(palette.uiFont(desktopBandFontSize, .bold)))
                     .kerning(0.5)
                     .foregroundColor(Color(nsColor: palette.foreground))
                     .lineLimit(1)

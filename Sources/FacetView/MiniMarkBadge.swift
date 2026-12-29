@@ -23,7 +23,7 @@ public struct MiniMarkBadge: View {
         Group {
             if miniMarkPillFits(thumbSize) {
                 Text(mark)
-                    .font(Font(uiFont(7, .bold)))
+                    .font(Font(pal.uiFont(7, .bold)))
                     .foregroundColor(Color(nsColor: pal.primary))
                     .lineLimit(1)
                     .padding(.horizontal, 3)

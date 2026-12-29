@@ -5,6 +5,7 @@
 
 import Testing
 import CoreGraphics
+import SwiftUI
 import FacetView
 @testable import FacetViewTree
 
@@ -42,5 +43,15 @@ struct DesktopBandRenderTests {
     @Test func theDividerStopsAtTheRowInset() {
         #expect(alphaColumn(x: 4, ordinal: nil).allSatisfy { $0 == 0 },
                 "nothing draws left of the grip's inset")
+    }
+
+    @Test func theLabelIsSetInTheThemesFont() {
+        func width(_ font: FontKind) -> CGFloat {
+            var theme = ThemeSpec.terminal
+            theme.font = font
+            return NSHostingView(rootView: DesktopBandView(
+                ordinal: 1, palette: resolve(theme))).fittingSize.width
+        }
+        #expect(width(.rounded) < width(.mono))
     }
 }
