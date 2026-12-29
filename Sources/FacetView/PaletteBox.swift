@@ -1,4 +1,4 @@
-// Per-surface palette handle (plan atelier, facet PR-B).
+// Per-surface palette handle (facet PR-B).
 //
 // facet's theme used to be a single module-level `pal` (PaletteKit's
 // `ResolvedPalette`), read at hundreds of view-side call sites. PR-B

@@ -9,8 +9,7 @@ import Testing
 /// These tests pin the FALLBACK / coalescing branches (`?? base`, empty →
 /// nil-vs-"" , unknown field → delegate) — including the deliberate distinction
 /// where an empty (assigned-but-unnamed) workspace name reads back as `""` and
-/// is PRESENT, while `nil` (no workspace) reads absent. Pure; CI-only (CLT
-/// can't run `swift test`).
+/// is PRESENT, while `nil` (no workspace) reads absent. Pure.
 struct WindowFieldsFallbackTests {
 
     private func win(_ id: Int, app: String = "App", title: String = "",

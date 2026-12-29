@@ -7,7 +7,7 @@ import Testing
 /// (`isSectionModelActive`); an entry with an empty array must DEGRADE to the
 /// default unnamed slots. That is the load-bearing "entry present, model still
 /// off" branch.
-/// Pure; CI-only (CLT can't run `swift test`).
+/// Pure.
 struct EffectiveWorkspaceListSectionEdgeTests {
 
     // MARK: - sections present, but no workspace cell → legacy default

@@ -703,10 +703,9 @@ AX-role-float into one cross-cutting primitive (memory
   `[...]`** (heavy patterns go to a future `facet query | jig`).
 - Code: `FacetFilter` (AST + `parse` + `matches` + `description`) /
   `WindowFields` (the window → field resolution protocol) / `QueryFilter`
-  (the `facet query --filter` wiring). All `FacetCore`, pure logic,
-  CI-only tests. #283 (Phase 0) built AST/parser/evaluator; #290 wired
-  `facet query --filter`. [[isolate desktop]]'s `match` shares this
-  language.
+  (the `facet query --filter` wiring). All `FacetCore`, pure logic. #283
+  (Phase 0) built AST/parser/evaluator; #290 wired `facet query --filter`.
+  [[isolate desktop]]'s `match` shares this language.
 - **Don't call it:** query language, search syntax, predicate DSL, WHERE
   engine
 

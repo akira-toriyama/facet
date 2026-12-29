@@ -3,7 +3,7 @@ import Testing
 
 /// `ApplyResolver` — the pure validator for the section-model DnD MOVE. A MOVE is
 /// always a workspace MEMBERSHIP move (ws→ws); the dest must be a `"ws:"` id,
-/// else the drop is inert. Pure; CI-only (CLT can't run `swift test`).
+/// else the drop is inert. Pure.
 struct ApplyResolverTests {
 
     private func win(_ id: Int, app: String = "App", sticky: Bool = false) -> Window {

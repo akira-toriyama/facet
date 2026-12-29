@@ -8,7 +8,7 @@ import CoreGraphics
 /// three byte-identical copies. Precise (trackpad) deltas accumulate into an
 /// inout `accum` and drain one ±1 step per `threshold`; a notched wheel is a flat
 /// ±1 per detent. Sign: a NEGATIVE `deltaY` (content scrolled DOWN, natural-scroll
-/// sign already baked in) → +1 ("next"); positive → -1 ("prev"). Pure; CI-only.
+/// sign already baked in) → +1 ("next"); positive → -1 ("prev"). Pure.
 struct WheelStepsTests {
 
     // MARK: - notched wheel (no accumulation, flat ±1)

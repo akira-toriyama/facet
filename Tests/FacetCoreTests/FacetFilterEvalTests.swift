@@ -5,8 +5,7 @@ import Testing
 // Evaluation table for the `facet filter` evaluator (pivot Phase 0, #283
 // PR#2): parse → match over hand-built Window + WindowQueryEntry fixtures
 // (managed + unmanaged). Freezes the field-name map, the unmanaged-window
-// rule, and each CSS operator's semantics. CI-ONLY (CLT cannot run
-// `swift test`); the logic was also verified standalone via swiftc.
+// rule, and each CSS operator's semantics.
 struct FacetFilterEvalTests {
 
     typealias FWS = WindowQueryEntry.FacetWindowState

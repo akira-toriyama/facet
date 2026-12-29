@@ -10,7 +10,7 @@ import Testing
 /// workspace cell). A non-matching window is HIDDEN from the tree (not
 /// tail-appended) unless `show-non-matching` is set; it stays live either way
 /// (anchor-parked, still on the desktop — never lost). These PIN that projection
-/// so a future change can't silently flip it. Pure FacetCore; CI-only.
+/// so a future change can't silently flip it. Pure FacetCore.
 struct IsolateDesktopProjectionTests {
 
     private func win(_ id: Int, app: String) -> Window {

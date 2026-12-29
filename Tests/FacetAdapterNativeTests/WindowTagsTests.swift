@@ -5,7 +5,7 @@ import Testing
 
 /// `facet window --tag/--untag/--toggle-tag/--retag` backing (EX-4.3): tags
 /// are a free-form per-window `Set<String>` — no vocabulary, no 63-cap, no
-/// floor. CI-only (CLT can't run XCTest).
+/// floor.
 struct WindowTagsTests {
     private func catalogWithWindow() -> WorkspaceCatalog {
         var c = seededCatalog(1)
