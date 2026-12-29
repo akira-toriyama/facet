@@ -13,6 +13,7 @@
 import SwiftUI
 import AppKit
 import FacetView
+import ThemeKitUI
 
 public struct DesktopBandView: View {
     /// Mac-desktop ordinal shown as "Desktop N"; nil → blank (SkyLight
@@ -20,7 +21,7 @@ public struct DesktopBandView: View {
     public var ordinal: Int?
     public var palette: ResolvedPalette
     /// The pointer is over the band: the grip takes the accent.
-    @State private var hot = false
+    @ViewState private var hot = false
 
     /// Height the band reserves at the panel top; the host lays the list out
     /// below it.
