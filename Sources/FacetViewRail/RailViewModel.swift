@@ -41,7 +41,7 @@ public struct RailThumbVM: Identifiable, Equatable {
 /// (`apply(workspaces:)`) cannot carry one. `kbOrder` maps reading-order
 /// slots (Tab cycling) to `thumbs` indices; `thumbs` stays in z-order.
 public struct RailCellVM: Identifiable {
-    public let id: String            // "ws:<wsIndex>" — the section-order id
+    public let id: String            // "ws:<wsIndex>" — the section id
     public let wsIndex: Int          // 0-based WIRE index (≠ display position)
     public let caption: String       // §D `index (label)`
     public let mode: String          // layout engine ("" = none)

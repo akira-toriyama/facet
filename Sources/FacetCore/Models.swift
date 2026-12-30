@@ -209,7 +209,8 @@ extension Window: WindowFields {
 
 /// Which facet workspace it is, for as long as the daemon runs. `Workspace.index` is only
 /// its place: `workspace --remove` and `--move` give an index to another workspace, so
-/// the rename editor, which stays open while they run, holds this instead.
+/// what outlives them holds this instead: the rename editor and the order the user
+/// dragged the workspaces into (`SectionOrder`).
 public struct WorkspaceID: Hashable, Sendable {
     private let raw = UUID()
     public init() {}
