@@ -356,8 +356,8 @@ repo root for every option + inline docs. Runtime CLI overrides
 edit the file to make a change stick — or opt into config
 auto-persistence (`[config]` below) to have facet keep your session
 edits for you. A running facet applies the file each time you save it.
-Three things wait for a restart: the `type` of a `[desktop.N]`, any change to
-its `[[desktop.N.section]]` blocks, and `[grid] thumbnail-refresh-seconds`.
+Two things wait for a restart: the `type` of a `[desktop.N]`, and any change to
+its `[[desktop.N.section]]` blocks.
 
 facet takes nothing from a file that is not valid TOML. A running facet keeps
 the config it has; one that starts with such a file manages no mac desktop.
