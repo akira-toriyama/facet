@@ -42,8 +42,8 @@ import Testing
     }
 }
 
-/// A backend with no windows, which ignores every command.
-private final class IdleBackend: WindowBackend {
+/// A backend with no windows, which ignores every command. The other `Controller` suites use it too.
+final class IdleBackend: WindowBackend {
     let name = "idle"
     let layoutModes: [String] = []
     var events: AsyncStream<BackendEvent> { AsyncStream { _ in } }

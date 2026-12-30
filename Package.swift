@@ -275,7 +275,7 @@ let package = Package(
                     ]),
         .testTarget(name: "FacetAppTests",
                     dependencies: [
-                        "FacetApp", "FacetCore",
+                        "FacetApp", "FacetCore", "FacetViewTree",
                         .product(name: "CLIKit", package: "sill"),
                         .product(name: "DaemonKit", package: "sill"),
                         .product(name: "Palette", package: "sill"),

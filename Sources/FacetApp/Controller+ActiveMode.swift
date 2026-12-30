@@ -191,10 +191,17 @@ extension Controller {
     }
 
     /// facet-3: the ONE live-filter entry — the field's `onChange` (typing,
-    /// IME composition, the clear-×) funnels here. Re-projects the tree,
+    /// an IME commit, the clear-×) funnels here. Re-projects the tree,
     /// re-lands the cursor on the first match (per keystroke), syncs the
     /// clear-×, and resizes the panel (dropped sections shrink it).
+    ///
+    /// A search that `exitActive` ends during an IME composition reports one more
+    /// change: taking first responder away from the field commits the marked text,
+    /// after the filter was cleared. Filtering here would then hide rows with no
+    /// search band on screen to say why, and `activateTreeRow` could not find the
+    /// clicked row.
     func setTreeQuery(_ q: String) {
+        guard panelHost.isSearching else { return }
         panelHost.treeVM.setQuery(q)
         panelHost.treeVM.clearCursor()
         panelHost.treeVM.seedCursor()              // land on the first match
