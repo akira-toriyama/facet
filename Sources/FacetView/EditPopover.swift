@@ -95,7 +95,8 @@ final class EditPopover {
     /// both the local and the global monitor report a click on it (VMs of macOS
     /// 27.3 and 26.5, 2026-12-30). That click picks a candidate, so it must not
     /// close the editor under the conversion. facet's own windows are `ShellPanel`s,
-    /// but for the editor's menu, which owns its clicks (`outsideClickCloses`).
+    /// but for the editor's menu, which owns its clicks (`outsideClickCloses`), and
+    /// the cover that `PanelPointerReentry` lays on the tree for 50 ms after a drag.
     /// azooKey draws its list in its own process and lets no click pick from it, so
     /// a click there counts as one in another app.
     func outsideClick(on window: NSWindow?) {

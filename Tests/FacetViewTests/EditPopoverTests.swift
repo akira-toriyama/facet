@@ -4,8 +4,8 @@ import Testing
 import ThemeKit
 @testable import FacetView
 
-/// Which outside clicks close an editor (t-r82k). The candidate list of an input
-/// method is a panel of facet's own process that facet did not make.
+/// Which outside clicks close an editor (t-r82k). The candidate list of Kotoeri
+/// is a panel of facet's own process that facet did not make.
 @MainActor
 @Suite(.serialized)
 struct EditPopoverTests {
