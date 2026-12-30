@@ -321,6 +321,7 @@ let package = Package(
                     dependencies: [
                         "FacetViewRail",
                         "FacetCore",
+                        "FacetView",          // PaletteBox (t-9m1j)
                         .product(name: "Palette", package: "sill"),
                         .product(name: "PaletteKit", package: "sill"),
                     ]),

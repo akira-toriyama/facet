@@ -36,7 +36,7 @@ extension Controller {
         }
 
         // -- View model (live-fed inputs + callbacks) --
-        let vm = RailViewModel(palette: railPaletteBox.pal)
+        let vm = RailViewModel(palette: railPaletteBox.onBlack)
         vm.config = RailConfig(
             edge: edge,                              // M9-3: docked edge
             cellsTarget: config.railCells,  // visible-cell cap

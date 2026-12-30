@@ -18,10 +18,49 @@
 // unchanged — they just resolve to the surface's box instead of the
 // global. The Controller is the single writer.
 
+import AppKit
 import PaletteKit
 
 @MainActor
 public final class PaletteBox {
-    public var pal: ResolvedPalette
-    public init(_ pal: ResolvedPalette) { self.pal = pal }
+    private var theme: () -> ResolvedPalette
+
+    /// The theme as macOS's light or dark appearance has it.
+    public private(set) var pal: ResolvedPalette
+
+    /// The theme on the solid black of the grid and the rail, which stay dark in the
+    /// light appearance. It differs from `pal` only where a color follows macOS (all of
+    /// `system`): here that color is the dark one for good.
+    ///
+    /// Resolved at each read, because a fixed color no longer follows the accent color
+    /// the user picks in System Settings: the next grid or rail to open has the new one.
+    ///
+    /// Resolving the theme in the dark appearance is not enough: a tint that a view
+    /// makes from a color that still follows macOS (`withAlphaComponent`, so sill's
+    /// `surface(_:)` too) takes the appearance of that moment.
+    public var onBlack: ResolvedPalette {
+        var palette = pal
+        NSAppearance(named: .darkAqua)?.performAsCurrentDrawingAppearance {
+            func fixed(_ c: NSColor) -> NSColor { c.usingColorSpace(.sRGB) ?? c }
+            let p = theme()
+            palette = p.with(
+                foreground: fixed(p.foreground), muted: fixed(p.muted),
+                tertiary: fixed(p.tertiary), primary: fixed(p.primary),
+                secondary: fixed(p.secondary))
+        }
+        return palette
+    }
+
+    /// `theme` must resolve the palette itself, not return one resolved before:
+    /// `onBlack` runs it again, in the dark appearance.
+    public init(_ theme: @escaping () -> ResolvedPalette) {
+        self.theme = theme
+        pal = theme()
+    }
+
+    /// Replace the theme. The rule for `theme` is `init`'s.
+    public func set(_ theme: @escaping () -> ResolvedPalette) {
+        self.theme = theme
+        pal = theme()
+    }
 }
