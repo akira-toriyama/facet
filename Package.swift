@@ -293,6 +293,9 @@ let package = Package(
                         "FacetView",
                         // FacetCore: WindowID in the DnD prediction tests (t-yv9m).
                         "FacetCore",
+                        // ThemeKit: a `ShellPanel` stands in for a window of
+                        // facet's own in the editors' outside-click tests.
+                        .product(name: "ThemeKit", package: "sill"),
                         // ThemeKitUI: the rows of the context menus are
                         // `ThemedMenu.MenuItem`s.
                         .product(name: "ThemeKitUI", package: "sill"),

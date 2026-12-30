@@ -156,13 +156,14 @@ handle, so sill's own list / grid key handling never double-acts.
 | tag editor | `↑` `↓` / `Ctrl-N` `Ctrl-P` move, `Return` activates the row, `Esc` closes, typing filters; inline rename: `Return` commits, `Esc` cancels; IME composition passes through (a row click does nothing while it lasts); manage mode: right-click a tag row for Rename / Delete |
 | section rename / match editor | `Return` commits a changed field, or toggles the selected alias row when the field is unchanged; `↑` `↓` / `Ctrl-N` `Ctrl-P` move in the alias list; `Esc` closes; IME composition passes through (an alias click does nothing while it lasts) |
 
-A click outside the menu or panel closes it; a right-click on another row or cell
-opens that one's menu instead. A menu also closes when the view it was opened from
-goes away or loses key, on `workspace --remove` / `--move`, and when the mac desktop
-changes; it stays where it is while the tree panel moves or changes size, which the
-panel does when a row is added or removed. A window menu stays open when its window
-closes, and its entries then do nothing. The tag editor and the section rename /
-match editor are one slot: opening either closes the other.
+A click outside the menu or panel closes it; a right-click on another row or cell opens
+that one's menu instead. During an IME composition, a click in the candidate list of
+macOS's Japanese input leaves the editor open. A menu also closes when the view it was
+opened from goes away or loses key, on `workspace --remove` / `--move`, and when the mac
+desktop changes; it stays where it is while the tree panel moves or changes size, which
+the panel does when a row is added or removed. A window menu stays open when its window
+closes, and its entries then do nothing. The tag editor and the section rename / match
+editor are one slot: opening either closes the other.
 
 ## 5. Menus
 

@@ -88,6 +88,7 @@ public final class SectionRenamePanel {
             height: { [weak self] in self?.popover?.contentHeightChanged($0) }))
         let pop = EditPopover(content: view, anchor: screenPt,
                               outsideClickCloses: { true },
+                              isComposing: { model.field.isComposing },
                               onOutsideClick: { SectionRenamePanel.shared.close() })
         popover = pop
         pop.show()

@@ -32,6 +32,9 @@ final class EditPopover {
     private let host: NSViewController
     private let dismiss = ShellDismissMonitor()
     private var globalClick: Any?
+    private let outsideClickCloses: @MainActor () -> Bool
+    private let isComposing: @MainActor () -> Bool
+    private let onOutsideClick: @MainActor () -> Void
     // FACET_DEBUG trace: the panel's key edges, and where each key and each
     // mouse-down lands while it is up. An editor whose keys go nowhere shows
     // here as a keyDown routed to another window, or no keyDown at all; a row
@@ -46,9 +49,14 @@ final class EditPopover {
     /// (sill's `popupFrame`: flipped up or left where it would leave the
     /// screen). `outsideClickCloses` is consulted on every outside click: false
     /// keeps the panel (a child menu of the panel is up and owns the click).
+    /// `isComposing` says that the field holds marked text (`outsideClick(on:)`).
     init<Content: View>(content: Content, anchor: NSPoint,
-                        outsideClickCloses: @escaping @MainActor @Sendable () -> Bool,
-                        onOutsideClick: @escaping @MainActor @Sendable () -> Void) {
+                        outsideClickCloses: @escaping @MainActor () -> Bool,
+                        isComposing: @escaping @MainActor () -> Bool,
+                        onOutsideClick: @escaping @MainActor () -> Void) {
+        self.outsideClickCloses = outsideClickCloses
+        self.isComposing = isComposing
+        self.onOutsideClick = onOutsideClick
         var spec = WindowShellSpec(keyMode: .always, level: .popUpMenu)
         spec.hidesOnDeactivate = true
         panel = makeWindowShell(spec)
@@ -65,17 +73,38 @@ final class EditPopover {
         // Lay out now so the SwiftUI field exists (its handle attaches) before show.
         hc.view.layoutSubtreeIfNeeded()
 
-        dismiss.start(panel: panel, onEscape: false, onOutsideClick: true) {
-            if outsideClickCloses() { onOutsideClick() }
+        dismiss.start(panel: panel, onEscape: false, onOutsideClick: true) { [weak self] in
+            // The monitor does not pass its event on; it is the current one.
+            self?.outsideClick(on: NSApp.currentEvent?.window)
         }
         if log.debugEnabled { startTrace() }
         // A click in ANOTHER app: the local monitor never sees it.
         globalClick = NSEvent.addGlobalMonitorForEvents(
-            matching: [.leftMouseDown, .rightMouseDown]) { _ in
+            matching: [.leftMouseDown, .rightMouseDown]) { [weak self] e in
+                let number = e.windowNumber
                 MainActor.assumeIsolated {
-                    if outsideClickCloses() { onOutsideClick() }
+                    self?.outsideClick(on: NSApp.window(withWindowNumber: number))
                 }
             }
+    }
+
+    /// A click outside the panel, on `window` (nil: not a window of this process).
+    ///
+    /// The candidate list of Kotoeri IS a window of this process: macOS
+    /// hosts it in a panel of its own class (`NSPanel.ViewBridge.rendezvous`), and
+    /// both the local and the global monitor report a click on it (VMs of macOS
+    /// 27.3 and 26.5, 2026-12-30). That click picks a candidate, so it must not
+    /// close the editor under the conversion. facet's own windows are `ShellPanel`s,
+    /// but for the editor's menu, which owns its clicks (`outsideClickCloses`), and
+    /// the cover that `PanelPointerReentry` lays on the tree for 50 ms after a drag.
+    /// azooKey draws its list in its own process and lets no click pick from it, so
+    /// a click there counts as one in another app.
+    func outsideClick(on window: NSWindow?) {
+        if isComposing(), let window, !(window is ShellPanel) {
+            log.debug("editPopover: click on \(type(of: window)) while composing — the input method's")
+            return
+        }
+        if outsideClickCloses() { onOutsideClick() }
     }
 
     func show() {
