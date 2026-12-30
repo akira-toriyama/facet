@@ -90,11 +90,14 @@ final class EditPopover {
 
     /// A click outside the panel, on `window` (nil: not a window of this process).
     ///
-    /// The candidate list of an input method IS a window of this process: macOS
+    /// The candidate list of Kotoeri IS a window of this process: macOS
     /// hosts it in a panel of its own class (`NSPanel.ViewBridge.rendezvous`), and
     /// both the local and the global monitor report a click on it (VMs of macOS
     /// 27.3 and 26.5, 2026-12-30). That click picks a candidate, so it must not
-    /// close the editor under the conversion. facet's own windows are `ShellPanel`s.
+    /// close the editor under the conversion. facet's own windows are `ShellPanel`s,
+    /// but for the editor's menu, which owns its clicks (`outsideClickCloses`).
+    /// azooKey draws its list in its own process and lets no click pick from it, so
+    /// a click there counts as one in another app.
     func outsideClick(on window: NSWindow?) {
         if isComposing(), let window, !(window is ShellPanel) {
             log.debug("editPopover: click on \(type(of: window)) while composing — the input method's")
