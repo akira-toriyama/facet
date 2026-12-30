@@ -332,7 +332,7 @@ public final class RailViewModel {
             }
             let ordered = readingOrder(hits)
             let kbOrder = ordered.compactMap { o in thumbs.firstIndex { $0.id == o.id } }
-            return RailCellVM(id: SectionOrder.workspaceID(ws.index),
+            return RailCellVM(id: SectionOrder.sectionID(workspaceIndex: ws.index),
                               wsIndex: ws.index,
                               caption: sectionDisplayLabel(index: i + 1, label: ws.name),
                               mode: ws.layoutMode, isActive: ws.isActive,

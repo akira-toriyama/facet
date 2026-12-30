@@ -14,35 +14,37 @@
 // `ws.index`, `sourceWorkspaceIndex`, names and section ids untouched;
 // routing still resolves by `sourceWorkspaceIndex`, so windows stay put.
 //
-// The override is stored as an ordered list of stable section ids
-// (`"ws:<index>"` / `"section:0:<label>"`) per mac desktop on the
-// Controller — never persisted. `apply` is a TOTAL stable-partition: ids
-// present in the override come first in override order, the rest keep their
-// projection order appended after. So a stale/partial override (a section
-// added or removed mid-session) can never drop, duplicate, or invent a
-// section — it degrades gracefully (newcomers land at the tail).
+// The override is stored as an ordered list of `WorkspaceID`s per mac desktop
+// on the Controller — never persisted. Not of section ids: `ws:<index>` is
+// another workspace's once one is removed or moved. `apply` is a TOTAL
+// stable-partition: workspaces present in the override come first in override
+// order, the rest keep their projection order appended after. So a
+// stale/partial override (a workspace added or removed mid-session) can never
+// drop, duplicate, or invent a section — it degrades gracefully (newcomers land
+// at the tail). An isolate desktop's sections have no workspace, and keep their
+// order.
 
 import Foundation
 
 public enum SectionOrder {
 
-    /// Reorder `sections` to honour a session-only `orderedIDs` override,
-    /// keyed by `ProjectedSection.id`. `nil` / empty override → identity.
-    public static func apply(_ orderedIDs: [String]?,
+    /// Reorder `sections` to honour a session-only `orderedIDs` override.
+    /// `nil` / empty override → identity.
+    public static func apply(_ orderedIDs: [WorkspaceID]?,
                              to sections: [ProjectedSection]) -> [ProjectedSection] {
-        ordered(sections, by: orderedIDs, id: \.id)
+        ordered(sections, by: orderedIDs, id: \.sourceWorkspaceID)
     }
 
-    /// Degrade-path analogue over `[Workspace]` (no section model active),
-    /// keyed by `"ws:<index>"` so it shares the override's id vocabulary.
-    public static func applyWorkspaces(_ orderedIDs: [String]?,
+    /// The same over `[Workspace]`: the overview's input, and the tree's where
+    /// no section model is active.
+    public static func applyWorkspaces(_ orderedIDs: [WorkspaceID]?,
                                        to workspaces: [Workspace]) -> [Workspace] {
-        ordered(workspaces, by: orderedIDs, id: { "ws:\($0.index)" })
+        ordered(workspaces, by: orderedIDs, id: \.id)
     }
 
-    /// The stable section id for a live workspace (the degrade-path key).
-    /// Matches `FilterProjection`'s `"ws:<index>"` form.
-    public static func workspaceID(_ index: Int) -> String { "ws:\(index)" }
+    /// The section id of the workspace at `index`. Matches `FilterProjection`'s
+    /// `"ws:<index>"` form.
+    public static func sectionID(workspaceIndex index: Int) -> String { "ws:\(index)" }
 
     /// Compute the new full ordered id-list after moving `id` to insertion
     /// BOUNDARY `boundary`, measured in the CURRENT `currentIDs` coordinate
@@ -52,8 +54,8 @@ public enum SectionOrder {
     /// sites pass the raw drop-band boundary). `id` absent or boundary out of
     /// range → clamped / identity. Pure; the Controller stores the result as
     /// the mac desktop's new override.
-    public static func reorder(_ currentIDs: [String], move id: String,
-                               toBoundary boundary: Int) -> [String] {
+    public static func reorder<ID: Equatable>(_ currentIDs: [ID], move id: ID,
+                                              toBoundary boundary: Int) -> [ID] {
         guard let from = currentIDs.firstIndex(of: id) else { return currentIDs }
         var ids = currentIDs
         ids.remove(at: from)
@@ -91,14 +93,15 @@ public enum SectionOrder {
     /// Total — output is always a permutation of `items` (never drops /
     /// duplicates / invents). Ids are unique, so the rank sort is
     /// deterministic.
-    private static func ordered<T>(_ items: [T], by orderedIDs: [String]?,
-                                   id: (T) -> String) -> [T] {
+    private static func ordered<T>(_ items: [T], by orderedIDs: [WorkspaceID]?,
+                                   id: (T) -> WorkspaceID?) -> [T] {
         guard let orderedIDs, !orderedIDs.isEmpty else { return items }
-        var rank: [String: Int] = [:]
+        var rank: [WorkspaceID: Int] = [:]
         for (i, key) in orderedIDs.enumerated() where rank[key] == nil { rank[key] = i }
-        let known = items.filter { rank[id($0)] != nil }
-            .sorted { rank[id($0)]! < rank[id($1)]! }
-        let unknown = items.filter { rank[id($0)] == nil }
+        func place(_ item: T) -> Int? { id(item).flatMap { rank[$0] } }
+        let known = items.filter { place($0) != nil }
+            .sorted { place($0)! < place($1)! }
+        let unknown = items.filter { place($0) == nil }
         return known + unknown
     }
 }

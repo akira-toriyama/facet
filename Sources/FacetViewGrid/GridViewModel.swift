@@ -256,7 +256,7 @@ public final class GridViewModel {
             }
             let ordered = readingOrder(hits)
             let kbOrder = ordered.compactMap { o in thumbs.firstIndex { $0.id == o.id } }
-            return GridCellVM(id: SectionOrder.workspaceID(ws.index),
+            return GridCellVM(id: SectionOrder.sectionID(workspaceIndex: ws.index),
                               wsIndex: ws.index,
                               caption: sectionDisplayLabel(index: i + 1, label: ws.name),
                               mode: ws.layoutMode, isActive: ws.isActive,

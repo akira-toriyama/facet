@@ -7,85 +7,64 @@ import Testing
 /// before porting; these lock it.
 struct SectionOrderTests {
 
-    private func sec(_ id: String) -> ProjectedSection {
-        ProjectedSection(id: id, label: id, windows: [], sourceWorkspaceIndex: nil)
-    }
-    private func ids(_ s: [ProjectedSection]) -> [String] { s.map(\.id) }
-
-    private func ws(_ index: Int) -> Workspace {
-        Workspace(index: index, name: "W\(index)", isActive: false,
+    private let wss = (0..<4).map {
+        Workspace(index: $0, name: "W\($0)", isActive: false,
                   layoutMode: "float", windows: [])
     }
 
-    private let base = ["ws:0", "section:1:Web", "ws:1", "section:3:Code"]
-
-    // MARK: - apply (stable-partition over ProjectedSection)
-
-    @Test func nilOverrideIsIdentity() {
-        let s = base.map(sec)
-        #expect(ids(SectionOrder.apply(nil, to: s)) == base)
+    /// The indexes of the workspaces, permuted by the override that has the
+    /// workspaces at `order` in this order.
+    private func applied(_ order: [Int]?) -> [Int] {
+        SectionOrder.applyWorkspaces(order.map { $0.map { wss[$0].id } }, to: wss)
+            .map(\.index)
     }
 
-    @Test func emptyOverrideIsIdentity() {
-        let s = base.map(sec)
-        #expect(ids(SectionOrder.apply([], to: s)) == base)
+    // MARK: - apply (stable-partition)
+
+    @Test func noOverrideIsIdentity() {
+        #expect(applied(nil) == [0, 1, 2, 3])
+        #expect(applied([]) == [0, 1, 2, 3])
     }
 
     @Test func fullOverrideIsExactPermutation() {
-        let s = base.map(sec)
-        let order = ["section:3:Code", "ws:0", "ws:1", "section:1:Web"]
-        #expect(ids(SectionOrder.apply(order, to: s)) == order)
+        #expect(applied([3, 0, 2, 1]) == [3, 0, 2, 1])
     }
 
-    /// Known ids first in override order; unknown ids (e.g. a workspace added
-    /// after the override was captured) keep their projection order, appended.
-    @Test func partialOverrideAppendsNewcomersInProjectionOrder() {
-        let s = base.map(sec)
-        #expect(ids(SectionOrder.apply(["ws:1", "ws:0"], to: s)) ==
-                       ["ws:1", "ws:0", "section:1:Web", "section:3:Code"])
+    /// Known workspaces first in override order; the others (added after the
+    /// override was captured) keep their own order, appended.
+    @Test func partialOverrideAppendsNewcomersInTheirOrder() {
+        #expect(applied([2, 0]) == [2, 0, 1, 3])
     }
 
-    /// A stale id (section removed mid-session) is ignored — no crash, no
-    /// phantom row.
-    @Test func staleIdInOverrideIsIgnored() {
-        let s = base.map(sec)
-        #expect(ids(SectionOrder.apply(["ws:9", "ws:1", "ws:0"], to: s)) ==
-                       ["ws:1", "ws:0", "section:1:Web", "section:3:Code"])
+    /// A workspace removed mid-session is ignored — no crash, no phantom row —
+    /// and the one that has its index now does not get its place.
+    @Test func removedWorkspaceInOverrideIsIgnored() {
+        #expect(SectionOrder.applyWorkspaces(
+            [WorkspaceID(), wss[2].id, wss[0].id], to: wss).map(\.index)
+                == [2, 0, 1, 3])
     }
 
-    /// Totality: output is always a permutation of input (same multiset),
-    /// never dropping / duplicating a section.
-    @Test func outputIsAlwaysAPermutation() {
-        let s = base.map(sec)
-        for order: [String]? in [nil, [], ["section:1:Web"],
-                                 ["ws:9"], ["ws:1", "ws:1"], base.reversed()] {
-            #expect(ids(SectionOrder.apply(order, to: s)).sorted() ==
-                           base.sorted(), "override \(order ?? []) must stay total")
-        }
-    }
-
-    /// First-occurrence-wins for a DUPLICATED override id: the rank map keeps
-    /// the id's FIRST position (`where rank[key] == nil`), so `["ws:1","ws:0",
-    /// "ws:1"]` ranks ws:1→0, ws:0→1 and ws:1 precedes ws:0. Pins the ORDER
-    /// (not just the multiset) that `outputIsAlwaysAPermutation`'s duplicate
-    /// case leaves unchecked — a last-wins regression would flip these two.
+    /// First-occurrence-wins for a DUPLICATED override id: `[2, 0, 2]` ranks 2
+    /// before 0, and neither shows twice.
     @Test func duplicateOverrideIdKeepsFirstOccurrencePosition() {
-        let s = base.map(sec)
-        #expect(ids(SectionOrder.apply(["ws:1", "ws:0", "ws:1"], to: s)) ==
-                       ["ws:1", "ws:0", "section:1:Web", "section:3:Code"])
+        #expect(applied([2, 0, 2]) == [2, 0, 1, 3])
     }
 
-    // MARK: - applyWorkspaces (degrade path, keyed by ws:<index>)
-
-    @Test func applyWorkspacesKeyedByWireIndex() {
-        let w = [ws(0), ws(1), ws(2)]
-        let r = SectionOrder.applyWorkspaces(["ws:2", "ws:0", "ws:1"], to: w)
-        #expect(r.map(\.index) == [2, 0, 1])
+    /// The tree's sections take the order the grid and the rail take.
+    @Test func sectionsTakeTheOrderOfTheirWorkspaces() {
+        let order = [wss[3].id, wss[1].id]
+        let sections = FilterProjection.project(workspaces: wss, sections: []).sections
+        #expect(SectionOrder.apply(order, to: sections).map(\.sourceWorkspaceID)
+                == SectionOrder.applyWorkspaces(order, to: wss).map(\.id))
     }
 
-    @Test func applyWorkspacesNilIsIdentity() {
-        let w = [ws(5), ws(2)]
-        #expect(SectionOrder.applyWorkspaces(nil, to: w).map(\.index) == [5, 2])
+    /// An isolate desktop's sections have no workspace: an override that is left
+    /// from before the desktop got its type does not touch them.
+    @Test func sectionsWithoutAWorkspaceKeepTheirOrder() {
+        let sections = [("section:0:Web", ProjectedSectionType.matched), ("holding:1", .holding)]
+            .map { ProjectedSection(id: $0.0, label: "", windows: [],
+                                    sourceWorkspaceIndex: nil, sectionType: $0.1) }
+        #expect(SectionOrder.apply([wss[1].id, wss[0].id], to: sections) == sections)
     }
 
     // MARK: - reorder (insert-between with self-shift)
