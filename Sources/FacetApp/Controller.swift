@@ -374,9 +374,9 @@ final class Controller: NSObject {
         panelHost.onDesktopMenu = { [weak self] scr in
             self?.showDesktopMenu(at: scr)
         }
-        // facet-3: the sill field's onChange IS the live filter (fires per
-        // keystroke, IME composition included — marked text live-filters like
-        // the old NSTextField delegate did).
+        // facet-3: the sill field's onChange IS the live filter. It fires per
+        // keystroke, except during an IME composition: marked text filters
+        // nothing until the input method commits it.
         panelHost.searchBar.onChange = { [weak self] q in
             self?.setTreeQuery(q)
         }
