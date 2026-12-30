@@ -347,6 +347,16 @@ final class PanelHost: NSObject {
         panel.makeFirstResponder(nil)
     }
 
+    /// Give the search field the keys back after the panel lost key and took it again:
+    /// `NSPanel` takes first responder away from its field when it loses key. The caret
+    /// goes to the end, because `focus()` alone selects the whole query and the next key
+    /// would replace it.
+    func resumeSearchField() {
+        guard !searchBar.isFirstResponderNow, searchBar.focus(),
+              let editor = panel.firstResponder as? NSTextView else { return }
+        editor.setSelectedRange(NSRange(location: editor.string.utf16.count, length: 0))
+    }
+
     /// Pin the panel to an exact rect in **TOP-LEFT origin** — `x`
     /// right from the main screen's left edge, `y` DOWN from its top
     /// (0,0 = top-left corner), `w`/`h` in screen points. Session-only —
