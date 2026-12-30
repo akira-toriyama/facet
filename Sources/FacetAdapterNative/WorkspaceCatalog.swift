@@ -95,13 +95,17 @@ struct WorkspaceCatalog {
     /// The live, mutable workspace set — authority for membership,
     /// order, and names (replaces the config list that callers used to
     /// pass in). Position-based: array element `i` is workspace
-    /// `i+1` (1-based, contiguous); the string is its display name
-    /// (`""` = show the number). Seeded once from config via
+    /// `i+1` (1-based, contiguous); `name` is its display name
+    /// (`""` = show the number), and `id` stays with the workspace when its
+    /// position changes. Seeded once from config via
     /// `seed(configs:)`, then mutated by
     /// `addWorkspace`/`removeWorkspace`/`renameWorkspace`/`moveActiveWorkspace`
     /// (session-only — config stays the read-only seed). Per mac
     /// desktop: each catalog owns its own set.
-    private(set) var workspaceNames: [String] = []
+    private var workspaceSet: [(id: WorkspaceID, name: String)] = []
+
+    /// The display names, in position order.
+    var workspaceNames: [String] { workspaceSet.map { $0.name } }
 
     /// True when this catalog was seeded while the active mac-desktop ordinal
     /// was UNRESOLVED (nil) — the degenerate `effectiveWorkspaceList(nil)`
@@ -114,21 +118,20 @@ struct WorkspaceCatalog {
     private(set) var seededUnderNilOrdinal = false
 
     /// Number of live workspaces (= highest valid 1-based index).
-    var workspaceCount: Int { workspaceNames.count }
+    var workspaceCount: Int { workspaceSet.count }
 
     /// Display name of the 1-based workspace `n1Based`, or `""` for an
     /// out-of-range index (an UNNAMED workspace is `""` too — it is shown by its
     /// number). Used when evaluating an isolate desktop / rule
     /// `match='workspace=Dev'` (`IsolateMembership` / `ProjectedWindowFields`).
     func workspaceName(_ n1Based: Int) -> String {
-        guard n1Based >= 1, n1Based <= workspaceNames.count else { return "" }
-        return workspaceNames[n1Based - 1]
+        isValid(n1Based) ? workspaceSet[n1Based - 1].name : ""
     }
 
-    /// The live set as `(index, name)` pairs for `snapshot` / status.
-    var workspaceEntries: [(index: Int, name: String)] {
-        workspaceNames.enumerated().map {
-            (index: $0.offset + 1, name: $0.element)
+    /// The live set with its 1-based positions, for `snapshot`.
+    var workspaceEntries: [(index: Int, id: WorkspaceID, name: String)] {
+        workspaceSet.enumerated().map {
+            (index: $0.offset + 1, id: $0.element.id, name: $0.element.name)
         }
     }
 
@@ -356,11 +359,12 @@ struct WorkspaceCatalog {
     /// for the session (Q7 seed-only semantics).
     mutating func seed(configs entries: [(index: Int, config: WorkspaceConfig)],
                        underNilOrdinal: Bool = false) {
-        guard workspaceNames.isEmpty else { return }
+        guard workspaceSet.isEmpty else { return }
         seededUnderNilOrdinal = underNilOrdinal
         let sorted = entries.sorted { $0.index < $1.index }
-        workspaceNames = sorted.isEmpty ? [""] : sorted.map(\.config.name)
-        if activeIndex > workspaceNames.count { activeIndex = 1 }
+        workspaceSet = (sorted.isEmpty ? [""] : sorted.map(\.config.name))
+            .map { (id: WorkspaceID(), name: $0) }
+        if activeIndex > workspaceCount { activeIndex = 1 }
         for (pos, e) in sorted.enumerated() {
             if let layout = e.config.layout {
                 layoutModes[pos + 1] = layout
@@ -376,17 +380,22 @@ struct WorkspaceCatalog {
         return workspaceNames.firstIndex(of: name).map { $0 + 1 }
     }
 
+    /// 1-based position the workspace `id` is at now, or nil once it is removed.
+    func index(of id: WorkspaceID) -> Int? {
+        workspaceSet.firstIndex { $0.id == id }.map { $0 + 1 }
+    }
+
     /// Append a new empty workspace; returns its 1-based position.
     @discardableResult
     mutating func addWorkspace() -> Int {
-        workspaceNames.append("")
-        return workspaceNames.count
+        workspaceSet.append((id: WorkspaceID(), name: ""))
+        return workspaceCount
     }
 
     /// Rename the workspace at `n1Based`. No-op for an invalid position.
     mutating func renameWorkspace(_ n1Based: Int, to name: String) {
-        guard n1Based >= 1, n1Based <= workspaceNames.count else { return }
-        workspaceNames[n1Based - 1] = name
+        guard isValid(n1Based) else { return }
+        workspaceSet[n1Based - 1].name = name
     }
 
     /// Remove the workspace at `n1Based`. Its windows evacuate to a
@@ -399,7 +408,7 @@ struct WorkspaceCatalog {
     mutating func removeWorkspace(_ n1Based: Int, in rect: CGRect = .zero)
         -> Bool
     {
-        let n = workspaceNames.count
+        let n = workspaceCount
         guard n > 1, n1Based >= 1, n1Based <= n else { return false }
         let neighbour = n1Based > 1 ? n1Based - 1 : 2      // old numbering
         // Evacuate windows P -> neighbour (old numbering).
@@ -411,10 +420,10 @@ struct WorkspaceCatalog {
         // Active / recent follow the evacuated windows.
         if activeIndex == n1Based { activeIndex = neighbour }
         if previousActiveIndex == n1Based { previousActiveIndex = neighbour }
-        // Drop P from the name list, then shift positions > P down by
+        // Drop P from the set, then shift positions > P down by
         // one across every index-keyed structure (P's own state is
         // discarded — its windows already moved out).
-        workspaceNames.remove(at: n1Based - 1)
+        workspaceSet.remove(at: n1Based - 1)
         var map: [Int: Int] = [:]
         for pos in 1...n where pos != n1Based {
             map[pos] = pos < n1Based ? pos : pos - 1
@@ -433,11 +442,11 @@ struct WorkspaceCatalog {
     /// its windows + layout; only the position numbers change.
     @discardableResult
     mutating func moveActiveWorkspace(to target: Int) -> Bool {
-        let n = workspaceNames.count
+        let n = workspaceCount
         let from = activeIndex
         guard target >= 1, target <= n, target != from else { return false }
-        let moved = workspaceNames.remove(at: from - 1)
-        workspaceNames.insert(moved, at: target - 1)
+        let moved = workspaceSet.remove(at: from - 1)
+        workspaceSet.insert(moved, at: target - 1)
         // Permutation. Moving `from` -> `target`:
         //   from < target: positions (from, target] shift down by 1.
         //   from > target: positions [target, from) shift up by 1.
@@ -473,14 +482,14 @@ struct WorkspaceCatalog {
                                        pid: slot.pid, tags: slot.tags)
         }
         activeIndex = map[activeIndex]
-            ?? min(activeIndex, max(1, workspaceNames.count))
+            ?? min(activeIndex, max(1, workspaceCount))
         previousActiveIndex = previousActiveIndex.flatMap { map[$0] }
     }
 
     /// True when `n1Based` is a live workspace position (contiguous
     /// 1...count). The dynamic set is the authority.
     func isValid(_ n1Based: Int) -> Bool {
-        n1Based >= 1 && n1Based <= workspaceNames.count
+        n1Based >= 1 && n1Based <= workspaceCount
     }
 
     struct SwitchPlan: Equatable, Sendable {
@@ -545,7 +554,7 @@ struct WorkspaceCatalog {
     ///     ends; nil with fewer than 2 workspaces.
     ///   - `recent`: `previousActiveIndex` when it's still valid.
     func relativeTarget(_ target: RelativeWorkspace) -> Int? {
-        let count = workspaceNames.count
+        let count = workspaceCount
         switch target {
         case .recent:
             guard let p = previousActiveIndex, isValid(p) else { return nil }
@@ -802,6 +811,7 @@ struct WorkspaceCatalog {
                            populateTags: populateTags)
             }
             return Workspace(
+                id: entry.id,
                 index: entry.index - 1,
                 name: entry.name,
                 isActive: isActive,

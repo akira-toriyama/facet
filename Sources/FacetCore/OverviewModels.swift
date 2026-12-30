@@ -56,13 +56,17 @@ public enum ProjectedSectionType: Sendable, Equatable {
 /// `Sendable`: the consumer produces this on the adapter's `cliQueue` and
 /// hands it to `main`, so it crosses threads. All fields are already `Sendable` (`Window` is).
 public struct ProjectedSection: Sendable {
-    /// Stable, unique identity for view signatures / cell tracking.
-    /// Degrade / workspace section: `"ws:<index>"`. An isolate desktop's matched
-    /// section: `"section:0:<label>"`; its holding section: `"holding:1"`.
+    /// Unique identity for view signatures / cell tracking.
+    /// Degrade / workspace section: `"ws:<index>"`, which follows the index, not the
+    /// workspace. An isolate desktop's matched section: `"section:0:<label>"`; its
+    /// holding section: `"holding:1"`.
     public let id: String
     public let label: String
     public let windows: [Window]
     public let sourceWorkspaceIndex: Int?
+    /// Which workspace that is. The index gets another owner when a workspace is
+    /// removed or moved; this does not.
+    public let sourceWorkspaceID: WorkspaceID?
     /// Which section kind produced this section — `.workspace` for the spatial
     /// substrate (the degrade path + the `[[desktop.N.section]]` cells),
     /// `.matched` / `.holding` for the two sections an ISOLATE DESKTOP
@@ -72,11 +76,13 @@ public struct ProjectedSection: Sendable {
 
     public init(id: String, label: String, windows: [Window],
                 sourceWorkspaceIndex: Int?,
+                sourceWorkspaceID: WorkspaceID? = nil,
                 sectionType: ProjectedSectionType = .workspace) {
         self.id = id
         self.label = label
         self.windows = windows
         self.sourceWorkspaceIndex = sourceWorkspaceIndex
+        self.sourceWorkspaceID = sourceWorkspaceID
         self.sectionType = sectionType
     }
 }
@@ -88,6 +94,7 @@ extension ProjectedSection: Equatable {
     public static func == (a: ProjectedSection, b: ProjectedSection) -> Bool {
         a.id == b.id && a.label == b.label
             && a.sourceWorkspaceIndex == b.sourceWorkspaceIndex
+            && a.sourceWorkspaceID == b.sourceWorkspaceID
             && a.sectionType == b.sectionType
             && a.windows.map(\.id) == b.windows.map(\.id)
     }

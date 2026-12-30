@@ -65,6 +65,14 @@ extension NativeAdapter {
         eventContinuation.yield(.refreshNeeded)
     }
 
+    public func renameWorkspace(_ id: WorkspaceID, to name: String) -> Bool {
+        guard config.isMacDesktopManaged(ordinal: activeMacDesktopOrdinal),
+              let position = catalog.index(of: id)
+        else { return false }
+        renameWorkspace(at: position, to: name)
+        return true
+    }
+
     public func moveActiveWorkspace(to position: Int) {
         guard config.isMacDesktopManaged(ordinal: activeMacDesktopOrdinal)
         else { return }

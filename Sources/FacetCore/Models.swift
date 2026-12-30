@@ -5,6 +5,7 @@
 // directly. See docs/architecture.md for layer rules.
 
 import CoreGraphics
+import Foundation
 
 /// Stable handle for a window across backend queries.
 ///
@@ -206,8 +207,17 @@ extension Window: WindowFields {
     }
 }
 
+/// Which facet workspace it is, for as long as the daemon runs. `Workspace.index` is only
+/// its place: `workspace --remove` and `--move` give an index to another workspace, so
+/// the rename editor, which stays open while they run, holds this instead.
+public struct WorkspaceID: Hashable, Sendable {
+    private let raw = UUID()
+    public init() {}
+}
+
 /// One facet workspace returned by the backend.
 public struct Workspace: Sendable {
+    public let id: WorkspaceID
     public let index: Int
     public let name: String
     public let isActive: Bool
@@ -217,11 +227,13 @@ public struct Workspace: Sendable {
     public let layoutMode: String
     public let windows: [Window]
 
-    public init(index: Int,
+    public init(id: WorkspaceID = WorkspaceID(),
+                index: Int,
                 name: String,
                 isActive: Bool,
                 layoutMode: String,
                 windows: [Window]) {
+        self.id = id
         self.index = index
         self.name = name
         self.isActive = isActive

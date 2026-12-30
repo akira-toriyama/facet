@@ -124,6 +124,7 @@ public enum FilterProjection {
             ProjectedSection(id: "ws:\(ws.index)", label: ws.name,
                         windows: ws.windows,
                         sourceWorkspaceIndex: ws.index,
+                        sourceWorkspaceID: ws.id,
                         sectionType: .workspace)
         }
         let surplus = (workspaces.count..<max(workspaces.count, sections.count))
