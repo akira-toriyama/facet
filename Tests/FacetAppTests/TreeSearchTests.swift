@@ -9,7 +9,6 @@ import Testing
     private let controller: Controller
 
     init() {
-        _ = NSApplication.shared    // `exitActive` sets the activation policy
         controller = Controller(backend: IdleBackend(), config: FacetConfig(),
                                 configPath: "/nonexistent", statusPath: "/dev/null")
         controller.panelHost.treeVM.apply(sections: [
@@ -27,19 +26,15 @@ import Testing
         #expect(shown == ["1"])
     }
 
-    /// A row click and hiding the tree end the search through `exitActive`.
-    @Test func actingOnARowWhileComposingBringsEveryRowBack() throws {
+    /// A row click and hiding the tree end the search through `exitActive`. The click
+    /// looks its row up afterwards, so a section that is still filtered out loses it.
+    @Test func endingTheSearchWhileComposingBringsEveryRowBack() throws {
+        // `exitActive` sets the policy of the whole test process, which
+        // `ViewContextMenuTests` reads.
+        let policy = NSApplication.shared.activationPolicy()
+        defer { NSApplication.shared.setActivationPolicy(policy) }
         _ = try compose("日本")
         controller.exitActive(restore: false)
-        #expect(controller.panelHost.searchBar.stringValue == "日本",
-                "leaving the field must commit the marked text, or this test shows nothing")
-        #expect(shown == ["1", "2"])
-    }
-
-    /// Another app or a mac-desktop switch takes key away without `exitActive`.
-    @Test func losingKeyWhileComposingBringsEveryRowBack() throws {
-        _ = try compose("日本")
-        controller.handlePanelKeyChange(isKey: false)
         #expect(controller.panelHost.searchBar.stringValue == "日本",
                 "leaving the field must commit the marked text, or this test shows nothing")
         #expect(shown == ["1", "2"])

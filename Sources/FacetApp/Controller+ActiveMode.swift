@@ -195,10 +195,11 @@ extension Controller {
     /// re-lands the cursor on the first match (per keystroke), syncs the
     /// clear-×, and resizes the panel (dropped sections shrink it).
     ///
-    /// A search that ends during an IME composition reports one more change:
-    /// taking first responder away from the field commits the marked text, after
-    /// the exit cleared the filter. The search band is gone by then, so filtering
-    /// here would leave rows hidden with nothing on screen to say why.
+    /// A search that `exitActive` ends during an IME composition reports one more
+    /// change: taking first responder away from the field commits the marked text,
+    /// after the filter was cleared. Filtering here would then hide rows with no
+    /// search band on screen to say why, and `activateTreeRow` could not find the
+    /// clicked row.
     func setTreeQuery(_ q: String) {
         guard panelHost.isSearching else { return }
         panelHost.treeVM.setQuery(q)
