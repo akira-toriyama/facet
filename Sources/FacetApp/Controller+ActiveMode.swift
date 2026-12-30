@@ -799,8 +799,7 @@ extension Controller {
         let (generation, plan) = editorSlot.open(treeKbNav: treeKbNav)
         switch plan {
         case .handover:
-            TagEditPanel.shared.close()
-            SectionRenamePanel.shared.close()
+            closeEditorPanels()
         case .fresh(let selfActivate):
             if selfActivate {
                 prevApp = NSWorkspace.shared.frontmostApplication
@@ -814,13 +813,20 @@ extension Controller {
         show { [weak self] in self?.finishEditor(generation: generation, leavingFacet: $0) }
     }
 
+    /// Take the open editor off the screen, whichever it is. Its close still calls
+    /// `finishEditor`, so settle the slot first.
+    func closeEditorPanels() {
+        TagEditPanel.shared.close()
+        SectionRenamePanel.shared.close()
+    }
+
     /// Called once on EVERY editor close path (Esc / outside-click / commit /
     /// the tree hiding). Undoes exactly what `presentEditor` did for the slot:
     /// if it flipped to `.regular`, revert to `.accessory` and hand focus back
     /// to the previous app; otherwise re-key the tree panel so keyboard nav
     /// resumes (the tree resigned key when the editor took it, but the
     /// `handlePanelKeyChange` guard kept keyboard nav alive). A stale close (an
-    /// editor replaced by another) does nothing.
+    /// editor replaced by another, or by the tree) does nothing.
     ///
     /// With the user in another app, or on the way there (`leavingFacet`), neither
     /// happens, and the tree goes passive (`goPassive`). The app that was in front
