@@ -1002,8 +1002,9 @@ final class Controller: NSObject {
         guard surfaceIsCycling(name) else { return false }
         phase += (1.0 / 30.0) / config.effectiveThemeCycleSeconds
         if phase >= 1 { phase -= 1 }
+        let at = phase
         box.set {
-            resolve(paletteForCanonical(name)).animated(forTheme: name, at: phase)
+            resolve(paletteForCanonical(name)).animated(forTheme: name, at: at)
         }
         return true
     }
