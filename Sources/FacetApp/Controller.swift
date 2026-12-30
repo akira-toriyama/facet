@@ -162,9 +162,9 @@ final class Controller: NSObject {
     /// `[theme]`). The box is the shared, mutable handle so that surface's
     /// whole chrome reads one palette and updates together on a re-theme
     /// (hot-reload, `daemon --theme`) or a 30 Hz animator tick.
-    let treePaletteBox = PaletteBox(resolve(.terminal))
-    let gridPaletteBox = PaletteBox(resolve(.terminal))
-    let railPaletteBox = PaletteBox(resolve(.terminal))
+    let treePaletteBox = PaletteBox { resolve(.terminal) }
+    let gridPaletteBox = PaletteBox { resolve(.terminal) }
+    let railPaletteBox = PaletteBox { resolve(.terminal) }
     /// Concrete theme name per surface — `random` is resolved to a real
     /// theme ONCE per config load (not per frame); drives the animator.
     var treeThemeName = "terminal"
@@ -930,7 +930,7 @@ final class Controller: NSObject {
             if concrete != name { phase = 0 }   // restart cycle only on a real change
             source = src
             name = concrete
-            box.pal = resolve(paletteForCanonical(concrete))
+            box.set { resolve(paletteForCanonical(concrete)) }
         }
         apply(effective: config.effectiveTreeTheme, rawKey: config.treeTheme,
               source: &treeSource, name: &treeThemeName,
@@ -947,8 +947,8 @@ final class Controller: NSObject {
     /// the live `daemon --theme` override (`applyThemeOverride`) and the hot-reload path.
     func reapplyThemes() {
         panelHost.applyTheme()
-        gridVM?.palette = gridPaletteBox.pal
-        railVM?.palette = railPaletteBox.pal
+        gridVM?.palette = gridPaletteBox.onBlack
+        railVM?.palette = railPaletteBox.onBlack
         updateThemeAnimator()
     }
 
@@ -1002,8 +1002,9 @@ final class Controller: NSObject {
         guard surfaceIsCycling(name) else { return false }
         phase += (1.0 / 30.0) / config.effectiveThemeCycleSeconds
         if phase >= 1 { phase -= 1 }
-        box.pal = resolve(paletteForCanonical(name))
-            .animated(forTheme: name, at: phase)
+        box.set {
+            resolve(paletteForCanonical(name)).animated(forTheme: name, at: phase)
+        }
         return true
     }
 
@@ -1017,11 +1018,11 @@ final class Controller: NSObject {
         }
         if tickSurfaceCycle(name: gridThemeName, phase: &gridFXPhase,
                             box: gridPaletteBox) {
-            gridVM?.palette = gridPaletteBox.pal
+            gridVM?.palette = gridPaletteBox.onBlack
         }
         if tickSurfaceCycle(name: railThemeName, phase: &railFXPhase,
                             box: railPaletteBox) {
-            railVM?.palette = railPaletteBox.pal
+            railVM?.palette = railPaletteBox.onBlack
         }
     }
 

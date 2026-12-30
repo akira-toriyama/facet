@@ -76,6 +76,9 @@ public struct RailContentView: View {
             .onChange(of: geo.size) { _, s in model.viewSize = s }
         }
         .ignoresSafeArea()
+        // The backdrop is black in either macOS appearance, so the colors of the
+        // `system` theme, which follow it, must be the dark ones.
+        .environment(\.colorScheme, .dark)
     }
 
     // MARK: - Hero + strip

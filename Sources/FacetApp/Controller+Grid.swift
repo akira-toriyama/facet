@@ -33,7 +33,7 @@ extension Controller {
         }
 
         // -- View model (snapshot-on-show inputs + callbacks) --
-        let vm = GridViewModel(palette: gridPaletteBox.pal)
+        let vm = GridViewModel(palette: gridPaletteBox.onBlack)
         vm.config = GridConfig(
             cols: config.gridCols,
             labelPosition: config.gridLabelPosition)

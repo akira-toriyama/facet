@@ -65,6 +65,9 @@ public struct GridContentView: View {
             }
         }
         .ignoresSafeArea()
+        // The backdrop is black in either macOS appearance, so the colors of the
+        // `system` theme, which follow it, must be the dark ones.
+        .environment(\.colorScheme, .dark)
     }
 
     // MARK: - Grid

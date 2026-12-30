@@ -18,10 +18,44 @@
 // unchanged — they just resolve to the surface's box instead of the
 // global. The Controller is the single writer.
 
+import AppKit
 import PaletteKit
 
 @MainActor
 public final class PaletteBox {
-    public var pal: ResolvedPalette
-    public init(_ pal: ResolvedPalette) { self.pal = pal }
+    /// The theme as macOS's light or dark appearance has it.
+    public private(set) var pal: ResolvedPalette
+    /// The theme on the solid black of the grid and the rail, which stay dark in the
+    /// light appearance. It differs from `pal` only for `system`, whose colors follow
+    /// macOS: here they are the dark ones for good.
+    public private(set) var onBlack: ResolvedPalette
+
+    public init(_ theme: () -> ResolvedPalette) {
+        pal = theme()
+        onBlack = Self.dark(theme)
+    }
+
+    /// Replace the theme. `theme` runs once per appearance, so it must resolve the
+    /// palette itself, not return one resolved before.
+    public func set(_ theme: () -> ResolvedPalette) {
+        pal = theme()
+        onBlack = Self.dark(theme)
+    }
+
+    /// `theme` with its colors fixed to the dark appearance. Resolving it there is not
+    /// enough: a tint that a view makes from a color that still follows macOS
+    /// (`withAlphaComponent`, so sill's `surface(_:)` too) takes the appearance of
+    /// that moment.
+    private static func dark(_ theme: () -> ResolvedPalette) -> ResolvedPalette {
+        var palette = theme()
+        NSAppearance(named: .darkAqua)?.performAsCurrentDrawingAppearance {
+            func fixed(_ c: NSColor) -> NSColor { c.usingColorSpace(.sRGB) ?? c }
+            let p = theme()
+            palette = p.with(
+                foreground: fixed(p.foreground), muted: fixed(p.muted),
+                tertiary: fixed(p.tertiary), primary: fixed(p.primary),
+                secondary: fixed(p.secondary))
+        }
+        return palette
+    }
 }
