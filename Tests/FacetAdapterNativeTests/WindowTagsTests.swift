@@ -45,4 +45,14 @@ struct WindowTagsTests {
         #expect(c.retagWindow(id, old: "old", new: "new") == .retagged)
         #expect(c.windowMap[id]?.tags == ["new"])
     }
+    /// The tag editor's list is one for all mac desktops, so its Rename and Delete are too.
+    @Test func renameAndDeleteReachTheOtherMacDesktops() {
+        let a = adapter()
+        a.parkedCatalogs[2] = catalogWithWindow()
+        a.parkedCatalogs[2]?.addTagToWindow(wid(10), name: "old")
+        _ = a.renameTag("old", to: "new")
+        #expect(a.parkedCatalogs[2]?.windowMap[wid(10)]?.tags == ["new"])
+        _ = a.removeTag("new")
+        #expect(a.parkedCatalogs[2]?.windowMap[wid(10)]?.tags == [])
+    }
 }
