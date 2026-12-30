@@ -35,6 +35,9 @@ final class Controller: NSObject {
     /// extension (Controller+ConfigPersistence.swift) can resolve the snapshot
     /// target against its directory.
     let configPath: String
+    /// Where `writeStatus` writes the snapshot `facet query --status` reads. A test
+    /// injects a path, so that it cannot overwrite the file of a running facet.
+    private let statusPath: String
     let panelHost: PanelHost
 
     /// Phase δ: panel-side response to display reconfigure
@@ -350,11 +353,13 @@ final class Controller: NSObject {
 
     init(backend: any WindowBackend,
          config: FacetConfig,
-         configPath: String = FacetConfig.defaultPath)
+         configPath: String = FacetConfig.defaultPath,
+         statusPath: String = StatusSnapshot.defaultPath)
     {
         self.backend = backend
         self.config = config
         self.configPath = configPath
+        self.statusPath = statusPath
         self.panelHost = PanelHost(paletteBox: treePaletteBox)
         self.winPreview = SCKWindowCapture()
         super.init()
@@ -704,6 +709,7 @@ final class Controller: NSObject {
     /// Reload-on:
     ///   - theme           → applyThemeOverride live
     ///   - preview-mode    → next hover-preview reads the new value
+    ///   - thumbnail-refresh-seconds → rescheduleThumbnailTimer
     ///   - [workspaces]    → reflected in writeStatus (the live
     ///                       data-model overlay onto facet
     ///                       workspaces lands at Phase α impl)
@@ -814,6 +820,7 @@ final class Controller: NSObject {
         applyBorderFromConfig()
         seedTreeGeometry()
         applyPetsFromConfig()
+        rescheduleThumbnailTimer()
         let newTheme = config.theme
         let newPrev = config.treePreviewMode
         log.debug("reloadConfig: theme=\(oldTheme)→\(newTheme) "
@@ -1429,6 +1436,7 @@ final class Controller: NSObject {
         // reported as `random`, not as the theme it drew.
         let theme = themeOverride ?? config.theme
         let lastError = self.lastError.text
+        let statusPath = self.statusPath
         cliQueue.async {
             let entries = wss.map { w in
                 WorkspaceStatusEntry(
@@ -1445,7 +1453,7 @@ final class Controller: NSObject {
                 stashed: bk.stashedScratchpads(),
                 lastError: lastError,
                 timestamp: ISO8601DateFormatter().string(from: Date()))
-            do { try snap.write() } catch {
+            do { try snap.write(to: statusPath) } catch {
                 log.debug("writeStatus failed: \(error)")
             }
         }

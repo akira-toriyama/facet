@@ -19,9 +19,8 @@
 # your settings file is left untouched.) Runtime CLI overrides (e.g.
 # `facet daemon --theme dracula`) apply for the current session only. To
 # make a change stick, edit the value here: a running facet applies the
-# file each time you save it. Three things wait for a restart: the `type`
-# of a [desktop.N], any change to its [[desktop.N.section]] blocks, and
-# `thumbnail-refresh-seconds` in [grid].
+# file each time you save it. Two things wait for a restart: the `type`
+# of a [desktop.N], and any change to its [[desktop.N.section]] blocks.
 #
 # ONE exception — opt-in config auto-persistence (see [config] below):
 # set `export-path` and facet auto-EXPORTS a live snapshot of your

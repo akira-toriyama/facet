@@ -210,10 +210,9 @@ Layout modes: `bsp`, `stack`, `master-left`, `master-right`, `master-top`,
 the schema sidecar `config.schema.json` is written next to the user's file at
 startup. An out-of-range value clamps, and a block facet cannot use is thrown
 away; `config --validate` reports each as an error and exits 1. Hot reload on
-file change and on `daemon --reload`, except for three things that wait for a
-restart: the `type` of a `[desktop.N]`, which facet logs, any change to its
-`[[desktop.N.section]]` blocks, because they only seed the workspaces, and
-`[grid] thumbnail-refresh-seconds`.
+file change and on `daemon --reload`, except for two things that wait for a
+restart: the `type` of a `[desktop.N]`, which facet logs, and any change to its
+`[[desktop.N.section]]` blocks, because they only seed the workspaces.
 
 A file that is not valid TOML, not UTF-8 or not readable is refused whole. A
 running facet keeps the config in force and logs `config: reload refused`; one
