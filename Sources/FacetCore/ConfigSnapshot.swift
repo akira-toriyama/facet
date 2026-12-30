@@ -30,9 +30,14 @@ public enum ConfigSnapshot {
         /// same `wsSlot` keying as `workspaceLabel`.
         public var workspaceLayout: [Int: [Int: String]]
         /// Tag names in use to union into `[tags] defined` (`[]` = leave the
-        /// existing vocabulary untouched). The renderer unions these with the
-        /// config's own `[tags] defined` so a hand-authored vocabulary survives.
+        /// existing vocabulary untouched). The renderer unions these with
+        /// `tagVocabulary`, or with the config's own `[tags] defined`, so a name
+        /// no window carries survives.
         public var definedTags: [String]
+        /// `[tags] defined` as the tag editor's Rename / Delete left it
+        /// (`Controller.definedTagsOverride`). `nil` = the config's own list; `[]`
+        /// is an edit too (the user deleted every name).
+        public var tagVocabulary: [String]?
         /// `[macDesktopOrdinal: predicate]` — an isolate desktop's live-retargeted
         /// match (`facet section --match` on a `[desktop.N] type="isolate"` table,
         /// D6), keyed exactly like `Controller.isolateMatchOverride`. A
@@ -52,11 +57,13 @@ public enum ConfigSnapshot {
         public init(workspaceLabel: [Int: [Int: String]] = [:],
                     workspaceLayout: [Int: [Int: String]] = [:],
                     definedTags: [String] = [],
+                    tagVocabulary: [String]? = nil,
                     isolateMatch: [Int: String] = [:],
                     isolateLabel: [Int: String] = [:]) {
             self.workspaceLabel = workspaceLabel
             self.workspaceLayout = workspaceLayout
             self.definedTags = definedTags
+            self.tagVocabulary = tagVocabulary
             self.isolateMatch = isolateMatch
             self.isolateLabel = isolateLabel
         }
@@ -66,6 +73,7 @@ public enum ConfigSnapshot {
             workspaceLabel.allSatisfy { $0.value.isEmpty }
                 && workspaceLayout.allSatisfy { $0.value.isEmpty }
                 && definedTags.isEmpty
+                && tagVocabulary == nil
                 && isolateMatch.allSatisfy { $0.value.isEmpty }
                 && isolateLabel.allSatisfy { $0.value.isEmpty }
         }
@@ -124,7 +132,7 @@ public enum ConfigSnapshot {
         let liveIsolateMatches = overrides.isolateMatch.filter { !$0.value.isEmpty }
         let liveIsolateLabels = overrides.isolateLabel.filter { !$0.value.isEmpty }
         if !liveIsolateMatches.isEmpty || !liveIsolateLabels.isEmpty
-            || !overrides.definedTags.isEmpty
+            || !overrides.definedTags.isEmpty || overrides.tagVocabulary != nil
         {
             // An isolate desktop's live-retargeted `match` (D6) and its live
             // `label` (t-j7ps) both land on its single `[desktop.N]` table — a
@@ -172,12 +180,12 @@ public enum ConfigSnapshot {
                 }
             }
 
-            // [tags] defined = the config's existing vocabulary UNION the
-            // in-use names (first-wins order). A hand-authored `defined` list
-            // is never shrunk; an absent `[tags]` table is created at
-            // document end.
-            if !overrides.definedTags.isEmpty {
-                let existing = cfg.effectiveDefinedTags
+            // [tags] defined = the vocabulary UNION the in-use names
+            // (first-wins order). Only a Rename / Delete in the tag editor
+            // takes a name out of a hand-authored `defined` list; an absent
+            // `[tags]` table is created at document end.
+            if !overrides.definedTags.isEmpty || overrides.tagVocabulary != nil {
+                let existing = overrides.tagVocabulary ?? cfg.effectiveDefinedTags
                 var seen: Set<String> = []
                 let union = (existing + overrides.definedTags)
                     .filter { !$0.isEmpty && seen.insert($0).inserted }

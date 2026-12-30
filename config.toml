@@ -79,8 +79,9 @@ auto-promote = true
 # -----------------------------------------------------------------
 # Names offered as autocomplete in the tree's tag editor (`t`) BEFORE
 # any window carries them — a starter vocabulary. Names only (tag
-# COLORS are runtime). When [config] auto-export is on, this list grows
-# automatically as you create tags. `[]` / omitted = none.
+# COLORS are runtime). When [config] auto-export is on, the exported list
+# grows as you create tags and follows the editor's Rename / Delete.
+# `[]` / omitted = none.
 # [tags]
 # defined = ["web", "code", "chat"]
 

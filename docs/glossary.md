@@ -616,7 +616,8 @@ as `tag~=NAME` to collect the windows carrying NAME ([[isolate desktop]] /
 NEW`. A new window hitting a [[rule]]'s [[match]] inherits its `apply`
 tags. The tree shows every tag as a `#tag` chip on each window row
 (`Window.tags: [String]`, sorted at the seam). The tree's `t` (tag-manage)
-also edits them.
+renames or deletes a tag on every window that carries it, and in the names
+`[tags] defined` offers (`Controller.definedTagsOverride`, session-only).
 - **Never conflate tagging with filtering** (a vocabulary rule):
   `facet window --tag` = put a tag **on a window** (auto-created if new) /
   a [[facet filter]]'s `tag~=NAME` = **filter** by that vocabulary (the

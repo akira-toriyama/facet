@@ -579,9 +579,8 @@ extension Controller {
     }
 
     /// R10: open the per-window tag checklist for `windowID`
-    /// (the ops-menu "Tag…" item). Everything the panel needs is derived from
-    /// the live snapshot on main — `allTags` is the union of every window's
-    /// tags (the implicit vocabulary; no backend call), `checkedTags` is this
+    /// (the ops-menu "Tag…" item). Everything the panel needs is read on main,
+    /// with no backend call — `allTags` is `knownTagNames()`, `checkedTags` is this
     /// window's own tags, and the header reads the window's app name. Toggling
     /// maps to `backend.addTag` / `removeTag`; "+ Create" auto-vivifies via
     /// addTag. The panel is a key-taking `EditPopover` shell (IME): the tree is
@@ -593,19 +592,13 @@ extension Controller {
         guard config.desktopRenderMode(
                   ordinal: currentMacDesktopOrdinal()).rendersSections,
               let (win, _) = findRenderedWindow(id) else { return }
-        // The implicit tag vocabulary = the union of every rendered window's
-        // tags. `Window.tags` is already in the snapshot, so this is a pure
-        // main-side read (no backend round-trip).
-        var all = Set<String>()
-        for ws in lastWorkspaces { for w in ws.windows { all.formUnion(w.tags) } }
-        all.formUnion(config.effectiveDefinedTags)   // t-hdxb B5: config vocabulary
         let bk = backend
         presentEditor { onClose in TagEditPanel.shared.show(
             at: anchor,
             appName: win.appName,
             title: title,
             pid: pid,
-            allTags: all.sorted(),
+            allTags: knownTagNames(),
             checkedTags: Set(win.tags),
             palette: treePaletteBox.pal,
             onToggle: { [weak self] name, on in
@@ -627,37 +620,56 @@ extension Controller {
     }
 
     /// Tag-manage mode (`t`, R11/C1): open the tag-VOCABULARY editor — rename /
-    /// delete a tag across ALL windows, not tied to one. The tag list is the
-    /// union of every snapshot window's tags (same main-side derivation as
-    /// `openTagEditor`); rename / delete map to `backend.renameTag` /
-    /// `removeTag` (the global verbs). Anchored beside the tree panel (it's a
-    /// tree-panel-level mode, the `s` twin — vocabulary-wide, not row-specific).
+    /// delete a tag everywhere, not tied to one window (`renameTag` /
+    /// `deleteTag`). Anchored beside the tree panel (it's a tree-panel-level
+    /// mode, the `s` twin — vocabulary-wide, not row-specific).
     /// Opens in the shared editor slot (`presentEditor`), like `openTagEditor`.
     func enterTagManage() {
         guard config.desktopRenderMode(
             ordinal: currentMacDesktopOrdinal()).rendersSections
         else { return }
-        var all = Set<String>()
-        for ws in lastWorkspaces { for w in ws.windows { all.formUnion(w.tags) } }
-        all.formUnion(config.effectiveDefinedTags)   // t-hdxb B5: config vocabulary
-        let bk = backend
         let f = panelHost.panel.frame
         presentEditor { onClose in TagEditPanel.shared.showManage(
             at: NSPoint(x: f.maxX + 8, y: f.maxY),
-            allTags: all.sorted(),
+            allTags: knownTagNames(),
             palette: treePaletteBox.pal,
-            onRename: { [weak self] old, new in
-                cliQueue.async { _ = bk.renameTag(old, to: new) }
-                self?.scheduleReconcile(after: 0.05)
-                self?.markConfigDirty()   // t-hdxb: persist the tag vocabulary
-            },
-            onDelete: { [weak self] name in
-                cliQueue.async { _ = bk.removeTag(name) }
-                self?.scheduleReconcile(after: 0.05)
-                self?.markConfigDirty()   // t-hdxb: persist the tag vocabulary
-            },
+            onRename: { [weak self] old, new in self?.renameTag(old, to: new) },
+            onDelete: { [weak self] name in self?.deleteTag(name) },
             onClose: onClose
         ) }
+    }
+
+    /// The names `[tags] defined` offers: config's, as this session's Rename / Delete
+    /// left them.
+    var tagVocabulary: [String] { definedTagsOverride ?? config.effectiveDefinedTags }
+
+    /// What the tag editor lists: every tag a snapshot window carries, and the
+    /// vocabulary. A main-side read, no backend round-trip.
+    func knownTagNames() -> [String] {
+        Set(inUseTagNames()).union(tagVocabulary).sorted()
+    }
+
+    /// The tag editor's Rename. A tag lives in two places, and either may be the only
+    /// one: on the windows (the backend) and in `[tags] defined` (the session override).
+    func renameTag(_ old: String, to new: String) {
+        if tagVocabulary.contains(old) {
+            definedTagsOverride = tagVocabulary.map { $0 == old ? new : $0 }
+        }
+        let bk = backend
+        cliQueue.async { _ = bk.renameTag(old, to: new) }
+        scheduleReconcile(after: 0.05)
+        markConfigDirty()   // t-hdxb: persist the tag vocabulary
+    }
+
+    /// The tag editor's Delete, in the same two places as `renameTag`.
+    func deleteTag(_ name: String) {
+        if tagVocabulary.contains(name) {
+            definedTagsOverride = tagVocabulary.filter { $0 != name }
+        }
+        let bk = backend
+        cliQueue.async { _ = bk.removeTag(name) }
+        scheduleReconcile(after: 0.05)
+        markConfigDirty()   // t-hdxb: persist the tag vocabulary
     }
 
     /// Section rename (§E): the user picked a header menu's `SECTION ▸ Rename`
