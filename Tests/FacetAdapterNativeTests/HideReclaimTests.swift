@@ -8,7 +8,7 @@ import Testing
 /// minimized (`isOnscreen=false`) gives up its tile slot but keeps its
 /// `windowMap` assignment, and re-attaches at the tail when it returns
 /// on-screen. No AX / AppKit / OS interaction — the point of having
-/// `WorkspaceCatalog` extracted. Memory: `facet-hide-reclaim-decisions`.
+/// `WorkspaceCatalog` extracted.
 struct HideReclaimTests {
 
     private var rect: CGRect { CGRect(x: 0, y: 0, width: 1000, height: 800) }

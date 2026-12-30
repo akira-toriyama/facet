@@ -57,7 +57,7 @@ public final class WindowEventObserver: @unchecked Sendable {
         /// that completes the hide-reclaim two-tick gate without waiting
         /// for the 2 s poll. No id: an app-level hide has no single
         /// window, and the reconcile re-reads every window's `isOnscreen`
-        /// regardless. See memory `facet-hide-reclaim-decisions`.
+        /// regardless.
         case visibilityChanged
         case other
     }

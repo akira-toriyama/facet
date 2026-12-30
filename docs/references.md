@@ -6,8 +6,7 @@ lean) so the rationale survives future contributors (human or AI)
 reopening the repo cold.
 
 Subsections ordered **broad → narrow / language-neutral →
-language-specific** (memory `external-reference-selection`'s
-application-priority rule). Each entry carries
+language-specific**. Each entry carries
 `(reviewed YYYY-MM-DD)` so the freshness lifecycle is visible
 at a glance; re-check on any 6+ month gap, refresh the date on
 re-confirmation.
@@ -72,7 +71,7 @@ scientific debugging, bisection.*
   AppKit sandbox app (no FacetCore / View / etc. dependencies)
   found the working `.resizable` config in 30 minutes. The
   pattern: **throwaway branch + `Sources/<Sandbox>` + new
-  `.executableTarget` in Package.swift** ([[gui-bug-sandbox-ab-test]]).
+  `.executableTarget` in Package.swift**.
 - [Minimal reproducible example — Wikipedia](https://en.wikipedia.org/wiki/Minimal_reproducible_example)
   *(reviewed 2026-05-22)* — cross-language overview; same idea
   travels under MWE / MCVE / SSCCE / reprex. Useful when reading
@@ -81,7 +80,7 @@ scientific debugging, bisection.*
   *(reviewed 2026-05-22)* — observe → hypothesise → experiment →
   repeat. The discipline that keeps a debugging session from
   becoming "try things until it works." facet's panel-resize
-  post-mortem ([[panel-resize-postmortem]]) shows the cost of
+  post-mortem shows the cost of
   skipping the hypothesise step: 5+ fixes were tried before the
   underlying hypothesis ("AppKit `.resizable` works fine, our
   SidebarView autoresizing was the failure mode") got named.
@@ -259,9 +258,8 @@ scientific debugging, bisection.*
   the VM without going through SSH), ``set`` (post-creation
   config including display resolution; default is
   ``1024x768``), ``delete`` / ``prune`` (cleanup).
-  Trust boundary + standard workflow: ``tart-vm-testing-workflow``
-  memory; specific verification cycles:
-  ``tart-vm-verification-results-2026-05-27``.
+  facet's VM profiles are in
+  [capsule](https://github.com/akira-toriyama/capsule).
 - [tart.run](https://tart.run/quick-start/)
   *(reviewed 2026-05-27)* — official quick-start. Base image
   catalog is ``ghcr.io/cirruslabs/macos-<release>-base``

@@ -277,8 +277,8 @@ to the default 5 workspaces).
 - Code: `MacDesktops` (in `FacetAccessibility`),
   `FacetConfig.isMacDesktopManaged` / `FacetConfig.isSectionModelActive`
   (the gate for section-model activation)
-- **Don't call it:** per-native-Space workspaces (the old name survives in
-  comments / memory), virtual desktop workspace, multi-desktop
+- **Don't call it:** per-native-Space workspaces (the old name), virtual desktop
+  workspace, multi-desktop
 
 ### facet view
 The kinds of user-facing UI surface. `tree` / `grid` / `rail` are the
@@ -389,13 +389,13 @@ ends signaling "there's more". **There is no scroll** (2-b replaced
 M9-4's scroll).
 - Code: `railCarouselOffsets` (`FacetCore`, pure geometry — each position's
   signed slot offset from center; selection=0; cyclic)
-- See: [[strip]] / memory `[[facet-rail-carousel-decisions]]`
+- See: [[strip]]
 - **Don't call it:** scroll, scrollbar, pager, filmstrip, slider
 
 ### AX target
 **The window facet currently operates on.** `Window.title` is not
 necessarily filled by the backend alone; `AXTitles.resolve` resolves
-`kAXTitle` with a short TTL (memory `[[window-titles-AX-resolved]]`).
+`kAXTitle` with a short TTL.
 - Code: `AXTitles` / `AXFocus`
 - **Don't call it:** focused window, active window, frontmost window,
   target app
@@ -586,8 +586,9 @@ animation made WS switching slow). Parked windows keep `isOnscreen=true`,
 distinguishing them from a user's true hide via Cmd+H / Cmd+M. `sticky` /
 `scratchpad` are reuses of this anchor park.
 - Code: `shouldParkAnchor` / `applyHide` (`FacetAdapterNative`)
-- See: memory `[[native-window-hide-methods]]` (the verification record of
-  every hide technique; full erasure needs SIP-off and is out of scope)
+- See: [[sliver]] / [architecture.md](architecture.md#phase-α-frozen-decisions-2026-05-24),
+  "Hide method" (the techniques evaluated; full erasure needs SIP-off and is
+  out of scope)
 - **Don't call it:** corner hide, HideCorner (rift's old name), off-screen
   hide, minimize (a different, retired technique)
 
@@ -598,7 +599,7 @@ anchor park.** macOS's clamp invariant allows squeezing to a minimum of
 rule: "a title bar always stays on screen so the window can be saved").
 Full erasure (from the screen + Mission Control) is impossible via public /
 read-only-private APIs — it needs SIP-off + Dock injection = out of scope.
-- See: [[anchor]] / memory `[[native-window-hide-methods]]`
+- See: [[anchor]]
 - **Don't call it:** strip, remnant, leftover, edge (an [[edge]] is the
   rail's screen side — different concept)
 
@@ -680,8 +681,7 @@ The cross-facet mini-language for window predicates (SQL's WHERE-clause
 analogue). `facet query --filter`, [[isolate desktop]]'s `match`,
 [[rule]]'s `match`, and `facet section --match` share **one grammar** —
 the pivot that unified the separate matching mechanisms of search /
-AX-role-float into one cross-cutting primitive (memory
-`[[facet-filter-pivot-plan]]`).
+AX-role-float into one cross-cutting primitive.
 - An atom = `field op value`. The ops are the **CSS attribute operators**:
   `=` (exact) / `~=` (space-token containment — for the list-valued `tag`)
   / `^=` (prefix) / `$=` (suffix) / `*=` (substring) / `|=` (hierarchical
@@ -888,7 +888,7 @@ writes / generates / persists). The one exception = startup `auto-promote`
 (t-hdxb, opt-in): only with `[config] auto-promote = true` + `export-path`
 set, the next launch promotes a snapshot newer than config.toml (overwrite
 + load) = the sole sanctioned write (details in CLAUDE.md
-`### 設定`). Memory `[[config-default-behavior]]`.
+`### 設定`).
 - **Don't call it:** settings, preferences, user config
 
 ### effective accessors

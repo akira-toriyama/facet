@@ -5,8 +5,8 @@ import Foundation
 /// `OverviewPendingDrop.landed` / `OverviewPendingSwap.landed` — the shared
 /// grid + rail landing gates (PR8 DnD). Both are pure membership predicates:
 /// the optimistic overlay clears only once the backend snapshot REFLECTS the
-/// move ("don't clear on mouseUp — clear when the backend confirms",
-/// [[grid-drag-state-lifecycle]]). They never read `committedAt` (the time
+/// move ("don't clear on mouseUp — clear when the backend confirms").
+/// They never read `committedAt` (the time
 /// cap lives in the caller), so these tests pin only the membership logic.
 /// Pure.
 struct OverviewLandingGateTests {

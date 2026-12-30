@@ -9,8 +9,7 @@
 //     `WorkspaceCatalog` (PR-B): pure data + transitions, AX
 //     side stays in the adapter.
 //
-// Phase γ frozen decisions referenced here
-//   (`facet-phase-gamma-decisions` / docs/architecture.md):
+// Phase γ frozen decisions referenced here (docs/architecture.md):
 //
 //   - Always-on auto-tile: every new window enters the tree
 //     by splitting the currently-focused leaf.

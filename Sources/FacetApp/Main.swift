@@ -124,7 +124,7 @@ enum FacetApp {
         // (The old `default-view` key opened a panel at launch but could
         // only do so PASSIVELY — facet must not steal focus the instant
         // it starts — which made it keyboard-dead; removing it dissolves
-        // that whole class of bug. See memory config-default-behavior.)
+        // that whole class of bug.)
         server.setHidden(true)
 
         // Releasing a FileWatcher stops it, and nothing else holds this one.

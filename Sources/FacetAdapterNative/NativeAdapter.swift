@@ -2,16 +2,13 @@
 // (no external CLI, no private-API injection). This file is the
 // seam between facet and the OS for the native backend.
 //
-// Phase progression (memory: facet-architecture-decisions):
+// Phase progression (docs/architecture.md, "Native adapter phases"):
 //   α (shipped) — virtual workspace state self-managed; focus
 //   β (shipped) — window move across workspaces; off-screen
-//                 park/unpark (`anchor` hide method,
-//                 memory: native-window-hide-methods)
+//                 park/unpark (`anchor` hide method)
 //   γ (shipped) — tiling layout engines (BSP + stack, AX-role
-//                 auto-float). Frozen 2026-05-26, memory:
-//                 facet-phase-gamma-decisions.
+//                 auto-float). Frozen 2026-05-26.
 //   δ (shipped) — display reconfigure handling, geometry persistence
-//                 (memory: facet-phase-delta-decisions)
 //   ε (shipped) — `FacetAdapterRift` retired (v2.0.0); native is
 //                 the sole backend
 //
@@ -36,7 +33,7 @@ public final class NativeAdapter: WindowBackend, @unchecked Sendable {
     /// Advertised layout-mode set — drives the layout picker and the
     /// accepted `--layout` values. `bsp` / `stack` are the stateful
     /// Phase γ modes; `LayoutRegistry.names` adds the stateless
-    /// engines (Theme B — memory: facet-theme-b-decisions). `float`
+    /// engines (Theme B). `float`
     /// is the "no tiling applied" baseline: picking it leaves the
     /// WS's windows exactly where they are (facet stops controlling
     /// geometry but still tracks them / parks on mac-desktop switch). The
@@ -61,7 +58,7 @@ public final class NativeAdapter: WindowBackend, @unchecked Sendable {
 
     /// Per-mac-desktop catalogs that aren't currently active.
     /// facet keeps an independent set of virtual workspaces per
-    /// mac desktop (memory: facet-per-native-space-ws). On a
+    /// mac desktop. On a
     /// mac-desktop switch the active `catalog` is parked here under its
     /// mac desktop id and the destination mac desktop's catalog is swapped in
     /// (lazily created on first visit). Window state is session-only
@@ -79,8 +76,7 @@ public final class NativeAdapter: WindowBackend, @unchecked Sendable {
     /// `nil` → fall back to `defaultWorkspaceCount` unnamed slots.
     /// Refreshed on every mac-desktop swap. May briefly go stale if the
     /// user reorders mac desktops in Mission Control without switching —
-    /// a cosmetic count mismatch only
-    /// (memory: facet-per-native-space-ws).
+    /// a cosmetic count mismatch only.
     var activeMacDesktopOrdinal: Int?
 
     /// Snapshot of the last `workspaces()` build, returned as-is on
@@ -347,7 +343,7 @@ public final class NativeAdapter: WindowBackend, @unchecked Sendable {
                 // follow-up confirms + detaches it ~0.3 s later instead
                 // of waiting for the 2 s poll. A reveal is single-tick
                 // (no gate) so for it the follow-up is just a harmless
-                // re-check. Memory: `facet-hide-reclaim-decisions`.
+                // re-check.
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
                     eventContinuation.yield(.refreshNeeded)
                 }
@@ -376,8 +372,7 @@ public final class NativeAdapter: WindowBackend, @unchecked Sendable {
 
         // macOS mac-desktop switch observer. Nudges a refresh so
         // `refreshCatalog` re-reads the active mac desktop and
-        // swaps to that mac desktop's catalog (per-mac-desktop WS,
-        // memory `facet-per-native-space-ws`). The poll loop would
+        // swaps to that mac desktop's catalog. The poll loop would
         // catch the switch within ~2 s anyway; this just makes it
         // immediate.
         let nc = NSWorkspace.shared.notificationCenter
@@ -528,7 +523,7 @@ public final class NativeAdapter: WindowBackend, @unchecked Sendable {
     /// the source app doesn't linger as frontmost. Window pick
     /// goes through `WorkspaceCatalog.autoFocusTarget`, which
     /// matches the same pred chain the sidebar's optimistic
-    /// highlight uses (memory `facet-ws-switch-focus-management`).
+    /// highlight uses.
     func applyAutoFocus(newActiveWS: Int) {
         // Candidates are restricted to ONSCREEN windows: a window filed in
         // this desktop's catalog can physically sit on another mac desktop
@@ -560,7 +555,7 @@ public final class NativeAdapter: WindowBackend, @unchecked Sendable {
 
     /// 2-b defocus: when the destination WS is empty, push the
     /// frontmost-app crown to Finder. Public API only — facet
-    /// stays inside the macOS sandbox ([[facet-buddha-palm-principle]]).
+    /// stays inside what macOS allows.
     /// Finder is always running; the menu bar swapping to it is
     /// the user-visible "this WS is empty" signal.
     func activateFinder() {

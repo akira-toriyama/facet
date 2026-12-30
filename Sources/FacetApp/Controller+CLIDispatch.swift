@@ -339,7 +339,7 @@ extension Controller {
     /// triggering a mac-desktop switch, so the shared
     /// `.canJoinAllSpaces` panel never flashes the previous
     /// mac desktop's tree during the switch (macOS gives no pre-switch
-    /// hook — memory facet-per-native-space-ws). No-op while the user
+    /// hook). No-op while the user
     /// has hidden the panel or the grid owns the screen.
     private func showLoading(durationMs: Int) {
         if userHidden || isGridVisible { return }
@@ -392,7 +392,7 @@ extension Controller {
         // open across the slide only ever flickers: macOS composites
         // no app window during the ~0.7s mac-desktop animation, regardless
         // of level / collectionBehavior — proven by a 9-variant
-        // sandbox A/B, memory facet-space-slide-overlay-flicker. A
+        // sandbox A/B. A
         // clean close beats an involuntary blink-and-return.) Immediate
         // teardown also un-gates `showLoading` (which no-ops while the
         // grid is up) so the tree skeleton paints on the new mac desktop.
@@ -931,7 +931,7 @@ extension Controller {
     private func dispatchWorkspaceRelative(_ target: RelativeWorkspace) {
         // Same focus contract as the absolute path: no explicit window
         // pick, so the backend auto-focuses the destination's
-        // last-touched window (memory [[facet-ws-switch-focus-management]]).
+        // last-touched window.
         runBackendCommand { bk in
             bk.switchWorkspaceRelative(target, autoFocus: true); return nil
         }
@@ -957,9 +957,8 @@ extension Controller {
             }
             // CLI `workspace --focus N`: no explicit window pick, so the
             // backend auto-focuses the last-touched window of the destination
-            // (or activates Finder if empty) when `autoFocus`. See memory
-            // [[facet-ws-switch-focus-management]]. `n` is 1-based (range-checked
-            // above); the backend takes 0-based.
+            // (or activates Finder if empty) when `autoFocus`. `n` is 1-based
+            // (range-checked above); the backend takes 0-based.
             bk.switchWorkspace(toIndex: n - 1, autoFocus: autoFocus)
             return nil
         }

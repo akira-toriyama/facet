@@ -116,9 +116,8 @@ public enum AXGeom {
     /// True when the window's AX role / subrole identifies it
     /// as a transient / floating-style window (system dialog,
     /// sheet, floating palette). The native adapter consumes
-    /// this as a first-sight hint for its auto-float
-    /// (`facet-phase-gamma-decisions` Q4): once a window is
-    /// known to the catalog, the user's manual `toggleFloat`
+    /// this as a first-sight hint for its auto-float: once a
+    /// window is known to the catalog, the user's manual `toggleFloat`
     /// is authoritative — we do NOT re-promote on every refresh.
     /// Conservative: only the well-known role / subrole values
     /// are treated as floating — unknown roles fall through to
@@ -212,7 +211,7 @@ public enum Displays {
 
     /// Bottom-right 1px anchor-sliver point on the display containing
     /// `point` — the on-screen park position that dodges macOS's
-    /// off-screen clamp (memory: [[native-window-hide-methods]] method 4).
+    /// off-screen clamp.
     /// `(maxX-1, maxY-1)` stays a pixel inside the bounds so the window
     /// keeps `isOnscreen == true` while parked.
     public static func anchorSliver(near point: CGPoint) -> CGPoint {

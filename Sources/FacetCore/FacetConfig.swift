@@ -343,8 +343,7 @@ public struct FacetConfig: Sendable {
     private static func cycleSeconds(_ ms: Int?) -> CGFloat { CGFloat(ms ?? 6000) / 1000 }
 
     /// Facet workspace count for a mac desktop without a configured section
-    /// model. 5 is the memory-confirmed (`facet-workspace-model` N2) "control
-    /// above zero, easy to expand" starting point.
+    /// model. 5 is the "control above zero, easy to expand" starting point.
     public static let defaultWorkspaceCount = 5
 
     /// Workspace list for a given mac-desktop ordinal (1-based, Mission

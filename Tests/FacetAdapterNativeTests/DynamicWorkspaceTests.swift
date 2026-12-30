@@ -3,9 +3,8 @@ import Testing
 @testable import FacetCore
 @testable import FacetAdapterNative
 
-/// Tests for the runtime, mutable workspace set (A:
-/// facet-cli-dynamic-runtime-model) — seed / add / remove / rename /
-/// move, plus the index re-keying that keeps per-workspace state
+/// Tests for the runtime, mutable workspace set — seed / add / remove /
+/// rename / move, plus the index re-keying that keeps per-workspace state
 /// aligned as positions shift.
 struct DynamicWorkspaceTests {
 

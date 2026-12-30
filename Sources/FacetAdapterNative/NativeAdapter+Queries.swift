@@ -126,7 +126,7 @@ extension NativeAdapter {
         // keep the WS assignment, re-attach at the tail when it returns.
         // Runs AFTER the off-desktop heal so only same-desktop hides remain;
         // its result feeds the open/close reflow below (hide = close,
-        // reveal = open). Memory: `facet-hide-reclaim-decisions`.
+        // reveal = open).
         let liveByID = Dictionary(live.map { ($0.id, $0) },
                                   uniquingKeysWith: { a, _ in a })
         let hideResult = catalog.reconcileHidden(
@@ -166,7 +166,7 @@ extension NativeAdapter {
         // restored desktop — a running session's own parks are tracked in
         // `anchorParked` and excluded. Runs BEFORE the retile so a heal that
         // precedes an inactive-WS re-park records the on-screen origin, not the
-        // corner. Memory: facet-window-policy / facet-hide-fork-scope.
+        // corner.
         if result.added > 0 || macDesktopSwapped {
             healOrphanSlivers(live: live)
         }
@@ -193,8 +193,7 @@ extension NativeAdapter {
         // (= a visible window in the active WS) and feed THAT to
         // the snapshot, so the highlight never lands on the
         // wrong-WS window even for a frame. `Focus.assert` then
-        // makes the AX reality catch up. See memory
-        // `facet-ws-switch-focus-management`.
+        // makes the AX reality catch up.
         let displayFocus = redirectedFocus(live: live, axFocus: focused)
         // An isolate desktop renders sections too — its 1|2 are synthesized. Get
         // this wrong and a `match='tag~=X'` isolate desktop projects against
@@ -684,8 +683,7 @@ extension NativeAdapter {
     /// real AX state catches up. Feeding this to `snapshot` means
     /// the highlight lands on the right window from the first
     /// frame, with no wrong-WS flash. Empty active WS → bounce
-    /// to Finder (matches the WS-switch defocus, memory
-    /// `facet-ws-switch-focus-management`).
+    /// to Finder (matches the WS-switch defocus, `applyAutoFocus`).
     private func redirectedFocus(live: [Window],
                                  axFocus: WindowID?) -> WindowID? {
         let armed = recentCloseAt.map {
@@ -798,7 +796,7 @@ extension NativeAdapter {
         // backlog (100+ off-screen windows) starves the *active* desktop's
         // freshly-opened windows out of the 16-probe budget — a new
         // Calendar never gets a slot and stays unmanaged until a restart
-        // frees the budget (memory probe-budget-starvation-bug). Gating on
+        // frees the budget. Gating on
         // `isOnscreen` ties the probe budget to the active desktop's window
         // count (bounded by one screen), independent of how many mac
         // desktops exist; each off-screen window is still classified once
@@ -926,8 +924,7 @@ extension NativeAdapter {
         // the `isOnscreen` gate fixes: `cand.offscreen` must stay at
         // probed=0 (skipped) so the 16-slot budget always reaches the
         // active desktop's on-screen windows. Guarded so the O(n) tallies
-        // cost nothing when debug is off. Memory:
-        // probe-budget-starvation-bug.
+        // cost nothing when debug is off.
         if log.debugEnabled {
             let cand = live.filter {
                 catalog.windowMap[$0.id] == nil
@@ -1046,8 +1043,7 @@ extension NativeAdapter {
     /// minimized to Dock, Cmd+H'd). Without this split, a mac desktop
     /// switch made every previously-managed window look "gone",
     /// `forgetWindow` dropped them, and they re-landed in the
-    /// current activeIndex on next sight. See memory
-    /// `facet-macos-spaces-coexistence`.
+    /// current activeIndex on next sight.
     ///
     /// Skips:
     ///   - facet's own process (avoid managing our own panel)

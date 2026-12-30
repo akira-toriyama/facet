@@ -292,7 +292,7 @@ extension NativeAdapter {
         // no-ops when not applicable — rather than tracking whether the
         // window was Cmd+H'd or Cmd+M'd. The catalog re-attaches it to
         // the layout on the next reconcile (the AX deminiaturize/shown
-        // event already nudged one). Memory: `facet-hide-reclaim-decisions`.
+        // event already nudged one).
         guard let pid = catalog.pid(for: id) else {
             log.debug("native: revealWindow \(id.serverID): not in catalog")
             return

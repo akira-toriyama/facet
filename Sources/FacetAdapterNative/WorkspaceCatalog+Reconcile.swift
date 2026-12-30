@@ -37,8 +37,7 @@ extension WorkspaceCatalog {
     /// `layoutTrees` that held them. New IDs land in
     /// `activeIndex` with their owning pid recorded; if the
     /// active WS is in `"bsp"` mode and the new window isn't
-    /// flagged floating, it's also inserted into that WS's tree
-    /// (memory: `facet-workspace-model` + `facet-phase-gamma-decisions`).
+    /// flagged floating, it's also inserted into that WS's tree.
     ///
     /// Pid is refreshed on every reconcile even for known windows;
     /// pid is stable across a process's lifetime, but if a window

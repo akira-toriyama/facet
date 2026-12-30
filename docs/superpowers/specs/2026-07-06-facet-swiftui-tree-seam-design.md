@@ -506,7 +506,7 @@ Meeting 1–5 = **seam confirmed** → unblocks F2 + cross-app rollout.
 - **`swift build` must pass** each phase (CLT bar; XCTest via Xcode/CI).
 - **GUI verification — host consent required for the load-bearing checks.**
   A **Tart VM cannot verify DnD / #66 / kb-focus**: guest window-management
-  candidate count is 0 (memory `[[facet-vm-ax-csreq-grant-and-mgmt-limit]]`),
+  candidate count is 0,
   so the VM path is scoped to **render + theme only**. Success-criteria
   2 (DnD commits) and 3 (#66 focus) **must** run on the host (with Tommy's
   per-run consent), driven by the closed-loop CLI + log protocol.

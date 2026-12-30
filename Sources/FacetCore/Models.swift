@@ -74,8 +74,7 @@ public struct Window: Sendable {
     /// additionally gives up the window's tile slot to its neighbours
     /// — it re-tiles at the tail when it returns on-screen — while
     /// facet's own parking uses an on-screen sliver, so it never reads
-    /// `false` here. See memory `facet-macos-spaces-coexistence` +
-    /// `facet-hide-reclaim-decisions`.
+    /// `false` here.
     public let isOnscreen: Bool
     /// Whether this window occupies the master slot of its workspace
     /// — i.e. it is first in the workspace's tiling order

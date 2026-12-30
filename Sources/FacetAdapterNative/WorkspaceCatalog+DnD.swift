@@ -231,8 +231,7 @@ extension WorkspaceCatalog {
                 && !floatingWindows.contains($0.key)
                 // Hidden (Cmd+H / minimized) windows give up their tile
                 // slot — excluding them here makes every stateless engine
-                // and the bsp re-seed reclaim it (memory
-                // `facet-hide-reclaim-decisions`).
+                // and the bsp re-seed reclaim it.
                 && !hiddenMembers.contains($0.key)
                 // Isolate-parked (out-of-match on an isolate desktop, t-c6fm /
                 // t-0sbm) windows give up their slot the same way, so the
