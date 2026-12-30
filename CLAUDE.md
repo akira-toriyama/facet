@@ -504,12 +504,9 @@ FACET_DEBUG=1 .build/release/facet 2>&1 | tee /tmp/facet-bug-$(date +%H%M%S).log
 
 - **push と merge**: 規則の正本は、[projects/CLAUDE.md](https://github.com/akira-toriyama/projects/blob/main/CLAUDE.md)
   の「4. 終了」。
-- **PR で進め、main に直接 push しない**（v1.0.0 から）。`main` には branch protection がある: merge には PR が
-  要り、`build` + `lint` の status check が緑でなければならず（strict / 最新であること）、force-push と削除は
-  止められる。`enforce_admins` は off なので、緊急の hotfix では maintainer が迂回できる。流れ: feature branch
-  （`wo/<topic>`）→ push → `gh pr create --assignee @me` → squash-merge
-  （`gh pr merge N --squash --delete-branch`）。誤って手元の `main` に commit したら、`git branch <topic>` で
-  保存し、`git reset --hard origin/main` の後、その branch を PR にする。メモリ [[pr-conventions]] を見る。
+- **PR で進め、main に直接 push しない**（v1.0.0 から）。`main` は branch protection で守られている。PR には
+  `--assignee @me` を付ける。誤って手元の `main` に commit したら、`git branch wo/<topic>` で保存し、
+  `git reset --hard origin/main` の後、その branch を PR にする。
 
 ## 慣習
 
