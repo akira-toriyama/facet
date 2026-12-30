@@ -51,7 +51,7 @@ temporarily and closes after the interaction. Not permanent.
 > peek at both ends; browse arrows = rotate / Return = switch + close).
 > M9-4's scroll machinery was replaced by 2-b
 > (`railScrollToShow`→`railCarouselOffsets`). The canonical design is
-> memory `[[facet-rail-carousel-decisions]]`. Original plan ① below is a
+> the glossary's [carousel](glossary.md#carousel). Original plan ① below is a
 > historical record.
 
 Original plan (rejected): no scroll (hidden elements defeat
@@ -90,6 +90,6 @@ model.
 - Issue 4's central-preview placement logic and multi-display behavior
   (refinement on the shipped HERO + thumbnail row continues in future
   rail edge / carousel work; scroll was retired by 2-b)
-- Pre-work invariants (same as [architecture.md](architecture.md)): don't
-  break `facet-buddha-palm-principle` / `facet-scope-exclusions` / the
-  `WindowBackend`-protocol-mediated design
+- Pre-work invariants (same as [architecture.md](architecture.md)): respect
+  the OS / don't contradict the [Non-goals](architecture.md#non-goals) / keep
+  the `WindowBackend`-protocol-mediated design

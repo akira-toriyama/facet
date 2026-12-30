@@ -7,11 +7,11 @@
 // them back on-screen, then exits — WITHOUT starting the server
 // (facet is presumed dead).
 //
-// Stateless (detects purely from live geometry — facet never persists,
-// memory: config-default-behavior) and approximate ("anywhere on screen is fine":
+// Stateless (detects purely from live geometry — facet never persists)
+// and approximate ("anywhere on screen is fine":
 // the goal is just to make them visible, not to restore the exact
 // pre-park position). Active-desktop scope only — public AX can move
-// windows on the current Space only (memory: facet-per-native-space-ws);
+// windows on the current Space only;
 // re-run after switching desktops to rescue another one.
 //
 import AppKit

@@ -10,11 +10,10 @@
 // fact is read here.
 //
 // READ-only + SIP-on. Verified working 2026-05-28 across live
-// mac-desktop switches (memory: facet-per-native-space-ws). facet
-// never MOVES a window across mac desktops — that path (the rejected
-// hide "method 4") is a no-op on macOS 15+ and needs SIP-off; staying
-// read-only keeps facet inside the public-API/"Buddha's palm" contract
-// (facet-buddha-palm-principle).
+// mac-desktop switches. facet never MOVES a window across mac desktops —
+// that path (a rejected hide method) is a no-op on macOS 15+ and needs
+// SIP-off; staying read-only keeps facet inside the
+// public-API/"Buddha's palm" contract (docs/architecture.md, Non-goals).
 //
 // Apple's SkyLight (SLS) symbols below mirror the OS API verbatim
 // (`SLSGetActiveSpace`, `SLSCopySpacesForWindows`, …) — those names
@@ -125,10 +124,9 @@ public enum MacDesktops {
     /// an EMPTY array when the symbol is unavailable, the query fails,
     /// or the window genuinely reports no desktop — callers MUST treat
     /// empty as "unknown, don't act" so a transient SkyLight miss
-    /// can't wrongly evict a real window. Per memory
-    /// `sls-copy-spaces-behavior` a single-window query returns that
-    /// window's own desktops (no union ambiguity), so the result is
-    /// directly usable for "is this window on desktop X?".
+    /// can't wrongly evict a real window. A single-window query
+    /// returns that window's own desktops (no union ambiguity), so
+    /// the result is directly usable for "is this window on desktop X?".
     public static func ids(forWindow windowID: Int) -> [UInt64] {
         guard windowID > 0, let cid = mainConnectionID,
               let f = copySpacesForWindowsFn else { return [] }

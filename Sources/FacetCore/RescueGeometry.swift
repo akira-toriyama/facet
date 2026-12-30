@@ -13,8 +13,7 @@
 // (no AppKit, no AX), so it belongs here where the testable half
 // stays testable. Sibling of `DisplayGeometry.swift`.
 //
-// Used by all three rescue mechanisms (memory: facet-window-policy /
-// facet-hide-fork-scope):
+// Used by all three rescue mechanisms:
 //   ① graceful restore-on-terminate uses EXACT recorded origins, so
 //      it does NOT need these helpers.
 //   ② auto-heal on desktop activation finds orphan slivers via

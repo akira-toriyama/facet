@@ -45,8 +45,7 @@ extension NativeAdapter {
     ///
     ///   1. Re-apply the active workspace's layout against the
     ///      now-current visible frame. Inactive workspaces are
-    ///      not touched (lazy retile invariant —
-    ///      `facet-phase-gamma-lessons`).
+    ///      not touched (lazy retile invariant).
     ///   2. Rescue anchor-parked windows whose recorded
     ///      `originalPosition` is no longer on any visible
     ///      display: AX setPosition to the bottom-right anchor

@@ -157,7 +157,7 @@ public protocol WindowBackend: Sendable {
     /// case-sensitive). No-op when no workspace has that name.
     /// `autoFocus` behaves as in `switchWorkspace`. Names are a stable
     /// handle even as position-based indices shift under add / remove /
-    /// move (memory: facet-cli-dynamic-runtime-model).
+    /// move.
     func switchWorkspace(named name: String, autoFocus: Bool)
 
     /// Push the RUNTIME isolate-desktop `match` override to the adapter so
@@ -200,7 +200,7 @@ public protocol WindowBackend: Sendable {
     /// Probe-based: unhides the owning app AND clears `kAXMinimized`,
     /// each a no-op when not applicable, so the hide-type needn't be
     /// tracked. No-op when `id` isn't managed. Tree-click only — not a
-    /// CLI verb. Memory: `facet-hide-reclaim-decisions`.
+    /// CLI verb.
     func revealWindow(_ id: WindowID)
 
     /// Run an action against the currently-focused window.

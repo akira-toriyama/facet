@@ -16,8 +16,7 @@ public struct TreeShownContent: Equatable, Sendable {
 /// hook before a mac-desktop switch, so an external tool (chord) fires
 /// `--loading` just BEFORE the switch keys and the panel covers the tree
 /// until the new desktop's content arrives — the shared `.canJoinAllSpaces`
-/// panel then never flashes the previous desktop's tree. Memory:
-/// facet-per-native-space-ws.
+/// panel then never flashes the previous desktop's tree.
 ///
 /// The rule: the skeleton holds while every refresh still shows what the tree
 /// showed when it went up (a refresh mid-switch returns the desktop being

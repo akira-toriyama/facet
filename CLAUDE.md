@@ -177,8 +177,8 @@ FACET_DEBUG=1 .build/release/facet 2>&1 | tee /tmp/facet-bug-$(date +%H%M%S).log
   （`ResolvedPalette` / `resolve(_:)`）に付くのは、Swift 6 では `NSColor` が `Sendable` でないからである —
   main actor の外で palette を `NSColor` に解決しない。
 - **window の title は AX で解決する**。`AXTitles.resolve` が `kAXTitle` を直接読む。短い TTL で cache し、
-  main の外でだけ動く。backend だけで `Window.title` が埋まると思わない。
-  （メモリ: [[window-titles-ax-resolved]]。）
+  main の外でだけ動く。backend だけで `Window.title` が埋まると思わない: Chrome や VS Code など、空の
+  title を返す app が多い。
 - **facet に `NSScrollView` は残っていない** — どの一覧も、sill の `ThemedListView` の中でスクロールする
   （tree は #448 / t-67th から、tag と section の editor は t-2d89 から）。そのため `FlippedClipView` と
   facet 自前の `ThemedScroller` は無くなった。AppKit の scroll view が要るように見える一覧は、sill の不足
@@ -191,7 +191,8 @@ FACET_DEBUG=1 .build/release/facet 2>&1 | tee /tmp/facet-bug-$(date +%H%M%S).log
   `Controller.presentEditor` を通してだけ開く）。どちらかを開くともう片方が閉じ、最初の editor が設定した
   activation は引き継がれる（t-67hz ⑩）。
 - **drag の状態の寿命は、backend との往復を表すフラグである**。マウスのイベントのフラグではない。`mouseUp`
-  で消さない — backend が移動を確認したときに消す。メモリ: [[grid-drag-state-lifecycle]]。
+  で消さない — backend が移動を確認したときに消す。先に消すと、backend が追いつく前の
+  refresh で、移動元のセルに window の残像が出る。
 
 ### M2 / M5 の境界
 
@@ -209,15 +210,14 @@ FACET_DEBUG=1 .build/release/facet 2>&1 | tee /tmp/facet-bug-$(date +%H%M%S).log
   （window の検索 / 位置 / サイズ / close ボタン）、`Displays`（点を含む画面）、`WindowEventObserver`
   （app ごとの AX の購読）が、すべてここにある。新しい AX のコードは、本当に backend 固有でない限り、
   ここに入れる。
-- **mac desktop ごとの workspace**（メモリ [[facet-per-native-space-ws]]）: mac desktop（ネイティブの
+- **mac desktop ごとの workspace**: mac desktop（ネイティブの
   macOS の Space）は、それぞれ独立した `WorkspaceCatalog` を持つ。`NativeAdapter` は、有効な catalog を
   mac desktop の id で退避し、`refreshCatalog` の中で移動先の mac desktop のものに入れ替える。
   - 有効な mac desktop の id と Mission Control の順番は、**読み取り専用**の private SkyLight で読む
     （`FacetAccessibility` の `MacDesktops`。`SLSGetActiveSpace` / `SLSCopyManagedDisplaySpaces` を dlsym で
     結び付ける）。Apple の SLS のシンボル名はそのまま使う。**読み取りだけ、が規則である** — facet は、
-    mac desktop をまたいで window を動かすことは決してしない（それには SIP を切る必要がある。
-    [[facet-hide-fork-scope]] の method 4 を見る）。SkyLight が使えない → `activeMacDesktopID == 0` →
-    共有の catalog 1 つ（この機能が入る前の振る舞い）。
+    mac desktop をまたいで window を動かすことは決してしない（それには SIP を切る必要がある）。
+    SkyLight が使えない → `activeMacDesktopID == 0` → 共有の catalog 1 つ（この機能が入る前の振る舞い）。
   - `[[desktop.N.section]]` の設定は、順番をキーにする。catalog の状態はセッション限り（決して永続化しない）
     で、再起動時に、生きている window から組み直す。
   - **mac desktop には型を付けられる** — `[desktop.N]` は、`type = "workspace" | "isolate"` を持つ
@@ -249,15 +249,14 @@ FACET_DEBUG=1 .build/release/facet 2>&1 | tee /tmp/facet-bug-$(date +%H%M%S).log
   - `label` は任意である。1 つの mac desktop の中で、空でない `label` は一意でなければならない（黙らずに警告し、
     最初のものを採る。空の label は重なってよい — 名前の解決は label のある workspace だけを対象にし、
     名前なしのものは index で指す）。実行時の `facet workspace --rename` は、今までどおり上書きする。
-    （同一性のキーは、label ではなく、変わらない section id である — [[facet-pivot-section-lens-model]] を
-    見る。）
+    （同一性のキーは、label ではなく、変わらない section id である。）
 - **loading skeleton は CLI で起動し、自動では出ない**（`facet view --open tree --loading MS`）: macOS には
   mac desktop の切り替え前の hook が無い。だから facet は、ちらつきを隠せるほど早く切り替えを検知できない。
   代わりに、外部のツール（chord）が、切り替えのキーの*前に* `--loading` を送る。`Controller.showLoading` が
   tree のパネルの skeleton（`LoadingSkeleton`。`PanelHost` が描く）を出す。それは、tree の中身（行、選択、
   mac desktop）が、出したときの下の中身と次に*違った*とき（自動の消去）か、`MS` が過ぎたとき（上限）まで
   保たれる。backend のイベントや activeSpaceDidChange による自動起動を再導入しない — 必ず遅すぎる
-  （mac desktop が確定するのは、キーを押してから約 0.7 秒後）。メモリ: [[facet-per-native-space-ws]]。
+  （mac desktop が確定するのは、キーを押してから約 0.7 秒後）。
 - **ユーザーが隠した window は、タイルの枠を手放す**（Cmd+H / Cmd+M）。`WorkspaceCatalog.reconcileHidden` は、
   管理下で `isOnscreen=false` の window を layout から切り離し、隣の window が枠を取り戻せるようにする。
   window は `windowMap` に残し（WS の割り当てと mark は生き残る）、画面に戻ったら末尾に付け直す。facet 自身の
@@ -265,8 +264,7 @@ FACET_DEBUG=1 .build/release/facet 2>&1 | tee /tmp/facet-bug-$(date +%H%M%S).log
   本当にユーザーが隠したときだけで、facet 自身は決して引き起こさない。tree はその window を、薄く、`hidden` の
   badge 付きで表示する。クリックすると元に戻る（`WindowBackend.revealWindow`: app の unhide +
   最小化の解除 + focus）。検知は AX のイベントで行い（≈0.3 秒）、2 秒の poll を安全網にする。その手前に、
-  Space の切り替えで一時的に画面外になるものを無視する、2 tick の gate がある。メモリ:
-  [[facet-window-policy]]。
+  Space の切り替えで一時的に画面外になるものを無視する、2 tick の gate がある。
 - **bundle id は `com.facet.app` である**（M2 は完了。[Info.plist](Info.plist) で設定）。
   この id は、TCC の許可と自己署名の証明書の同一性のキーなので、変えない。
 - **`package.sh` と `setup-signing-cert.sh` は、fleet-sync が配る正本の写しである**。直すときは、
@@ -355,7 +353,7 @@ FACET_DEBUG=1 .build/release/facet 2>&1 | tee /tmp/facet-bug-$(date +%H%M%S).log
     tree が出るのは、明示的に呼び出したとき（``view --open tree`` / chord の hotkey）だけで、それは必ず
     ``enterActive`` する。だから facet は、起動時に focus を奪うことが決して無く、*しかも*、出ている tree が
     キーボードに反応しないことも決して無い。grid と rail は、開いている間ずっと key を
-    持つ（sill の `keyMode: .always`）。メモリ: [[facet-same-app-window-focus-skylight]]。
+    持つ（sill の `keyMode: .always`）。
 - **``--edge top|bottom|left|right`` も修飾である**（M9-3）。``view --open rail`` と一緒のときだけ意味を持つ
   （DNC では ``view:rail+edge:NAME`` になる）。``view --open rail`` の無い ``--edge`` は、黙らずに ``exit 2`` に
   なる。rail の strip を画面のどの辺に付けるかを選ぶ（`mac desktop` には依存しない）。strip の軸が、どの矢印で
@@ -371,14 +369,13 @@ FACET_DEBUG=1 .build/release/facet 2>&1 | tee /tmp/facet-bug-$(date +%H%M%S).log
     **自動で合わせる**（だから ≤ ``strip``%）。
   - ``[rail] cells`` は、表示するセルの数の**上限**である（``visible = min(cells, n)``）。残りは回転して
     出てくる。奇数にはそろえない — 偶奇に関わらず、有効なものを offset 0 で中央に固定する。
-  - 純粋な helper の `railScaledPads`（短い辺で拡縮する隙間）は FacetCore にある。メモリ:
-    [[facet-rail-decisions]]。
+  - 純粋な helper の `railScaledPads`（短い辺で拡縮する隙間）は FacetCore にある。
 - **rail は、有効なものを中央に置く CAROUSEL である**（2-b）: 有効な workspace を strip の中央に固定し、残りを
   円状に広げる。たどる矢印は strip を回転させる（中央 = 選択。Return / クリックで、中央のものに切り替えて
   閉じる）。``[rail] cells`` より多い workspace は、両端を少し見せながら回転して出てくる — **スクロールは
   無い**。幾何の計算は純粋である（FacetCore の `railBands` / `railCarouselOffsets`、unit test 済み）。これは
   M9-4 の、収めるかスクロールするかの model を置き換えた。`scrollOffset` / `railScrollToShow` を再導入しない。
-  設計: メモリ `[[facet-rail-decisions]]`。
+  設計の記録: [docs/rail-design.md](docs/rail-design.md)。
 - **フラグだけの、tree の alias は無い**。``--show`` / ``--hide`` / ``--toggle`` の単独の形は外した — view の
   操作は、どれも NAME を明示する（``--active`` は完全に削除した。上の「tree は、キーボード操作の（active）mode で
   直接開く」を見る）。正式な形を曖昧にしないためである（「``view --hide`` は ``view --hide tree`` の略か、それとも昔の
@@ -422,7 +419,6 @@ FACET_DEBUG=1 .build/release/facet 2>&1 | tee /tmp/facet-bug-$(date +%H%M%S).log
   である** — 決して書かず、例を自動で生成せず、実行時の上書きを disk に永続化しない。
   `FacetConfig.writeExampleIfMissing()` や、UserDefaults の theme の保存を再導入しない。facet が何をするかを
   知るためにユーザーが見るものを、このファイルだけにしておくために、どちらも意図して削除した。
-  メモリ: [[config-default-behavior]]。
 - **config.toml への、認めた唯一の書き込みは、起動時の `auto-promote` である**（t-hdxb、opt-in）。
   - `[config] export-path` を設定すると、facet は、セッション中の編集（改名 / isolate の match / layout /
     tag の語彙）のたびに、有効な設定の生きた **snapshot** を、その別のファイルに*自動で書き出す*。
@@ -433,7 +429,6 @@ FACET_DEBUG=1 .build/release/facet 2>&1 | tee /tmp/facet-bug-$(date +%H%M%S).log
     より新しい snapshot からだけ。`reloadConfig` / watcher / `config --validate` は、今も決して書かない。
     `FacetConfig.load` は読み取り専用のままで、昇格は別の `bootstrapWithAutoPromote` にある。snapshot の
     writer は `ConfigSnapshot`（純粋）で、`Controller.markConfigDirty` が動かす。
-    メモリ: [[config-default-behavior]]。
 - **実行時の CLI の上書きは、セッション限りである**。`facet daemon --theme dracula` は、メモリの中の palette を入れ替え
   るが、永続化はしない。残すには `~/.config/facet/config.toml` を編集する。`view --open ...` も同じである（toggle
   するだけで、既定は変えない）。
@@ -525,8 +520,8 @@ FACET_DEBUG=1 .build/release/facet 2>&1 | tee /tmp/facet-bug-$(date +%H%M%S).log
 
 facet の API / architecture の決定のもとになった外部の資料 — Hexagonal/CA/DDD、commit の慣習、CLI の設計、
 Swift/Apple、macOS platform、GitHub/CI、packaging、sandbox/VM。このファイルを軽く保つために外へ移した:
-[docs/references.md](docs/references.md) を見る。どの項目にも、鮮度を示す `(reviewed YYYY-MM-DD)` の印がある
-（メモリ `external-reference-selection`）。6 か月以上空いたら確かめ直す。
+[docs/references.md](docs/references.md) を見る。どの項目にも、鮮度を示す `(reviewed YYYY-MM-DD)` の印がある。
+6 か月以上空いたら確かめ直す。
 
 ## ロードマップの board / task の管理
 

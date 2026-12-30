@@ -11,9 +11,8 @@ extension WorkspaceCatalog {
     // MARK: - Layout maintenance (internal)
 
     /// Remove `id` from any layout container (`layoutTrees` and
-    /// `stackOrders`) that holds it. Memory: lessons file
-    /// "stackOrders / layoutTrees maintained in parallel" — every mutator
-    /// must touch both, this is the one place to forget.
+    /// `stackOrders`) that holds it. The two are maintained in parallel:
+    /// every mutator must touch both, this is the one place to forget.
     /// Idempotent.
     mutating func detachFromLayouts(_ id: WindowID) {
         for (ws, var tree) in layoutTrees where tree.contains(id) {

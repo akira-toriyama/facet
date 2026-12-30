@@ -234,7 +234,7 @@ final class Controller: NSObject {
     /// (= the switch has settled) restores keyboard nav for the chord
     /// `view --open tree --loading` path without the mid-switch focus grab the
     /// old `--active`+`--loading` loud-error guarded against. Consumed
-    /// once in `apply()`. Memory: [[facet-per-native-space-ws]].
+    /// once in `apply()`.
     var loadingWantsActive = false
     /// The `--loading` skeleton's hold: up from `showLoading` until an
     /// `apply()` shows the tree something new (or the timer above caps it).
@@ -667,10 +667,9 @@ final class Controller: NSObject {
     /// empty guard — waits for the adapter's `.refreshNeeded` → cliQueue AX
     /// re-enumeration round-trip (several hundred ms), during which the
     /// previous desktop's tree sits visible on a desktop facet is hands-off
-    /// about. macOS gives no pre-switch hook (memory
-    /// facet-per-native-space-ws), so notification time is the earliest
-    /// possible hide; the destination ordinal is readable synchronously via
-    /// read-only SkyLight. The slow path still runs and re-hides
+    /// about. macOS gives no pre-switch hook, so notification time is the
+    /// earliest possible hide; the destination ordinal is readable
+    /// synchronously via read-only SkyLight. The slow path still runs and re-hides
     /// (idempotent); returning to a managed desktop re-shows via `apply()`.
     /// `userHidden` stays untouched — this is a positional hide, not a user
     /// choice, exactly like the empty guard's.
@@ -702,7 +701,7 @@ final class Controller: NSObject {
     /// effective-accessor values are equal, the conditional
     /// applyThemeOverride / writeStatus calls become no-ops).
     ///
-    /// Reload-on (memory facet-cli-surface N11):
+    /// Reload-on:
     ///   - theme           → applyThemeOverride live
     ///   - preview-mode    → next hover-preview reads the new value
     ///   - [workspaces]    → reflected in writeStatus (the live

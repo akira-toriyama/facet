@@ -99,9 +99,8 @@ struct WorkspaceCatalog {
     /// (`""` = show the number). Seeded once from config via
     /// `seed(configs:)`, then mutated by
     /// `addWorkspace`/`removeWorkspace`/`renameWorkspace`/`moveActiveWorkspace`
-    /// (session-only — config stays the read-only seed, memory
-    /// `facet-cli-dynamic-runtime-model`). Per mac desktop: each
-    /// catalog owns its own set.
+    /// (session-only — config stays the read-only seed). Per mac
+    /// desktop: each catalog owns its own set.
     private(set) var workspaceNames: [String] = []
 
     /// True when this catalog was seeded while the active mac-desktop ordinal
@@ -247,8 +246,8 @@ struct WorkspaceCatalog {
     ///   2. **Force-floating** — a sticky id is also in
     ///      `floatingWindows`, so it never joins a WS's tiling (a tiled
     ///      window that reflows per-WS can't also stay put everywhere).
-    /// Mac-desktop crossing is out of scope (READ-only SkyLight, memory
-    /// `facet-per-native-space-ws`) — that's macOS's "all desktops"
+    /// Mac-desktop crossing is out of scope (READ-only SkyLight) —
+    /// that's macOS's "all desktops"
     /// job. Session-only, per-mac-desktop (this catalog is swapped per
     /// mac desktop). Pruned in `forgetWindow` on close. Orthogonal to `marks`
     /// (a window can carry both).
@@ -280,8 +279,7 @@ struct WorkspaceCatalog {
     /// mac-desktop switch animation doesn't get mistaken for a genuine
     /// new window. Cleared when the window goes off-screen, the
     /// catalog leaves the mac desktop, or the window enters
-    /// `windowMap` for real. See memory
-    /// `facet-macos-spaces-coexistence`.
+    /// `windowMap` for real.
     var pendingAddCandidates: Set<WindowID> = []
 
     /// IDs reconcile has decided NOT to auto-manage on a later
@@ -302,8 +300,7 @@ struct WorkspaceCatalog {
     /// false` is NOT auto-examined. Some windows (Chrome's first
     /// new window after launch, for example) briefly report
     /// `isOnscreen=false` during creation; the next reconcile
-    /// catches them with `true` and adds them. See memory
-    /// `facet-macos-spaces-coexistence`.
+    /// catches them with `true` and adds them.
     var examinedIDs: Set<WindowID> = []
 
     /// Windows the user hid (Cmd+H) or minimized (Cmd+M): kept in
@@ -315,8 +312,7 @@ struct WorkspaceCatalog {
     /// at the tail by `reconcileHidden` when the window returns
     /// on-screen. facet's own parking uses the on-screen anchor sliver
     /// (`isOnscreen` stays true), so it never lands a window here —
-    /// only a user hide / minimize does. See memory
-    /// `facet-hide-reclaim-decisions`.
+    /// only a user hide / minimize does.
     var hiddenMembers: Set<WindowID> = []
 
     /// Managed windows seen `isOnscreen=false` once but not yet
@@ -482,8 +478,7 @@ struct WorkspaceCatalog {
     }
 
     /// True when `n1Based` is a live workspace position (contiguous
-    /// 1...count). The dynamic set is the authority (memory
-    /// `facet-cli-dynamic-runtime-model`).
+    /// 1...count). The dynamic set is the authority.
     func isValid(_ n1Based: Int) -> Bool {
         n1Based >= 1 && n1Based <= workspaceNames.count
     }

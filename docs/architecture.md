@@ -117,8 +117,7 @@ AppKit for: [capabilities.md](capabilities.md).
 ## Milestones
 
 Milestone / phase status (M1–M11 — what shipped when) lives in the
-**projects tracker** (`akira-toriyama/projects`, label `facet`) and the
-`facet-future-roadmap` memory (both canonical). This doc covers the
+**projects tracker** (`akira-toriyama/projects`, repo `facet`). This doc covers the
 **architecture** — layers, native-adapter phase *scopes*, frozen design
 decisions — and deliberately does not duplicate shipped-status.
 
@@ -152,7 +151,6 @@ also shipped the stocked slots — window marks (#118/#119), sticky
 **M11** (macOS 26 era) — which folds in the tag model (M11-3,
 shipped #191) + scrolling columns (M11-4, not yet shipped).
 **M7 and M10 are numbering gaps.**
-Canonical: `facet-future-roadmap` memory.
 
 | Theme | Goal | Status |
 |---|---|---|
@@ -161,12 +159,12 @@ Canonical: `facet-future-roadmap` memory.
 | **C. CLI redesign** | Redesign with consistency / coherence first, informed by yabai's rich parameter design. **Breaking changes OK** (Tommy explicit) | ✅ shipped (#81 / #82) — `facet workspace` / `window` subject-verb |
 | **D. New view types** | The initial candidates — (i) free-placement canvas, Google-Maps-like / (ii) WS DnD reorder, Mission-Control-like — were both rejected → the alternative **rail view** (full-screen WS overview bar) adopted | ✅ shipped as the rail view, `facet view --open rail` (#109) |
 
-Pre-work invariants: don't break `facet-buddha-palm-principle` (respect the OS) / don't contradict `facet-scope-exclusions` (the 15 not-dos) / keep the `WindowBackend`-protocol-mediated design (don't break the unit-test stub seam).
+Pre-work invariants: respect the OS (the "Buddha's palm" line in [Non-goals](#non-goals)) / don't contradict the other [Non-goals](#non-goals) / keep the `WindowBackend`-protocol-mediated design (don't break the unit-test stub seam).
 
 ### Phase α frozen decisions (2026-05-24)
 
-Phase α design is fully decided. Details live in memory; this list
-is the index. **Do not relitigate** without explicit grill round.
+Phase α design is fully decided, and this list is its record.
+**Do not relitigate** without explicit grill round.
 
 - **Workspace model**: (b) rift-style hybrid (mac desktop × facet
   workspace, 2 dimensions). Window-unit management (not app-rules).
@@ -181,7 +179,7 @@ is the index. **Do not relitigate** without explicit grill round.
   are read read-only via private SkyLight (`MacDesktops`,
   `SLSGetActiveSpace` / `SLSCopyManagedDisplaySpaces`); facet never
   moves windows across mac desktops, so it stays SIP-on / public-contract
-  (the rejected cross-mac-desktop move was hide method 4). `[[desktop.N.section]]`
+  (such a move was a rejected hide method). `[[desktop.N.section]]`
   config customises a mac desktop by Mission-Control ordinal — an ordered
   list of workspace spatial cells (`{ label, layout }`): each cell
   is one facet workspace (optional `label` — unnamed shows its index — and an
@@ -198,7 +196,7 @@ is the index. **Do not relitigate** without explicit grill round.
   Catalog state is session-only. Opt-in: any `[[desktop.N.section]]` → facet
   manages only configured mac desktops, others hands-off (panel hidden);
   none → all mac desktops managed by default. SkyLight gone → single shared
-  catalog. Memory: facet-per-native-space-ws. (This supersedes the
+  catalog. (This supersedes the
   earlier "mac desktop co-use discouraged" stance — facet now nests
   under mac desktops by design.)
 - **Hide method**: 7 candidates evaluated; only `anchor` (1×41 px
@@ -214,7 +212,7 @@ is the index. **Do not relitigate** without explicit grill round.
   tree, and re-attaches at the tail when it returns on-screen (click
   restores via `WindowBackend.revealWindow`). facet's own anchor park
   keeps `isOnscreen` true, so only user hides trigger this (#131 /
-  #132 / #133; memory `facet-hide-reclaim-decisions`).
+  #132 / #133).
 - **CLI surface**: `facet workspace --focus N` switch, `facet window
   --move-to N` move, `facet section --focus N|LABEL` (the unified section
   addressing), `daemon --reload` explicit + auto FSEvents
@@ -241,8 +239,8 @@ is the index. **Do not relitigate** without explicit grill round.
   `kAXFocusedWindowChanged` + `kAXWindowCreated` +
   `kAXUIElementDestroyed` on every running app, folded with
   `NSWorkspace` launch / terminate. Public AX notifications are
-  the OS-blessed seam — not a self-hook in the buddha-palm sense
-  (`facet-buddha-palm-principle`); that line is reserved for
+  the OS-blessed seam — not a self-hook in the "Buddha's palm" sense
+  ([Non-goals](#non-goals)); that line is reserved for
   swizzling / private SLS injection.
 - **Multi-display**: independent WS sets per display. Untested
   (developer has 1 display).
@@ -259,15 +257,10 @@ is the index. **Do not relitigate** without explicit grill round.
   move on startup. **Shutdown**: restore all hidden windows (treat shutdown
   = workspace feature OFF).
 
-Memory cross-references: `facet-workspace-model`,
-`native-window-hide-methods`, `facet-cli-surface`,
-`facet-scope-exclusions`, `facet-buddha-palm-principle`.
-
 ### Phase γ frozen decisions (2026-05-26)
 
-Phase γ design is fully decided. Details live in memory
-(`facet-phase-gamma-decisions`); this list is the index. **Do
-not relitigate** without explicit grill round.
+Phase γ design is fully decided, and this list is its record.
+**Do not relitigate** without explicit grill round.
 
 - **Layout modes**: `bsp` + `stack` only. `master_stack` /
   `scrolling` / `traditional` are out of scope; future opt-ins.
@@ -333,13 +326,10 @@ not relitigate** without explicit grill round.
     First-sight hint only — user's manual `toggleFloat` stays
     authoritative.
 
-Memory cross-reference: `facet-phase-gamma-decisions`.
-
 ### Phase δ frozen decisions (2026-05-27)
 
-Phase δ design is fully decided. Details live in memory
-(`facet-phase-delta-decisions`); this list is the index. **Do
-not relitigate** without explicit grill round.
+Phase δ design is fully decided, and this list is its record.
+**Do not relitigate** without explicit grill round.
 
 - **Scope interpretation**: `display reconfigure handling +
   persistence-aware geometry`. The "persistence" half does
@@ -354,7 +344,7 @@ not relitigate** without explicit grill round.
   Fine-grained `CGDisplayRegisterReconfigurationCallback` is
   YAGNI; the response is the same regardless of cause.
 - **Handler**: re-tile *active WS only* (lazy retile invariant
-  preserved, `facet-phase-gamma-lessons`). Plus: rescue
+  preserved). Plus: rescue
   `anchorParked` windows whose recorded `originalPosition` is
   no longer on any visible display — move to the nearest
   visible display's anchor sliver. Inactive WS layouts are
@@ -395,13 +385,10 @@ helpers ARE implemented (they're pure, unit-testable, cheap)
 so when multi-display use surfaces — own setup change, user
 report — the response logic is already there.
 
-Memory cross-reference: `facet-phase-delta-decisions`.
-
 ### Phase ε frozen decisions (2026-05-27)
 
 Phase ε is the M5 finisher: retire the rift adapter, make native
-the only backend, bump to v2.0.0. Details live in memory
-(`facet-phase-epsilon-decisions`); this section is the index.
+the only backend, bump to v2.0.0. This section is its record.
 **Do not relitigate** without explicit grill round.
 
 - **End state**: `FacetAdapterRift` module is **fully deleted**.
@@ -420,13 +407,6 @@ the only backend, bump to v2.0.0. Details live in memory
 - **Migration messaging**: friendly hint, not error. v2.0 logged one
   line when `FACET_BACKEND` was still set; the hint went with the move
   to CLIKit (t-jxd2).
-- **Memory**: `rift-restart-gotcha` and
-  `rift-workspace-names-config-reapply` are kept as
-  historical (`applies to facet ≤ v1.x` banner added); the
-  knowledge they carry stays useful for users running rift
-  standalone.
-
-Memory cross-reference: `facet-phase-epsilon-decisions`.
 
 ## Mapping to Clean Architecture / DDD
 
@@ -465,8 +445,7 @@ across view code paths, so YAGNI still holds. If a fourth view lands
 (dock, palette, hover-bar) **and**
 the same operation (e.g. "switch + focus this window") starts
 appearing in two view code paths, that's the signal to extract a
-`FacetUseCases` module. Until then, the rule is YAGNI (memory:
-[[design-principles]]).
+`FacetUseCases` module. Until then, the rule is YAGNI.
 
 ### View models
 
@@ -716,16 +695,14 @@ same throughline the CLI + tree use).
 - **SIP-disabled features in `facet`** — out of scope.
   Mouse-follows-focus / true hide / programmable mac desktops / etc.
   all require SIP off + Dock.app injection, which conflicts with
-  facet's "on the Buddha's palm" philosophy (`facet-buddha-palm-principle`).
+  facet's "on the Buddha's palm" philosophy: stay within what the OS allows.
   If a user genuinely needs them, the answer is a separate
-  fork — not a bolt-on in this repo (`facet-deep-core-deferred-to-fork`
-  memory).
+  fork — not a bolt-on in this repo.
 - **Cross-platform** — macOS-only. Swift + native APIs are the
   comfortable spot.
 - **Keyboard shortcut management** — out of scope. facet exposes
   CLI; users wire shortcuts via skhd / Karabiner-Elements /
-  hammerspoon (see `facet-cli-surface` memory). This mirrors
-  yabai's separation from skhd.
+  hammerspoon. This mirrors yabai's separation from skhd.
 - **App-based rules engine** ("Chrome → WS 2", etc.) — out of
   scope. facet operates window-by-window. New windows land in the
   current active WS; user moves them with `facet window
@@ -738,7 +715,6 @@ same throughline the CLI + tree use).
 - **Plugin / extension system, menubar icon, system notifications,
   theme editor GUI, window snapping, global hotkey reservation,
   screen recording, animation customization, UI translation
-  (i18n)** — all 9 explicitly rejected 2026-05-24
-  (`facet-scope-exclusions` memory). Compose with shell tools or
-  do without.
+  (i18n)** — all 9 explicitly rejected 2026-05-24.
+  Compose with shell tools or do without.
 

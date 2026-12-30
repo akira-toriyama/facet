@@ -1,6 +1,5 @@
 // Anchor hide / show (AX side-effects) — park a window to the 1×41px
-// bottom-right sliver and restore it (memory:
-// native-window-hide-methods). Extracted unchanged from
+// bottom-right sliver and restore it. Extracted unchanged from
 // NativeAdapter.swift (#182 phase 4) — same-module extension, no
 // logic change.
 
@@ -16,11 +15,10 @@ extension NativeAdapter {
 
     /// Move the window to a 1×41 px sliver in the bottom-right
     /// corner of the display it currently sits on. macOS's clamp
-    /// guarantees 41 px of title-bar stays on-screen (memory:
-    /// native-window-hide-methods), so we can't fully hide via
-    /// public APIs — anchor minimises the visible footprint while
-    /// keeping the window recoverable from Mission Control if
-    /// facet crashes (memory: facet-buddha-palm-principle).
+    /// guarantees 41 px of title-bar stays on-screen, so we can't
+    /// fully hide via public APIs — anchor minimises the visible
+    /// footprint while keeping the window recoverable from Mission
+    /// Control if facet crashes.
     func parkAnchor(_ ref: WindowRef) {
         guard catalog.shouldParkAnchor(ref.id) else { return }
         guard

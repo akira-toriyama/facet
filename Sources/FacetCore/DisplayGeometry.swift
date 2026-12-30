@@ -14,7 +14,7 @@
 //   FacetCore (CoreGraphics is allowed there). The split keeps the
 //   testable half testable.
 //
-// Phase δ frozen decisions (memory: facet-phase-delta-decisions):
+// Phase δ frozen decisions (docs/architecture.md):
 //
 //   - `isVisible(_ rect:, in:)` — when the persisted panel rect
 //     no longer intersects any current display, we snap it to a
