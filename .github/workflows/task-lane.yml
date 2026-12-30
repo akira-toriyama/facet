@@ -21,7 +21,7 @@ jobs:
     # but only once furrow's release.yml run for that tag is green: its last job
     # installs the release with the workflow's own install step. While a release
     # cannot be installed, a repo pinned to it gets none of its tasks moved.
-    uses: akira-toriyama/furrow/.github/workflows/sync-task-lane.yml@v12.0.0
+    uses: akira-toriyama/furrow/.github/workflows/sync-task-lane.yml@v12.1.0
     # Pass ONLY the tracker-write PAT — least privilege over `secrets: inherit`,
     # which would expose every caller-repo secret to the reusable workflow.
     secrets:
