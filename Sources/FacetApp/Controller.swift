@@ -93,14 +93,14 @@ final class Controller: NSObject {
     var treePointerDragSource: TreeItemID?
     /// Session-only, per-mac-desktop DISPLAY-ORDER override for the section
     /// list (the drag-to-reorder feature). Keyed by mac-desktop ordinal
-    /// (`currentMacDesktopOrdinal() ?? -1`), value = ordered stable section
-    /// ids (`"ws:<index>"` / `"section:0:<label>"`). Applied to the
+    /// (`currentMacDesktopOrdinal() ?? -1`), value = the workspaces in the
+    /// order the user dragged them to. Applied to the
     /// PROJECTED result in `apply()` via `SectionOrder` so tree/grid/rail all
     /// reflect it; NEVER written to disk (config.toml stays read-only) and
     /// NEVER touches the backend (display-only — windows don't move). A
     /// relaunch resets to config order. See `SectionOrder` for the why
     /// (reorder the OUTPUT, not the input `[DesktopSection]`).
-    var macDesktopSectionOrder: [Int: [String]] = [:]
+    var macDesktopSectionOrder: [Int: [WorkspaceID]] = [:]
     /// §E / t-j7ps: the session-only DISPLAY-LABEL override for an ISOLATE
     /// DESKTOP's matched section — keyed by mac-desktop ORDINAL alone, exactly
     /// like `isolateMatchOverride` below (an isolate desktop has exactly one

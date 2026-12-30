@@ -530,8 +530,9 @@ diagnostics. Two types are deliberately kept apart:
   `id` (`"ws:<index>"`), a `label`, the `windows` that landed in it,
   `sourceWorkspaceIndex`, `sourceWorkspaceID`, and the `sectionType`. After
   `workspace --remove` or `--move`, an index, and the `id` built from it, can
-  belong to another workspace. The rename editor stays open while they run, so it
-  holds the `WorkspaceID` (`SectionRenameTargetTests`). (Was
+  belong to another workspace. The rename editor stays open while they run, and
+  the order the user dragged the workspaces into stays after them, so both hold
+  the `WorkspaceID` (`SectionRenameTargetTests`, `SectionReorderTests`). (Was
   `FilterGroup` until the Phase D rename retired the forbidden word `group`.)
 
 Per-type semantics (`ProjectedSectionType`):

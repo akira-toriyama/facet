@@ -42,7 +42,7 @@ public struct GridThumbVM: Identifiable, Equatable {
 /// `kbOrder` maps reading-order slots (Tab cycling) to `thumbs` indices;
 /// `thumbs` itself stays in z-order (draw order).
 public struct GridCellVM: Identifiable {
-    public let id: String            // "ws:<wsIndex>" — the section-order id
+    public let id: String            // "ws:<wsIndex>" — the section id
     public let wsIndex: Int          // 0-based WIRE index (≠ display position)
     public let caption: String       // §D `index (label)`
     public let mode: String          // layout engine ("" = none)
@@ -256,7 +256,7 @@ public final class GridViewModel {
             }
             let ordered = readingOrder(hits)
             let kbOrder = ordered.compactMap { o in thumbs.firstIndex { $0.id == o.id } }
-            return GridCellVM(id: SectionOrder.workspaceID(ws.index),
+            return GridCellVM(id: SectionOrder.sectionID(workspaceIndex: ws.index),
                               wsIndex: ws.index,
                               caption: sectionDisplayLabel(index: i + 1, label: ws.name),
                               mode: ws.layoutMode, isActive: ws.isActive,

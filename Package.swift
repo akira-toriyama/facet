@@ -276,8 +276,8 @@ let package = Package(
         .testTarget(name: "FacetAppTests",
                     dependencies: [
                         "FacetApp", "FacetCore", "FacetViewTree",
-                        // FacetAdapterNative: the workspace catalog behind a
-                        // rename (SectionRenameTargetTests).
+                        // FacetAdapterNative: the workspace catalog behind
+                        // `CatalogBackend`.
                         "FacetAdapterNative",
                         .product(name: "CLIKit", package: "sill"),
                         .product(name: "DaemonKit", package: "sill"),

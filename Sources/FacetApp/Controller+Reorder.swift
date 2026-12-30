@@ -21,20 +21,17 @@ extension Controller {
     /// desktop only (keyed by `currentMacDesktopOrdinal() ?? -1`).
     func reorderSection(move sectionID: String, toBoundary boundary: Int) {
         let key = currentMacDesktopOrdinal() ?? -1
-        // The CURRENT display order of section ids — already reflects any
-        // earlier reorder this session. Section model: the projected sections.
-        // Degrade (no `[[desktop.N.section]]`): the workspace list keyed by
-        // `"ws:<index>"`, re-permuted through the existing override so a second
-        // drag composes on the first.
-        let currentIDs: [String]
-        if !lastSections.isEmpty {
-            currentIDs = lastSections.map(\.id)
-        } else {
-            currentIDs = SectionOrder
-                .applyWorkspaces(macDesktopSectionOrder[key], to: lastWorkspaces)
-                .map { SectionOrder.workspaceID($0.index) }
-        }
-        let newOrder = SectionOrder.reorder(currentIDs, move: sectionID,
+        // The CURRENT display order — already reflects any earlier reorder this
+        // session, so a second drag composes on the first. The sections of a
+        // workspace desktop are its workspaces, in this same order; an isolate
+        // desktop's cannot be dragged.
+        let shown = SectionOrder.applyWorkspaces(macDesktopSectionOrder[key],
+                                                 to: lastWorkspaces)
+        guard let moved = shown.first(where: {
+            SectionOrder.sectionID(workspaceIndex: $0.index) == sectionID
+        }) else { return }
+        let currentIDs = shown.map(\.id)
+        let newOrder = SectionOrder.reorder(currentIDs, move: moved.id,
                                             toBoundary: boundary)
         guard newOrder != currentIDs else { return }   // no-op drop → no churn
         macDesktopSectionOrder[key] = newOrder

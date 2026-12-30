@@ -510,9 +510,8 @@ extension Controller {
     /// The ordered, addressable section list AS THE TREE RENDERS IT. Section
     /// model → the projected sections (already reorder-applied in `apply()`);
     /// degrade (no `[[desktop.N.section]]`) → the displayed workspaces with the
-    /// session reorder override applied, each a workspace section. Mirrors
-    /// `Controller.reorderSection`'s two-mode handling so `--focus N` matches
-    /// the numbers the user sees.
+    /// session reorder override applied, each a workspace section. So
+    /// `--focus N` matches the numbers the user sees.
     private func addressableSections() -> [SectionAddr] {
         // Only a workspace section has something to switch to. An isolate
         // desktop's two synthesized sections (`.matched` / `.holding`) FOCUS THEIR
