@@ -201,6 +201,33 @@ struct ConfigSnapshotTests {
         assertStable(out)
     }
 
+    /// The tag editor's Rename / Delete (t-czh7): the edited vocabulary replaces the
+    /// config's list, and the in-use names still join it.
+    @Test func anEditedVocabularyReplacesTheExistingOne() {
+        let cfg = """
+        [tags]
+        defined = ["web", "code"]
+        """
+        let ov = ConfigSnapshot.Overrides(definedTags: ["chat"], tagVocabulary: ["www"])
+        let out = ConfigSnapshot.render(configText: cfg, overrides: ov)
+        #expect(FacetConfig.load(source: out).effectiveDefinedTags == ["www", "chat"])
+        assertStable(out)
+    }
+
+    /// Deleting the last name is an edit, not "nothing to bake".
+    @Test func aVocabularyEmptiedByDeleteIsWritten() {
+        let cfg = """
+        [tags]
+        defined = ["web"]
+        """
+        let ov = ConfigSnapshot.Overrides(tagVocabulary: [])
+        #expect(!ov.isEmpty)
+        let out = ConfigSnapshot.render(configText: cfg, overrides: ov)
+        #expect(FacetConfig.load(source: out).effectiveDefinedTags == [])
+        #expect(out.contains("defined = []"))
+        assertStable(out)
+    }
+
     @Test func emptyDefinedTagsLeavesTagsUntouched() {
         let cfg = """
         [tags]

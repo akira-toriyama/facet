@@ -88,7 +88,7 @@ extension Controller {
     /// across the session; workspace names / layouts are only knowable for the
     /// CURRENT desktop (`lastWorkspaces`), so they're populated for that ordinal
     /// alone, positionally (the k-th live workspace ↔ the k-th workspace slot).
-    private func gatherOverrides() -> ConfigSnapshot.Overrides {
+    func gatherOverrides() -> ConfigSnapshot.Overrides {
         var ov = ConfigSnapshot.Overrides()
         if let ordinal = currentMacDesktopOrdinal() {
             var labels: [Int: String] = [:]
@@ -100,6 +100,7 @@ extension Controller {
             ov.workspaceLabel = [ordinal: labels]
             ov.workspaceLayout = [ordinal: layouts]
         }
+        ov.tagVocabulary = definedTagsOverride
         ov.definedTags = inUseTagNames()
         // Isolate-desktop match overrides accumulate per ordinal for the whole
         // session (a reverted match has no key), so pass the dict verbatim —
@@ -110,9 +111,9 @@ extension Controller {
     }
 
     /// The tag names currently on any live window — the `[tags] defined` union
-    /// input (the renderer unions these with the config's own vocabulary, so a
-    /// hand-authored `defined` list is never shrunk).
-    private func inUseTagNames() -> [String] {
+    /// input (the renderer unions these with the vocabulary, so a tag no window
+    /// carries stays in the list).
+    func inUseTagNames() -> [String] {
         var names = Set<String>()
         for ws in lastWorkspaces { for w in ws.windows { names.formUnion(w.tags) } }
         return names.sorted()

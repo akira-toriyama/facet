@@ -141,6 +141,11 @@ final class Controller: NSObject {
     /// from editing the desktop `label`, which changed the id but not the ordinal.
     /// Exported and reset exactly like `isolateLabelOverride` above.
     var isolateMatchOverride: [Int: String] = [:]
+    /// The session-only `[tags] defined`, once a Rename or Delete in the tag editor
+    /// (`t`) changed it. `nil` = config's own list. Read `tagVocabulary`.
+    /// Exported and reset exactly like `isolateLabelOverride` above: a config edit to
+    /// `defined` drops it, an unrelated save keeps it.
+    var definedTagsOverride: [String]?
     /// The mac desktop's declared sections for `ordinal` (`nil` → none).
     func desktopSections(forOrdinal ordinal: Int?) -> [DesktopSection] {
         config.desktopSections(forMacDesktopOrdinal: ordinal)
@@ -791,6 +796,8 @@ final class Controller: NSObject {
             config.desktopIsolate(ordinal: ord)?.label
                 != fresh.desktopIsolate(ordinal: ord)?.label
         }
+        // …and the same for `[tags] defined`.
+        let tagVocabularyEdited = config.effectiveDefinedTags != fresh.effectiveDefinedTags
         // A hand-edit that changes a mac desktop's TYPE (workspace ⇄ isolate) is
         // OUT OF SCOPE for hot-reload: the per-mac-desktop WorkspaceCatalog is
         // seeded once and never re-seeded (session-authoritative, like the
@@ -810,6 +817,10 @@ final class Controller: NSObject {
         }
         config = fresh
         backend.updateConfig(fresh)   // hot-reload the backend's copy
+        if tagVocabularyEdited, definedTagsOverride != nil {
+            definedTagsOverride = nil
+            log.debug("reload: dropped the session tag vocabulary — [tags] defined edited")
+        }
         for ord in staleIsolateLabelOrdinals {
             isolateLabelOverride.removeValue(forKey: ord)
             log.debug("reload: dropped stale isolate label override for desktop \(ord)")

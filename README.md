@@ -499,7 +499,9 @@ Frequently-touched keys:
   --tags` lists every tag currently in use. Optionally, `[tags] defined
   = ["web", "code", …]` seeds a **vocabulary** — names offered as
   autocomplete in the tree's tag editor (`t`) before any window uses them
-  (names only; tag colors stay runtime).
+  (names only; tag colors stay runtime). The editor's Rename and Delete act on
+  every window that carries the tag and on this vocabulary, for the session;
+  `[config]` below keeps the result.
 - `[config]` table — **opt-in config auto-persistence**. Set
   `export-path` and facet auto-*exports* a live snapshot of your effective
   config (renames, isolate `match` edits, layout changes, tag vocabulary) to
