@@ -67,6 +67,8 @@ struct EditPopoverTests {
         }
         #expect(activates(.leftMouseDown))
         #expect(activates(.leftMouseDown, level: .desktopIconWindow))
+        #expect(activates(.leftMouseDown, level: .floatingWindow))
+        #expect(activates(.leftMouseDown, level: .modalPanelWindow))
         #expect(!activates(.rightMouseDown))
         #expect(!activates(.leftMouseDown, .command))
         #expect(!activates(.leftMouseDown, level: .mainMenuWindow))

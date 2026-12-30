@@ -115,13 +115,15 @@ final class EditPopover {
     }
 
     /// Whether macOS activates the app whose window was clicked. A left click does it
-    /// on a window at the normal level or on the desktop. A right-click, a ⌘-click and
+    /// on a normal, floating or modal window and on the desktop. A right-click, a ⌘-click and
     /// a click on the menu bar leave facet active; so does the Dock, which activates
     /// the app of the clicked icon by itself (VMs of macOS 27.3 and 26.5, 2026-12-31).
+    /// Read from the level alone, an app's window at the Dock's level or above counts as
+    /// the Dock, and a panel that does not activate its app counts as one that does.
     nonisolated static func clickActivates(_ type: NSEvent.EventType, modifiers: NSEvent.ModifierFlags,
                                            windowLevel: Int) -> Bool {
         type == .leftMouseDown && !modifiers.contains(.command)
-            && windowLevel <= NSWindow.Level.normal.rawValue
+            && windowLevel < Int(CGWindowLevelForKey(.dockWindow))
     }
 
     /// The level of any app's window; normal for one that is gone already.
