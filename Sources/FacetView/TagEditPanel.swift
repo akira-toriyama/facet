@@ -49,7 +49,7 @@ public final class TagEditPanel {
     private var onCreate: ((String) -> Void)?
     private var onRename: ((String, String) -> Void)?
     private var onDelete: ((String) -> Void)?
-    private var onCloseCB: (() -> Void)?
+    private var onCloseCB: ((_ leavingFacet: Bool) -> Void)?
 
     public var isOpen: Bool { popover != nil }
 
@@ -67,7 +67,7 @@ public final class TagEditPanel {
                      palette: ResolvedPalette,
                      onToggle: @escaping (String, Bool) -> Void,
                      onCreate: @escaping (String) -> Void,
-                     onClose: @escaping () -> Void) {
+                     onClose: @escaping (_ leavingFacet: Bool) -> Void) {
         close()
         self.onToggle = onToggle
         self.onCreate = onCreate
@@ -86,7 +86,7 @@ public final class TagEditPanel {
                            palette: ResolvedPalette,
                            onRename: @escaping (String, String) -> Void,
                            onDelete: @escaping (String) -> Void,
-                           onClose: @escaping () -> Void) {
+                           onClose: @escaping (_ leavingFacet: Bool) -> Void) {
         close()
         self.onRename = onRename
         self.onDelete = onDelete
@@ -98,7 +98,8 @@ public final class TagEditPanel {
 
     /// Close on any path. Idempotent; fires `onClose` exactly once so the
     /// Controller can revert the activation policy on EVERY close path.
-    public func close() {
+    /// `leavingFacet`: a click that activates another app closed it.
+    public func close(leavingFacet: Bool = false) {
         popover?.close()
         popover = nil
         model = nil
@@ -106,7 +107,7 @@ public final class TagEditPanel {
         onToggle = nil; onCreate = nil; onRename = nil; onDelete = nil
         let cb = onCloseCB
         onCloseCB = nil
-        cb?()
+        cb?(leavingFacet)
     }
 
     // MARK: - Presenting
@@ -128,7 +129,7 @@ public final class TagEditPanel {
             // A [Rename, Delete] menu is up: its own monitors own the click.
             outsideClickCloses: { !ViewContextMenu.isOpen },
             isComposing: { model.field.isComposing },
-            onOutsideClick: { TagEditPanel.shared.close() })
+            onOutsideClick: { TagEditPanel.shared.close(leavingFacet: $0) })
         popover = pop
         pop.show()
         let focused = model.field.focus()

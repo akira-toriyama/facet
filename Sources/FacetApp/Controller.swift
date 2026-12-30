@@ -388,6 +388,12 @@ final class Controller: NSObject {
         panelHost.onKeyChanged = { [weak self] isKey in
             self?.handlePanelKeyChange(isKey: isKey)
         }
+        // The tree holds no key to lose after a click in another app closed an editor
+        // over it (`finishEditor`).
+        NotificationCenter.default.addObserver(
+            forName: NSApplication.didResignActiveNotification, object: nil, queue: nil) { [weak self] _ in
+                MainActor.assumeIsolated { self?.goPassive() }
+            }
         // #66 activation for the SwiftUI tree (t-tsxg Task 12): a row click
         // routes through the ONE helper (Enter shares it — Task 10).
         panelHost.onActivateRow = { [weak self] id in

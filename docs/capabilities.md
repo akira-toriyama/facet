@@ -158,7 +158,9 @@ handle, so sill's own list / grid key handling never double-acts.
 
 A click outside the menu or panel closes it; a right-click on another row or cell opens
 that one's menu instead. During an IME composition, a click in the candidate list of
-macOS's Japanese input leaves the editor open. A menu also closes when the view it was
+macOS's Japanese input leaves the editor open. An editor that closes gives the keyboard
+back to the tree, or to the app that had it when the tree was passive; a click that
+activates another app leaves it with that app. A menu also closes when the view it was
 opened from goes away or loses key, on `workspace --remove` / `--move`, and when the mac
 desktop changes; it stays where it is while the tree panel moves or changes size, which
 the panel does when a row is added or removed. A window menu stays open when its window

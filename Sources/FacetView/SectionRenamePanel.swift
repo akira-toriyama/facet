@@ -41,7 +41,7 @@ public final class SectionRenamePanel {
     private var shownText = ""
 
     private var onCommitCB: ((String) -> Void)?
-    private var onCloseCB: (() -> Void)?
+    private var onCloseCB: ((_ leavingFacet: Bool) -> Void)?
 
     public var isOpen: Bool { popover != nil }
 
@@ -64,7 +64,7 @@ public final class SectionRenamePanel {
                      initialText: String,
                      palette: ResolvedPalette,
                      onCommit: @escaping (String) -> Void,
-                     onClose: @escaping () -> Void,
+                     onClose: @escaping (_ leavingFacet: Bool) -> Void,
                      validate: ((String) -> SectionEditValidation)? = nil,
                      aliases: [String] = [],
                      configMatch: String = "") {
@@ -89,7 +89,7 @@ public final class SectionRenamePanel {
         let pop = EditPopover(content: view, anchor: screenPt,
                               outsideClickCloses: { true },
                               isComposing: { model.field.isComposing },
-                              onOutsideClick: { SectionRenamePanel.shared.close() })
+                              onOutsideClick: { SectionRenamePanel.shared.close(leavingFacet: $0) })
         popover = pop
         pop.show()
         let focused = model.field.focus(selectingAll: true)
@@ -98,7 +98,8 @@ public final class SectionRenamePanel {
 
     /// Close on any path. Idempotent; fires `onClose` exactly once so the
     /// Controller can revert the activation policy on EVERY close path.
-    public func close() {
+    /// `leavingFacet`: a click that activates another app closed it.
+    public func close(leavingFacet: Bool = false) {
         popover?.close()
         popover = nil
         model = nil
@@ -106,7 +107,7 @@ public final class SectionRenamePanel {
         onCommitCB = nil
         let cb = onCloseCB
         onCloseCB = nil
-        cb?()
+        cb?(leavingFacet)
     }
 
     // MARK: - Gestures
