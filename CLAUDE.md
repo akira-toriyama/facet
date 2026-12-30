@@ -311,10 +311,12 @@ FACET_DEBUG=1 .build/release/facet 2>&1 | tee /tmp/facet-bug-$(date +%H%M%S).log
   ``isolateMatchOverride``、D6。adapter の ``setIsolateMatch`` に渡すので、表示と park は足並みがそろう）。
   同一性は、変わらない section id に置いたままである。
   GUI の対は、tree の見出しの右クリックの ``Section ▸ Rename``（``beginSectionRename`` →
-  ``SectionRenamePanel``）と ``Edit match``（``beginSectionMatchEdit``、isolate desktop）である。同じ
-  ``renameSection`` に行き着くので、CLI と GUI が食い違うことはありえない。（t-j7ps より前は、CLI を拒否した
-  gate を GUI がすり抜けていた。これは CLI-first への違反である。そのうえ、その改名は、書く先を持たない
-  snapshot の writer に捨てられていた。）
+  ``SectionRenamePanel``）と ``Edit match``（``beginSectionMatchEdit``、isolate desktop）である。matched
+  section は、CLI と同じ ``renameSection`` に行き着くので、CLI と GUI が食い違うことはありえない。workspace は、
+  番号ではなく ``WorkspaceID`` で改名する（``sectionRenameCommit``）。editor を開いている間に
+  ``workspace --remove`` か ``--move`` で番号がずれても、開いた時の workspace に名前が付く。（t-j7ps より前は、
+  CLI を拒否した gate を GUI がすり抜けていた。これは CLI-first への違反である。そのうえ、その改名は、書く先を
+  持たない snapshot の writer に捨てられていた。）
   送信の形式 ``section-rename:<index>:<label>`` は 1 回だけ分割するので、label は ``:`` を含んでよい。
 - **2 つの世界の gate — isolate desktop が拒否するもの**（``FacetCore`` の ``IsolateDesktopGate`` が唯一の
   置き場所。``Controller`` は、DNC の ``switch`` の前に 1 回と、``dispatchView`` / ``dispatchToggle`` で

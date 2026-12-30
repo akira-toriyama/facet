@@ -185,6 +185,10 @@ public protocol WindowBackend: Sendable {
     /// name makes it display its position number.
     func renameWorkspace(at position: Int?, to name: String)
 
+    /// Rename the workspace `id`, at whatever position it is now. False when it
+    /// is gone, and then nothing is renamed.
+    func renameWorkspace(_ id: WorkspaceID, to name: String) -> Bool
+
     /// Move the active workspace to a new 1-based position (reorder).
     /// No-op for an out-of-range or unchanged position.
     func moveActiveWorkspace(to position: Int)
@@ -479,6 +483,7 @@ public extension WindowBackend {
     func removeWorkspace(at position: Int?) {}
 
     func renameWorkspace(at position: Int?, to name: String) {}
+    func renameWorkspace(_ id: WorkspaceID, to name: String) -> Bool { false }
     func moveActiveWorkspace(to position: Int) {}
     func balanceActiveWorkspace() {}
     func rotateActiveWorkspace(degrees: Int) {}

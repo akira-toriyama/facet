@@ -122,8 +122,7 @@ extension NativeAdapter {
         // physical park can't drift.
         let parked = cat.isolateParked.contains(id)
         let ws = slot.workspace
-        let name = (ws >= 1 && ws <= cat.workspaceNames.count)
-            ? cat.workspaceNames[ws - 1] : ""
+        let name = cat.workspaceName(ws)
         // Master = first in the WS's tiling order, and only for engines
         // that have a master slot (mirrors `WorkspaceCatalog.snapshot`).
         let mode = cat.mode(of: ws)

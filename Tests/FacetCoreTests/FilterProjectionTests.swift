@@ -83,13 +83,16 @@ struct FilterProjectionTests {
         let wss = [ws(0, name: "Dev", windows: [win(1), win(2)])]
         let expected = FilterProjection.Result(
             sections: [ProjectedSection(id: "ws:0", label: "Dev",
-                                 windows: [win(1), win(2)], sourceWorkspaceIndex: 0)],
+                                 windows: [win(1), win(2)], sourceWorkspaceIndex: 0,
+                                 sourceWorkspaceID: wss[0].id)],
             diagnostics: [])
         #expect(expected == FilterProjection.project(workspaces: wss, sections: []))
         // `==` discriminates each compared field — including sectionType.
         let base = ProjectedSection(id: "a", label: "L", windows: [win(1)],
                                sourceWorkspaceIndex: 0, sectionType: .workspace)
         #expect(base != ProjectedSection(id: "b", label: "L", windows: [win(1)], sourceWorkspaceIndex: 0))
+        #expect(base != ProjectedSection(id: "a", label: "L", windows: [win(1)],
+                                    sourceWorkspaceIndex: 0, sourceWorkspaceID: WorkspaceID()))
         #expect(base != ProjectedSection(id: "a", label: "X", windows: [win(1)], sourceWorkspaceIndex: 0))
         #expect(base != ProjectedSection(id: "a", label: "L", windows: [win(1)], sourceWorkspaceIndex: 1))
         #expect(base != ProjectedSection(id: "a", label: "L", windows: [win(2)], sourceWorkspaceIndex: 0))

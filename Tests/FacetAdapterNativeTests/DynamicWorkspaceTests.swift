@@ -134,6 +134,21 @@ struct DynamicWorkspaceTests {
         #expect(c.workspaceNames == ["", "", "dev"])
     }
 
+    /// An index passes to another workspace when one is removed or moved; an id does not.
+    @Test func anIDStaysWithItsWorkspace() {
+        var c = seeded(3)
+        let ids = c.workspaceEntries.map(\.id)
+        #expect(Set(ids).count == 3)
+        c.moveActiveWorkspace(to: 3)
+        #expect(ids.map { c.index(of: $0) } == [3, 1, 2])
+        c.removeWorkspace(1)
+        #expect(ids.map { c.index(of: $0) } == [2, nil, 1])
+        c.addWorkspace()
+        #expect(ids.map { c.index(of: $0) } == [2, nil, 1], "a new workspace takes no old id")
+        let snapshot = c.snapshot(live: [], focused: nil, activeRect: .zero)
+        #expect(snapshot.map(\.id) == c.workspaceEntries.map(\.id))
+    }
+
     @Test func moveRejectsOutOfRangeOrUnchanged() {
         var c = seeded(3)
         let movedToOne = c.moveActiveWorkspace(to: 1)

@@ -526,10 +526,13 @@ diagnostics. Two types are deliberately kept apart:
   optional `label` and an optional `layout` seed. That is the whole shape. There
   is NO `type` / `match` / `apply` (t-ec9s): a stray one is ignored on decode +
   flagged by `config --validate`, like any key facet does not have.
-- **`ProjectedSection`** — the *projection result*: one rendered unit, with a
-  stable `id` (`"ws:<index>"`), a `label`, the `windows` that landed in it,
-  `sourceWorkspaceIndex`, and the `sectionType`. (Was `FilterGroup` until the
-  Phase D rename retired the forbidden word `group`.)
+- **`ProjectedSection`** — the *projection result*: one rendered unit, with an
+  `id` (`"ws:<index>"`), a `label`, the `windows` that landed in it,
+  `sourceWorkspaceIndex`, `sourceWorkspaceID`, and the `sectionType`. After
+  `workspace --remove` or `--move`, an index, and the `id` built from it, can
+  belong to another workspace. The rename editor stays open while they run, so it
+  holds the `WorkspaceID` (`SectionRenameTargetTests`). (Was
+  `FilterGroup` until the Phase D rename retired the forbidden word `group`.)
 
 Per-type semantics (`ProjectedSectionType`):
 

@@ -667,37 +667,10 @@ extension Controller {
     /// disagree with the menu it came from. Opens in the shared editor slot
     /// (`presentEditor`), like `enterTagManage` (the panel is keyable).
     ///
-    /// The inline editor is long-lived (the user types), so `lastSections` /
-    /// the workspace list can reorder — or be swapped wholesale by a mac-desktop
-    /// change — between open and commit. Routing the commit by a positional
-    /// index would then rename a SHIFTED slot (review E2 LOW/MEDIUM). Instead
-    /// capture the stable identity (section `sec.id` / the degrade workspace's
-    /// `Workspace.index`) plus the current mac-desktop ordinal, and have the
-    /// id-keyed `renameSection` overloads re-resolve to the live position at
-    /// commit (mirrors the isolate desktop-layout path; identity = id, campaign rule).
+    /// The inline editor is long-lived (the user types): meanwhile workspaces can be
+    /// added, removed and moved, sections reordered, and the mac desktop changed. So the
+    /// editor holds what it was opened for, never a position (`sectionRenameCommit`).
     func beginSectionRename(_ sec: ProjectedSection, caption: String, at anchor: CGPoint) {
-        let capturedOrdinal = currentMacDesktopOrdinal()
-        let commit: (String) -> Void
-        if !lastSections.isEmpty {
-            // Section model: workspace / matched rename by the same stable-id
-            // path — `renameSection(sectionID:…)` routes by kind (workspace →
-            // catalog; matched → the `[desktop.N] label` override).
-            let secID = sec.id
-            commit = { [weak self] newLabel in
-                self?.renameSection(sectionID: secID,
-                                    capturedOrdinal: capturedOrdinal, to: newLabel)
-            }
-        } else if let wsIndex = sec.sourceWorkspaceIndex {
-            // Degrade: the section IS a workspace; commit by its stable
-            // 0-based `Workspace.index`.
-            commit = { [weak self] newLabel in
-                self?.renameSection(workspaceIndex: wsIndex,
-                                    capturedOrdinal: capturedOrdinal, to: newLabel)
-            }
-        } else {
-            return
-        }
-
         // Anchor the editor at the clicked header's height (`anchor.y`), to the
         // RIGHT of the tree (`f.maxX + 8`) — not pinned to the tree top — so it
         // lines up with the section being renamed.
@@ -707,8 +680,25 @@ extension Controller {
             header: caption,
             initialText: sec.label,
             palette: treePaletteBox.pal,
-            onCommit: commit,
+            onCommit: sectionRenameCommit(for: sec),
             onClose: onClose) }
+    }
+
+    /// What the rename editor opened on `sec` does with the name the user confirms.
+    ///   • workspace → the name goes to that workspace, by its `WorkspaceID`. A section
+    ///     id will not do: `ws:<index>` is another workspace's once one is removed or moved.
+    ///   • matched → the `[desktop.N] label` override, by the section id.
+    func sectionRenameCommit(for sec: ProjectedSection) -> (String) -> Void {
+        let capturedOrdinal = currentMacDesktopOrdinal()
+        if let workspace = sec.sourceWorkspaceID {
+            return { [weak self] newLabel in
+                self?.renameWorkspace(workspace, capturedOrdinal: capturedOrdinal, to: newLabel)
+            }
+        }
+        let secID = sec.id
+        return { [weak self] newLabel in
+            self?.renameSection(sectionID: secID, capturedOrdinal: capturedOrdinal, to: newLabel)
+        }
     }
 
     /// t-0020: the GUI twin of `facet section --match` — the user picked a MATCHED

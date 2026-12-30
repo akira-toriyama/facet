@@ -194,7 +194,8 @@ is gone). **Unnamed ones (empty label) display as a 1-based index** (§B —
 the emoji auto-naming pool `WorkspaceNaming` retired). Renaming also works
 at runtime via `facet workspace --rename` (session-only). A workspace is
 the spatial slot = meaning is carried by [[section]] / tag.
-- Code: `WorkspaceCatalog` / `workspaces()` /
+- Code: `WorkspaceCatalog` / `workspaces()` / `WorkspaceID` (stays with a
+  workspace; its index changes on `workspace --remove` / `--move`) /
   `FacetConfig.effectiveWorkspaceList` (with sections active: non-empty
   `label` becomes the name; empty = anonymous slot) / display via
   `sectionDisplayLabel(index:label:)` (§D — `index` or `index (label)`)
@@ -791,10 +792,10 @@ projection result `ProjectedSection`** (the latter's old name was
 `FilterGroup` — the banned word "group" renamed in Phase D).
 - Code: `DesktopSection` (config declaration, `{ label, layout }`) /
   `ProjectedSection` (projection result = one display unit; `id`
-  〔`"ws:<index>"`〕 / `label` / `windows` / `sourceWorkspaceIndex` —
-  `OverviewModels`) / `FilterProjection.project` (the projection, pure) /
-  `SectionRow` (one row as written) / `FacetConfig.macDesktopSectionConfigs`
-  (`FacetCore`)
+  〔`"ws:<index>"`〕 / `label` / `windows` / `sourceWorkspaceIndex` /
+  `sourceWorkspaceID` — `OverviewModels`) / `FilterProjection.project` (the
+  projection, pure) / `SectionRow` (one row as written) /
+  `FacetConfig.macDesktopSectionConfigs` (`FacetCore`)
 - **Don't call it:** group (the old name — old type `FilterGroup`), lens /
   `type="lens"` section (🪦 both retired — the successor is
   [[isolate desktop]]), tab, page
