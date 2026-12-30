@@ -127,6 +127,7 @@ public final class TagEditPanel {
             content: view, anchor: anchor,
             // A [Rename, Delete] menu is up: its own monitors own the click.
             outsideClickCloses: { !ViewContextMenu.isOpen },
+            isComposing: { model.field.isComposing },
             onOutsideClick: { TagEditPanel.shared.close() })
         popover = pop
         pop.show()
