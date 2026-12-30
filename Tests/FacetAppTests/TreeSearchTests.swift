@@ -14,8 +14,6 @@ import Testing
         controller.panelHost.treeVM.apply(sections: [
             section(1, "日本語のメモ"), section(2, "build log"),
         ], activeWorkspaceIndex: 1)
-        controller.treeKbNav = true
-        controller.enterSearchFromMenu()
     }
 
     /// The input method shows marked text in the field but reports no change until it commits.
@@ -44,7 +42,11 @@ import Testing
     private var shown: [String] { controller.panelHost.treeVM.renderedSections.map(\.label) }
 
     /// Puts `text` in the search field the way an input method does before it commits.
+    /// It opens the search itself: another test can run between `init` and the test, and
+    /// `EditorCloseTests` ends the keyboard nav of every controller.
     private func compose(_ text: String) throws -> NSTextView {
+        controller.treeKbNav = true
+        controller.enterSearchFromMenu()
         let editor = try #require(controller.panelHost.panel.firstResponder as? NSTextView)
         editor.setMarkedText(text, selectedRange: NSRange(location: text.utf16.count, length: 0),
                              replacementRange: NSRange(location: NSNotFound, length: 0))

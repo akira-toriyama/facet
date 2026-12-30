@@ -805,7 +805,7 @@ extension Controller {
     /// the tree instead. A replacing editor keeps the activation the replaced
     /// one set — the replaced editor's close is stale (`EditorSlot`), so it
     /// cannot undo it under the new one.
-    private func presentEditor(_ show: (_ onClose: @escaping () -> Void) -> Void) {
+    private func presentEditor(_ show: (_ onClose: @escaping (_ leavingFacet: Bool) -> Void) -> Void) {
         let (generation, plan) = editorSlot.open(treeKbNav: treeKbNav)
         switch plan {
         case .handover:
@@ -821,7 +821,7 @@ extension Controller {
         // Shut the tree's key gate (`makeKey` opens it): an editor closed behind another
         // app would hand the tree key, and with it the keys typed into that app.
         panelHost.panel.keyMode = .never
-        show { [weak self] in self?.finishEditor(generation: generation) }
+        show { [weak self] in self?.finishEditor(generation: generation, leavingFacet: $0) }
     }
 
     /// Called once on EVERY editor close path (Esc / outside-click / commit /
@@ -829,24 +829,44 @@ extension Controller {
     /// if it flipped to `.regular`, revert to `.accessory` and hand focus back
     /// to the previous app; otherwise re-key the tree panel so keyboard nav
     /// resumes (the tree resigned key when the editor took it, but the
-    /// `handlePanelKeyChange` guard kept keyboard nav alive). With another app
-    /// in front, end keyboard nav instead: facet would stay `.regular`, and a
-    /// menu opened by a `.regular` app does not show while the app is inactive.
-    /// A stale close (an editor replaced by another) does nothing.
-    func finishEditor(generation: Int) {
-        // Not `NSApp.isActive`: a click in another app gets here before AppKit clears it.
-        let facetActive = NSRunningApplication.current.isActive
-        switch editorSlot.close(generation: generation, facetActive: facetActive) {
+    /// `handlePanelKeyChange` guard kept keyboard nav alive). A stale close (an
+    /// editor replaced by another) does nothing.
+    ///
+    /// With the user in another app, or on the way there (`leavingFacet`), neither
+    /// happens, and the tree goes passive (`goPassive`). The app that was in front
+    /// before the editor stays where it is: activating it would take the user away from
+    /// the one just clicked.
+    ///
+    /// macOS activates a clicked app when the button comes UP, and the editor closes
+    /// when it goes down. In between, `NSApp` and `NSRunningApplication` both say that
+    /// facet is active, so only the click tells that the user is leaving. And facet must
+    /// not go `.accessory` yet: macOS then activates the app that was in front before
+    /// facet, and the click no longer activates its own (VMs of macOS 27.3 and 26.5,
+    /// 2026-12-31). `NSApplication.didResignActiveNotification` calls `goPassive` then.
+    func finishEditor(generation: Int, leavingFacet: Bool) {
+        let staysInFacet = !leavingFacet && NSRunningApplication.current.isActive
+        switch editorSlot.close(generation: generation, staysInFacet: staysInFacet) {
         case .revertActivation?:
             NSApp.setActivationPolicy(.accessory)
             if let p = prevApp { p.activate() }
             prevApp = nil
         case .rekeyTree?:
             panelHost.makeKey()
-        case .settleTree?:
-            handlePanelKeyChange(isKey: false)
+        case .yield?:
+            if !NSApp.isActive { goPassive() }
         case nil:
             break
         }
+    }
+
+    /// The user is in another app: end keyboard nav and turn facet back into an
+    /// `.accessory` app. A menu opened by a `.regular` app does not show while the app
+    /// is inactive. An open editor keeps facet as it is, for it comes back with facet
+    /// (`hidesOnDeactivate`).
+    func goPassive() {
+        guard !editorSlot.isOpen else { return }
+        handlePanelKeyChange(isKey: false)
+        if NSApp.activationPolicy() == .regular { NSApp.setActivationPolicy(.accessory) }
+        prevApp = nil
     }
 }

@@ -34,7 +34,7 @@ final class EditPopover {
     private var globalClick: Any?
     private let outsideClickCloses: @MainActor () -> Bool
     private let isComposing: @MainActor () -> Bool
-    private let onOutsideClick: @MainActor () -> Void
+    private let onOutsideClick: @MainActor (_ leavingFacet: Bool) -> Void
     // FACET_DEBUG trace: the panel's key edges, and where each key and each
     // mouse-down lands while it is up. An editor whose keys go nowhere shows
     // here as a keyDown routed to another window, or no keyDown at all; a row
@@ -50,10 +50,12 @@ final class EditPopover {
     /// screen). `outsideClickCloses` is consulted on every outside click: false
     /// keeps the panel (a child menu of the panel is up and owns the click).
     /// `isComposing` says that the field holds marked text (`outsideClick(on:)`).
+    /// `onOutsideClick` closes the editor, and hears whether the click activates
+    /// another app.
     init<Content: View>(content: Content, anchor: NSPoint,
                         outsideClickCloses: @escaping @MainActor () -> Bool,
                         isComposing: @escaping @MainActor () -> Bool,
-                        onOutsideClick: @escaping @MainActor () -> Void) {
+                        onOutsideClick: @escaping @MainActor (_ leavingFacet: Bool) -> Void) {
         self.outsideClickCloses = outsideClickCloses
         self.isComposing = isComposing
         self.onOutsideClick = onOutsideClick
@@ -82,8 +84,11 @@ final class EditPopover {
         globalClick = NSEvent.addGlobalMonitorForEvents(
             matching: [.leftMouseDown, .rightMouseDown]) { [weak self] e in
                 let number = e.windowNumber
+                let activates = Self.clickActivates(
+                    e.type, modifiers: e.modifierFlags, windowLevel: Self.level(ofWindow: number))
                 MainActor.assumeIsolated {
-                    self?.outsideClick(on: NSApp.window(withWindowNumber: number))
+                    self?.outsideClick(on: NSApp.window(withWindowNumber: number),
+                                       activatesItsApp: activates)
                 }
             }
     }
@@ -99,12 +104,35 @@ final class EditPopover {
     /// the cover that `PanelPointerReentry` lays on the tree for 50 ms after a drag.
     /// azooKey draws its list in its own process and lets no click pick from it, so
     /// a click there counts as one in another app.
-    func outsideClick(on window: NSWindow?) {
+    ///
+    /// `activatesItsApp`: `clickActivates`, for a click that the global monitor saw.
+    func outsideClick(on window: NSWindow?, activatesItsApp: Bool = false) {
         if isComposing(), let window, !(window is ShellPanel) {
             log.debug("editPopover: click on \(type(of: window)) while composing — the input method's")
             return
         }
-        if outsideClickCloses() { onOutsideClick() }
+        if outsideClickCloses() { onOutsideClick(window == nil && activatesItsApp) }
+    }
+
+    /// Whether macOS activates the app whose window was clicked. A left click does it
+    /// on a normal, floating or modal window and on the desktop. A right-click, a ⌘-click and
+    /// a click on the menu bar leave facet active; so does the Dock, which activates
+    /// the app of the clicked icon by itself (VMs of macOS 27.3 and 26.5, 2026-12-31).
+    /// Read from the level alone, an app's window at the Dock's level or above counts as
+    /// the Dock, and a panel that does not activate its app counts as one that does.
+    nonisolated static func clickActivates(_ type: NSEvent.EventType, modifiers: NSEvent.ModifierFlags,
+                                           windowLevel: Int) -> Bool {
+        type == .leftMouseDown && !modifiers.contains(.command)
+            && windowLevel < Int(CGWindowLevelForKey(.dockWindow))
+    }
+
+    /// The level of any app's window; normal for one that is gone already.
+    nonisolated private static func level(ofWindow number: Int) -> Int {
+        let normal = NSWindow.Level.normal.rawValue
+        guard let id = CGWindowID(exactly: number),
+              let list = CGWindowListCopyWindowInfo(.optionIncludingWindow, id) as? [[String: Any]]
+        else { return normal }
+        return list.first?[kCGWindowLayer as String] as? Int ?? normal
     }
 
     func show() {
