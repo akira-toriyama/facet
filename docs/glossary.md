@@ -700,7 +700,8 @@ AX-role-float into one cross-cutting primitive.
   no-match (typos are loud at eval; parse never crashes). A malformed
   expression is loud with a caret but **non-fatal** (the affected surface
   degrades to show-all). **No regex / numeric ops / `is:` / `has:` /
-  `[...]`** (heavy patterns go to a future `facet query | jig`).
+  `[...]`** (heavy patterns go to jq:
+  `facet query --windows | jq '.[] | select(.title | test("…"))'`).
 - Code: `FacetFilter` (AST + `parse` + `matches` + `description`) /
   `WindowFields` (the window → field resolution protocol) / `QueryFilter`
   (the `facet query --filter` wiring). All `FacetCore`, pure logic. #283

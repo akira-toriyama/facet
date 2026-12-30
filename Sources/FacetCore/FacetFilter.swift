@@ -32,7 +32,8 @@
 //   applied to the `tag` presence atom.
 // - Values are bare or `"…"`; inside quotes `* ^ $` and spaces are
 //   LITERAL (no escapes) — e.g. `title*="2 * 3"`. There is no way to
-//   embed a literal `"` (rare for app/title; use `facet query | jig`).
+//   embed a literal `"` (rare for app/title; use
+//   `facet query --windows | jq` instead).
 // - Matching is case-INSENSITIVE by default; a trailing bare `s` after a
 //   comparison value opts into case-SENSITIVE (CSS `[attr=v s]` flag,
 //   bracket-free). Only `s` is recognised (insensitive is the default).
