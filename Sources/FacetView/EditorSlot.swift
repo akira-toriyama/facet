@@ -1,8 +1,7 @@
 // The tag editor and the section editor share ONE slot (t-67hz ⑩): opening
 // either closes whichever is open, so the two never stand on screen together.
-// That used to happen when key went back to the tree without a click (a
-// `view --open tree` while an editor was up) and `t` then opened the tag manager
-// beside the open section editor.
+// The tree taking the keyboard closes it too (`yieldToTree`): left on the screen,
+// it would get no key.
 //
 // An editor that takes key may first have to turn facet into a regular,
 // active app (when the tree was passive), and its close undoes exactly that.
@@ -66,5 +65,13 @@ public struct EditorSlot: Sendable, Equatable {
         defer { selfActivated = false }
         guard staysInFacet else { return .yield }
         return selfActivated ? .revertActivation : .rekeyTree
+    }
+
+    /// The tree took the keyboard (`view --open tree`). True when an editor is open: it
+    /// must close, and its close is stale. The tree has key and facet is regular + active,
+    /// so there is nothing to undo.
+    public mutating func yieldToTree() -> Bool {
+        defer { isOpen = false; selfActivated = false }
+        return isOpen
     }
 }

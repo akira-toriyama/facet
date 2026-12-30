@@ -510,6 +510,7 @@ final class Controller: NSObject {
                 treeKbNav = true
                 previewTargetChanged()
             }
+            if editorSlot.yieldToTree() { closeEditorPanels() }
             // A search outlives a key loss only while an editor is open over it.
             if panelHost.isSearching { panelHost.resumeSearchField() }
         } else {

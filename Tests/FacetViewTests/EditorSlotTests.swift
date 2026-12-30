@@ -43,8 +43,6 @@ struct EditorSlotTests {
         // A passive tree: the first editor turned facet regular + active.
         var slot = EditorSlot()
         let (first, _) = slot.open(treeKbNav: false)
-        // The tree has key again without a click (`view --open tree`), and `t`
-        // opens the tag manager while the section editor is still up.
         let (second, plan) = slot.open(treeKbNav: true)
         #expect(plan == .handover, "the open editor must be closed first")
         // Closing the replaced editor undoes nothing…
@@ -54,6 +52,20 @@ struct EditorSlotTests {
         // set, not the re-key its own open would have chosen.
         #expect(slot.close(generation: second, staysInFacet: true) == .revertActivation)
         #expect(!slot.isOpen)
+    }
+
+    /// `view --open tree` with an editor open. Undoing the activation would bring back the
+    /// app from before the editor, over the tree that just took the keyboard.
+    @Test(arguments: [true, false])
+    func anEditorTheTreeTookTheKeyboardFromUndoesNothing(treeKbNav: Bool) {
+        var slot = EditorSlot()
+        let (gen, _) = slot.open(treeKbNav: treeKbNav)
+        let editorCloses = slot.yieldToTree()
+        #expect(editorCloses)
+        #expect(slot.close(generation: gen, staysInFacet: true) == nil)
+        let again = slot.yieldToTree()
+        #expect(!again, "no editor is open now")
+        #expect(slot.open(treeKbNav: true).plan == .fresh(selfActivate: false))
     }
 
     @Test func aCloseRunsOnce() {
