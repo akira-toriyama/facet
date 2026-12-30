@@ -510,6 +510,8 @@ final class Controller: NSObject {
                 treeKbNav = true
                 previewTargetChanged()
             }
+            // A search outlives a key loss only while an editor is open over it.
+            if panelHost.isSearching { panelHost.resumeSearchField() }
         } else {
             // The tag-edit checklist (R10) — or the section-rename editor (E2)
             // — just took key — its own panel is now key, so the tree resigned.

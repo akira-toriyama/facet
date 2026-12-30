@@ -38,6 +38,30 @@ import Testing
         #expect(shown == ["1", "2"])
     }
 
+    /// The tree loses key to an editor and takes it back when the editor closes. The test
+    /// calls `resignKey` itself and keeps the controller from hearing of it, as an open
+    /// editor does: a real editor would show on the screen of whoever runs the tests.
+    @Test func theSearchFieldTakesTheKeysAgainWhenKeyComesBackFromAnEditor() throws {
+        controller.treeKbNav = true
+        controller.enterSearchFromMenu()
+        let host = controller.panelHost
+        try typeText("lo")
+        let onKeyChanged = host.onKeyChanged
+        host.onKeyChanged = nil
+        host.panel.resignKey()
+        #expect(!host.searchBar.isFirstResponderNow,
+                "losing key must take the focus from the field, or this test shows nothing")
+        onKeyChanged?(true)
+        try typeText("g")
+        #expect(host.searchBar.stringValue == "log")
+        #expect(shown == ["2"])
+    }
+
+    private func typeText(_ text: String) throws {
+        try #require(controller.panelHost.panel.firstResponder as? NSTextView)
+            .insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0))
+    }
+
     /// The labels of the sections the tree shows.
     private var shown: [String] { controller.panelHost.treeVM.renderedSections.map(\.label) }
 
